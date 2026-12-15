@@ -3,7 +3,7 @@ use super::{Studio, forms::Field};
 use crate::{theme, widgets::*};
 use gpui_kit::{
     AnyElement, App, Entity, FocusHandle, FontWeight, KeyDownEvent, Role, ScrollStrategy,
-    UniformListScrollHandle, Window,
+    TestSupportExt as _, UniformListScrollHandle, Window,
     component::{
         ActiveTheme, h_flex,
         menu::{ContextMenuExt, PopupMenu, PopupMenuItem},
@@ -16,6 +16,30 @@ use gpui_kit::{
 use lunita_application::{Result, Workspace};
 use lunita_domain::{Id, Kind, Location, Project, Status};
 use std::collections::BTreeSet;
+
+const ROW_HEIGHT: f32 = 2.23;
+const HEADER_HEIGHT: f32 = 3.;
+const GOAL_HEIGHT: f32 = 6.4;
+
+/// Decide using the visible row count, independent of the scroll offset.
+/// Never reserve illustration space at the expense of a project row.
+#[derive(Debug, PartialEq)]
+struct TreeFooter {
+    compact: bool,
+    coast: Option<f32>,
+}
+
+impl TreeFooter {
+    fn fit(rows: usize, height: f32, width: f32, banner: bool) -> Self {
+        let remaining = height - title_height(height) - HEADER_HEIGHT - ROW_HEIGHT * rows as f32;
+        let spare = remaining - GOAL_HEIGHT;
+        let art = width * 250. / 560.;
+        Self {
+            compact: spare < 0. || banner || width < 14.,
+            coast: (!banner && spare >= art).then_some(art),
+        }
+    }
+}
 
 pub(super) struct Binder {
     pub(super) expanded: BTreeSet<Id>,
@@ -485,7 +509,7 @@ impl Studio {
             });
         div()
             .w_full()
-            .h(rems(2.23))
+            .h(rems(ROW_HEIGHT))
             .px_2()
             .py(rems(0.07))
             .child(visual)
@@ -496,8 +520,16 @@ impl Studio {
         let p = self.book.read(cx).project();
         let t = cx.theme();
         let width = self.prefs.left_width;
-        let art = width * 250. / 560.;
-        let room = w.viewport_size().height / w.rem_size();
+        let footer = TreeFooter::fit(
+            self.binder.rows.len(),
+            content_size(w).height / w.rem_size(),
+            width,
+            self.notice.is_some()
+                || matches!(
+                    self.book.read(cx).state(),
+                    lunita_application::SaveState::Error(_)
+                ),
+        );
         let words = p.words();
         let goal = p.goal();
         let progress = words as f32 / (goal.max(1) as f32);
@@ -515,7 +547,7 @@ impl Studio {
             .border_color(t.border)
             .child(
                 h_flex()
-                    .h_12()
+                    .h(rems(HEADER_HEIGHT))
                     .flex_none()
                     .px_3()
                     .gap_0p5()
@@ -556,7 +588,33 @@ impl Studio {
                         .size_full(),
                     ),
             )
-            .when(room > 28., |v| {
+            .when(footer.compact, |v| {
+                v.child(
+                    v_flex()
+                        .id("book-goal")
+                        .role(Role::Button)
+                        .aria_label(format!("Meta del manuscrito · {summary}"))
+                        .flex_none()
+                        .mx_2()
+                        .my_1()
+                        .p_2()
+                        .gap_1p5()
+                        .rounded_md()
+                        .cursor_pointer()
+                        .hover(|e| e.bg(t.list_hover))
+                        .child(
+                            h_flex()
+                                .gap_2()
+                                .text_size(tiny())
+                                .text_color(t.sidebar_foreground)
+                                .child(icon("target").flex_none().text_color(t.primary))
+                                .child(div().min_w_0().truncate().child(summary.clone())),
+                        )
+                        .when(goal > 0, |e| e.child(meter(progress, cx)))
+                        .on_click(cx.listener(|s, _, w, cx| s.prompt(Field::BookGoal, w, cx))),
+                )
+            })
+            .when(!footer.compact, |v| {
                 v.child(
                     v_flex()
                         .id("book-goal")
@@ -592,13 +650,22 @@ impl Studio {
                             div()
                                 .text_size(tiny())
                                 .text_color(t.muted_foreground)
+                                .truncate()
                                 .child(summary),
                         )
                         .on_click(cx.listener(|s, _, w, cx| s.prompt(Field::BookGoal, w, cx))),
                 )
             })
-            .when(room > 37. + art, |v| {
-                v.child(img("coast.svg").flex_none().w_full().h(rems(art)))
+            .when_some(footer.coast, |v, art| {
+                v.child(
+                    div()
+                        .id("sidebar-art")
+                        .test_support()
+                        .flex_none()
+                        .w_full()
+                        .h(rems(art))
+                        .child(img("coast.svg").size_full()),
+                )
             })
             .into_any_element()
     }
@@ -623,4 +690,31 @@ pub(super) fn meter(fraction: f32, cx: &App) -> impl IntoElement {
                 .bg(cx.theme().primary)
                 .w(relative(fraction.clamp(0., 1.))),
         )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::TreeFooter;
+
+    #[test]
+    fn coast_yields_to_expanded_folders_before_the_goal_shrinks() {
+        let fit = |n| TreeFooter::fit(n, 58., 16., false);
+        assert!(fit(15).coast.is_some());
+        assert_eq!(
+            fit(18),
+            TreeFooter {
+                compact: false,
+                coast: None
+            }
+        );
+        assert_eq!(
+            fit(40),
+            TreeFooter {
+                compact: true,
+                coast: None
+            }
+        );
+        assert!(TreeFooter::fit(15, 46., 16., false).coast.is_none());
+        assert!(TreeFooter::fit(15, 58., 16., true).coast.is_none());
+    }
 }

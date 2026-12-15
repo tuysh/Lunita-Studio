@@ -51,6 +51,40 @@ pub fn number(n: usize) -> String {
     result
 }
 
+/// Client-side shadows are outside the usable area on untiled desktops.
+pub fn content_size(w: &gpui_kit::Window) -> gpui_kit::Size<gpui_kit::Pixels> {
+    let pad = gpui_kit::component::window_paddings(w);
+    let edge = |v| {
+        if v > gpui_kit::px(0.) {
+            v + gpui_kit::px(1.)
+        } else {
+            v
+        }
+    };
+    let size = w.viewport_size();
+    gpui_kit::size(
+        size.width - edge(pad.left) - edge(pad.right),
+        size.height - edge(pad.top) - edge(pad.bottom),
+    )
+}
+
+pub fn title_height(height: f32) -> f32 {
+    if height < 22. { 2.55 } else { 3.65 }
+}
+
 pub fn tiny() -> gpui_kit::Rems {
     rems(0.77)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::number;
+
+    #[test]
+    fn grouping_never_splits_a_number_between_lines() {
+        assert_eq!(number(0), "0");
+        assert_eq!(number(999), "999");
+        assert_eq!(number(1396), "1\u{202f}396");
+        assert_eq!(number(123456789), "123\u{202f}456\u{202f}789");
+    }
 }

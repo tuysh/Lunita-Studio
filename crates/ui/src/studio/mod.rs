@@ -444,7 +444,7 @@ impl Render for Studio {
         self.selection_stats(cx);
         self.plan.resize(
             panels.center,
-            w.viewport_size().height / w.rem_size(),
+            crate::widgets::content_size(w).height / w.rem_size(),
             self.book.read(cx),
         );
         v_flex()

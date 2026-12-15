@@ -107,7 +107,7 @@ impl Editor {
             "MANUSCRITO".to_owned()
         } else {
             format!(
-                "CAPÍTULO {:02}",
+                "ESCENA {:02}",
                 project.location(self.id).map_or(1, |l| l.index + 1)
             )
         };

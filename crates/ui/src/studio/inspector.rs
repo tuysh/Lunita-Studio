@@ -163,9 +163,15 @@ impl Studio {
         let Some(draft) = b.draft(id) else { return };
         let current = draft.body().clone();
         let title = b.project().node(id).unwrap().title.clone();
+        let diff = old.words().abs_diff(current.words());
+        let sign = if old.words() < current.words() {
+            "−"
+        } else {
+            "+"
+        };
         let summary = format!(
-            "La versión actual se conservará en «Antes de restaurar». Cambio de {:+} palabras.",
-            old.words() as i64 - current.words() as i64
+            "La versión actual se conservará en «Antes de restaurar». Cambio de {sign}{}.",
+            super::selection::word_label(diff)
         );
         let left = cx.new(|_| Preview::new(current, self.prefs.clone(), title.clone(), "ACTUAL"));
         let right = cx.new(|_| Preview::new(old.clone(), self.prefs.clone(), title, "INSTANTÁNEA"));

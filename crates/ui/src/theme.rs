@@ -148,7 +148,7 @@ pub fn apply(prefs: &Preferences, cx: &mut App) {
         c.background = pair(0xfffefd, 0x21212b);
         c.foreground = pair(0x292733, 0xeeeaf4);
         c.sidebar = pair(0xf6f5fa, 0x1b1b25);
-        c.sidebar_foreground = pair(0x484653, 0xd3cfe0);
+        c.sidebar_foreground = pair(0x484653, 0xddd9eb);
         c.sidebar_accent = pair(0xe8e3fa, 0x3f365e);
         c.sidebar_accent_foreground = pair(0x5841aa, 0xe1d5ff);
         c.primary = pair(0x694cbd, 0xb8a0ff);
@@ -164,7 +164,7 @@ pub fn apply(prefs: &Preferences, cx: &mut App) {
         c.caret = c.primary;
         c.ring = c.primary;
         c.muted = pair(0xf2f1f6, 0x31313f);
-        c.muted_foreground = pair(0x6c687a, 0xadaabe);
+        c.muted_foreground = pair(0x625f72, 0xc1bed2);
         c.secondary = c.muted;
         c.secondary_foreground = c.sidebar_foreground;
         c.secondary_hover = pair(0xebe9f2, 0x383746);
@@ -192,7 +192,7 @@ pub fn status(status: Status, cx: &App) -> Hsla {
     let (day, night) = match status {
         Status::Idea => (0x858299, 0xb0acc6),
         Status::Draft => (0xc07e26, 0xf4bd71),
-        Status::Review => (0x7961c7, 0xb8a2ff),
+        Status::Review => (0x2e709f, 0x89cef6),
         Status::Finished => (0x34866a, 0x6cceab),
     };
     rgb(if cx.theme().is_dark() { night } else { day }).into()

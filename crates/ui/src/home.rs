@@ -335,7 +335,7 @@ impl Desktop {
     }
 
     pub(super) fn welcome(&mut self, w: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let vp = w.viewport_size();
+        let vp = crate::widgets::content_size(w);
         let width = vp.width / w.rem_size();
         let height = vp.height / w.rem_size();
         let show_art = width >= 48.;

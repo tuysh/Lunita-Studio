@@ -42,7 +42,7 @@ struct CardLayout {
 impl CardLayout {
     fn fit(height: f32) -> Self {
         let compact = height < 24.;
-        let header = if height < 22. { 2.55 } else { 3.65 };
+        let header = title_height(height);
         let row = if compact {
             (height - header - 2.75 - 1.).clamp(7.9, 14.)
         } else {
@@ -463,8 +463,8 @@ impl Studio {
         let subtitle = match (cards, count) {
             (true, 1) => "1 escena".to_owned(),
             (false, 1) => "1 elemento".to_owned(),
-            (true, _) => format!("{count} escenas"),
-            (false, _) => format!("{count} elementos"),
+            (true, _) => format!("{} escenas", number(count)),
+            (false, _) => format!("{} elementos", number(count)),
         };
         v_flex()
             .size_full()

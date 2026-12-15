@@ -1,6 +1,7 @@
 //! Never squeeze the manuscript between two panels. A requested panel that
 //! cannot fit temporarily covers the page and leaves the saved layout intact.
 use super::Studio;
+use crate::widgets::content_size;
 use gpui_kit::{
     AnyElement, Axis, DragMoveEvent, MouseButton, Window,
     component::{
@@ -73,7 +74,7 @@ impl Panels {
 impl Studio {
     pub(super) fn panels(&self, w: &Window) -> Panels {
         Panels::layout(
-            w.viewport_size().width / w.rem_size(),
+            content_size(w).width / w.rem_size(),
             &self.prefs,
             self.priority,
             self.force_panel,
@@ -116,7 +117,7 @@ impl Studio {
     fn resize_panel(&mut self, side: Side, width: f32, w: &Window, cx: &mut Context<Self>) {
         let panels = self.panels(w);
         let both = panels.left && panels.right;
-        let available = w.viewport_size().width / w.rem_size();
+        let available = content_size(w).width / w.rem_size();
         let p = &mut self.prefs;
         let (target, other, min, max) = match side {
             Side::Left => (&mut p.left_width, p.right_width, 13., 24.),
@@ -215,7 +216,7 @@ impl Studio {
                     .top_0()
                     .bottom_0()
                     .occlude()
-                    .w((w.rem_size() * width).min(w.viewport_size().width - w.rem_size() * 1.75))
+                    .w((w.rem_size() * width).min(content_size(w).width - w.rem_size() * 1.75))
                     .when(side == Side::Left, |d| d.left_0())
                     .when(side == Side::Right, |d| d.right_0())
                     .bg(cx.theme().background)

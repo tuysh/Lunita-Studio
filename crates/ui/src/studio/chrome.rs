@@ -133,13 +133,13 @@ impl Studio {
     }
 
     pub(super) fn top(&self, w: &Window, panels: Panels, cx: &Context<Self>) -> AnyElement {
-        let space = w.viewport_size().width / w.rem_size();
+        let space = content_size(w).width / w.rem_size();
         let t = cx.theme();
         let compact = space < 64.;
-        let short = w.viewport_size().height / w.rem_size() < 22.;
+        let height = content_size(w).height / w.rem_size();
         h_flex()
             .w_full()
-            .h(rems(if short { 2.55 } else { 3.65 }))
+            .h(rems(title_height(height)))
             .px(rems(if compact { 0.55 } else { 1.1 }))
             .flex_none()
             .border_b_1()
@@ -460,7 +460,7 @@ impl Studio {
                     .when(width > if small { 49. } else { 40. }, |v| {
                         v.child(rule(cx))
                             .child(icon("clock").size_3p5())
-                            .child(format!("{reading} min"))
+                            .child(format!("{} min", number(reading)))
                     })
                     .into_any_element()
             })
@@ -506,7 +506,7 @@ impl Studio {
     }
     pub(super) fn content(&self, w: &Window, panels: Panels, cx: &Context<Self>) -> AnyElement {
         let width = panels.center;
-        let short = w.viewport_size().height / w.rem_size() < 22.;
+        let short = content_size(w).height / w.rem_size() < 22.;
         let writing = self.plan.mode == Mode::Write || self.focus_mode;
         let surface = if writing {
             v_flex()
@@ -516,7 +516,7 @@ impl Studio {
                 })
                 .child(div().flex_1().min_h_0().child(self.manuscripts(width, cx)))
                 .when(!self.focus_mode && !(short && self.split.is_some()), |v| {
-                    v.child(self.footer(width, w.viewport_size().width / w.rem_size() <= 72., cx))
+                    v.child(self.footer(width, content_size(w).width / w.rem_size() <= 72., cx))
                 })
                 .when(self.focus_mode, |v| {
                     v.child(
