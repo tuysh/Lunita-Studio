@@ -76,7 +76,7 @@ impl Render for Drag {
 }
 
 #[derive(Clone, Copy)]
-enum Movement {
+pub(super) enum Movement {
     Up,
     Down,
     In,
@@ -139,7 +139,13 @@ impl Studio {
     pub(super) fn drop_item(&mut self, id: Id, to: Id, w: &mut Window, cx: &mut Context<Self>) {
         self.move_item(id, Movement::Drop(to), w, cx);
     }
-    fn move_item(&mut self, id: Id, how: Movement, w: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn move_item(
+        &mut self,
+        id: Id,
+        how: Movement,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let result = self.book.update(cx, |b, _| -> Result<Option<Id>> {
             match how {
                 Movement::Undo => return b.undo_move(),

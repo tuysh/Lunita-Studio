@@ -1,4 +1,8 @@
 mod binder;
+mod chrome;
+mod plan;
+use chrome::Side;
+use plan::{Mode, Plan};
 mod inspector;
 use inspector::Inspector;
 mod forms;
@@ -11,18 +15,13 @@ use binder::Binder;
 use forms::Field;
 use gpui_kit::{
     App, Entity, Focusable, KeyBinding, Subscription, Task, Window, actions,
-    component::{
-        ActiveTheme, Disableable, Selectable,
-        button::{Button, ButtonVariants},
-        h_flex, v_flex,
-    },
-    div, img,
+    component::{ActiveTheme, Disableable, Selectable, button::Button, h_flex, v_flex},
     prelude::*,
 };
 use lunita_application::{
     Opened, Preferences, Result, SaveState, SharedLibrary, Worker, Workspace,
 };
-use lunita_domain::{Id, Mark};
+use lunita_domain::Id;
 use std::{path::PathBuf, time::Duration};
 
 actions!(
@@ -37,12 +36,29 @@ actions!(
         NewScene,
         NewFolder,
         ToggleBinder,
-        FocusTree
+        FocusTree,
+        ToggleInspector,
+        Write,
+        Cards,
+        Outline,
+        ZoomIn,
+        ZoomOut,
+        ZoomReset,
+        EndFocus
     ]
 );
 
 pub(super) fn bind(cx: &mut App) {
     cx.bind_keys([
+        KeyBinding::new("ctrl-1", Write, Some("Studio")),
+        KeyBinding::new("ctrl-2", Cards, Some("Studio")),
+        KeyBinding::new("ctrl-3", Outline, Some("Studio")),
+        KeyBinding::new("ctrl-shift-i", ToggleInspector, Some("Studio")),
+        KeyBinding::new("ctrl-=", ZoomIn, Some("Studio")),
+        KeyBinding::new("ctrl-+", ZoomIn, Some("Studio")),
+        KeyBinding::new("ctrl--", ZoomOut, Some("Studio")),
+        KeyBinding::new("ctrl-0", ZoomReset, Some("Studio")),
+        KeyBinding::new("escape", EndFocus, Some("Studio")),
         KeyBinding::new("ctrl-n", NewScene, Some("Studio")),
         KeyBinding::new("ctrl-alt-n", NewFolder, Some("Studio")),
         KeyBinding::new("ctrl-shift-b", ToggleBinder, Some("Studio")),
@@ -80,6 +96,9 @@ pub(super) struct Studio {
     editor: Entity<Editor>,
     binder: Binder,
     inspector: Inspector,
+    plan: Plan,
+    priority: Side,
+    force_panel: bool,
     prefs: Preferences,
     _subscriptions: Vec<Subscription>,
     save_timer: Option<Task<()>>,
@@ -124,6 +143,9 @@ impl Studio {
             editor,
             binder,
             inspector,
+            plan: Plan::new(cx),
+            priority: Side::Left,
+            force_panel: false,
             io,
             library,
             path,
@@ -210,7 +232,8 @@ impl Studio {
         self.binder.reveal(id, self.book.read(cx));
         self.sync_inspector(w, cx);
         self.editor.update(cx, |e, cx| e.show(id, cx));
-        self.editor.focus_handle(cx).focus(w, cx);
+        self.plan.refresh(self.book.read(cx), self.panels(w).center);
+        self.focus_content(w, cx);
         self.notice = None;
         self.load_task = None;
         if let Some(load) = request {
@@ -266,7 +289,8 @@ impl Studio {
     }
     fn composition(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         self.focus_mode = !self.focus_mode;
-        self.editor.focus_handle(cx).focus(w, cx);
+        self.plan.transition += 1;
+        self.focus_content(w, cx);
         cx.notify();
     }
 
@@ -292,106 +316,12 @@ impl Studio {
                 s.editor.update(cx, |e, cx| e.command(command, w, cx))
             }))
     }
-
-    fn toolbar(&self, cx: &Context<Self>) -> impl IntoElement {
-        h_flex()
-            .w_full()
-            .flex_none()
-            .h_12()
-            .px_4()
-            .gap_1()
-            .border_b_1()
-            .border_color(cx.theme().border)
-            .child(
-                tool("back", "chevron-left", "Anterior · Ctrl+Re Pág")
-                    .on_click(cx.listener(|s, _, w, cx| s.adjacent(false, w, cx))),
-            )
-            .child(
-                tool("next", "chevron-right", "Siguiente · Ctrl+Av Pág")
-                    .on_click(cx.listener(|s, _, w, cx| s.adjacent(true, w, cx))),
-            )
-            .child(div().flex_1())
-            .child(self.edit_tool(Command::Undo, "undo-2", "Deshacer · Ctrl+Z", cx))
-            .child(self.edit_tool(Command::Redo, "redo-2", "Rehacer · Ctrl+Mayús+Z", cx))
-            .child(rule(cx))
-            .child(self.edit_tool(Command::Toggle(Mark::Bold), "bold", "Negrita · Ctrl+B", cx))
-            .child(self.edit_tool(
-                Command::Toggle(Mark::Italic),
-                "italic",
-                "Cursiva · Ctrl+I",
-                cx,
-            ))
-            .child(self.edit_tool(
-                Command::Toggle(Mark::Underline),
-                "underline",
-                "Subrayado · Ctrl+U",
-                cx,
-            ))
-            .child(self.edit_tool(
-                Command::Toggle(Mark::Strike),
-                "strikethrough",
-                "Tachado",
-                cx,
-            ))
-            .child(self.edit_tool(
-                Command::Toggle(Mark::Highlight),
-                "highlighter",
-                "Resaltar",
-                cx,
-            ))
-            .child(div().flex_1())
-            .child(
-                tool(
-                    "dark",
-                    if self.prefs.dark { "sun" } else { "moon" },
-                    "Cambiar tema · Ctrl+Mayús+L",
-                )
-                .on_click(cx.listener(|s, _, _, cx| s.toggle_theme(cx))),
-            )
-            .child(
-                tool("focus", "maximize", "Concentración · F11")
-                    .on_click(cx.listener(|s, _, w, cx| s.composition(w, cx))),
-            )
-    }
-
-    fn save_status(&self, cx: &Context<Self>) -> Button {
-        let (icon, label) = match self.book.read(cx).state() {
-            SaveState::Saved => ("check-check", "Guardado"),
-            SaveState::Modified => ("pencil", "Modificado"),
-            SaveState::Saving => ("save", "Guardando…"),
-            SaveState::Error(_) => ("alert-circle", "Reintentar"),
-        };
-        Button::new("save")
-            .ghost()
-            .icon(crate::widgets::icon(icon))
-            .label(label)
-            .tooltip(format!("Guardar · Ctrl+S\n{}", self.path.display()))
-            .on_click(cx.listener(|s, _, w, cx| s.save(w, cx)))
-    }
-    fn footer(&self, cx: &Context<Self>) -> impl IntoElement {
-        let b = self.book.read(cx);
-        let words = b.current().map_or(0, |d| d.body().words());
-        h_flex()
-            .w_full()
-            .h_10()
-            .flex_none()
-            .px_4()
-            .gap_3()
-            .text_size(tiny())
-            .border_t_1()
-            .border_color(cx.theme().border)
-            .text_color(cx.theme().muted_foreground)
-            .child(img("lunita.svg").size_5())
-            .child(b.project().title().to_owned())
-            .child(div().flex_1())
-            .child(format!("{} palabras", number(words)))
-            .child(div().flex_1())
-            .child(self.save_status(cx))
-    }
 }
 
 impl Render for Studio {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let panels = self.panels(w);
+        self.plan.resize(panels.center, self.book.read(cx));
         let error = match self.book.read(cx).state() {
             SaveState::Error(err) => Some(err.to_string()),
             _ => self.notice.clone(),
@@ -410,13 +340,28 @@ impl Render for Studio {
                     s.add_here(lunita_domain::Kind::Folder, w, cx)
                 }),
             )
-            .on_action(cx.listener(|s, _: &ToggleBinder, w, cx| {
-                s.prefs.binder = !s.prefs.binder;
-                s.editor.focus_handle(cx).focus(w, cx);
-                s.save_preferences(cx);
-                cx.notify();
+            .on_action(cx.listener(|s, _: &ToggleBinder, w, cx| s.toggle_panel(Side::Left, w, cx)))
+            .on_action(
+                cx.listener(|s, _: &ToggleInspector, w, cx| s.toggle_panel(Side::Right, w, cx)),
+            )
+            .on_action(cx.listener(|s, _: &Write, w, cx| s.mode(Mode::Write, w, cx)))
+            .on_action(cx.listener(|s, _: &Cards, w, cx| s.mode(Mode::Cards, w, cx)))
+            .on_action(cx.listener(|s, _: &Outline, w, cx| s.mode(Mode::Outline, w, cx)))
+            .on_action(cx.listener(|s, _: &ZoomIn, _, cx| s.adjust_size(1, cx)))
+            .on_action(cx.listener(|s, _: &ZoomOut, _, cx| s.adjust_size(-1, cx)))
+            .on_action(
+                cx.listener(|s, _: &ZoomReset, _, cx| s.preference(cx, |p| p.font_size = 19)),
+            )
+            .on_action(cx.listener(|s, _: &EndFocus, w, cx| {
+                if s.focus_mode {
+                    s.composition(w, cx);
+                } else {
+                    cx.propagate();
+                }
             }))
             .on_action(cx.listener(|s, _: &FocusTree, w, cx| {
+                s.priority = Side::Left;
+                s.force_panel = true;
                 s.prefs.binder = true;
                 s.focus_mode = false;
                 s.binder.focus.focus(w, cx);
@@ -443,26 +388,7 @@ impl Render for Studio {
                         .child(self.save_status(cx)),
                 )
             })
-            .child(
-                h_flex()
-                    .items_stretch()
-                    .flex_1()
-                    .min_h_0()
-                    .when(!self.focus_mode && self.prefs.binder, |row| {
-                        row.child(self.tree(w, cx))
-                    })
-                    .child(
-                        v_flex()
-                            .h_full()
-                            .flex_1()
-                            .min_w_0()
-                            .when(!self.focus_mode, |v| v.child(self.toolbar(cx)))
-                            .child(div().flex_1().min_h_0().child(self.editor.clone()))
-                            .when(!self.focus_mode, |v| v.child(self.footer(cx))),
-                    )
-                    .when(!self.focus_mode && self.prefs.inspector, |row| {
-                        row.child(self.panel(cx))
-                    }),
-            )
+            .when(!self.focus_mode, |v| v.child(self.top(w, panels, cx)))
+            .child(self.content(w, panels, cx))
     }
 }
