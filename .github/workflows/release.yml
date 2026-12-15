@@ -1,0 +1,111 @@
+name: Publicar Lunita para Linux
+
+on:
+  push:
+    tags:
+      - 'v*'
+    branches: [main]
+    # GitHub applies path filters to branches, never to tag pushes.
+    paths:
+      - '.github/workflows/release.yml'
+      - 'scripts/package_linux.py'
+      - 'scripts/verify_linux.py'
+      - 'packaging/linux/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    uses: ./.github/workflows/checks.yml
+
+  linux:
+    name: Compilar, empaquetar y abrir AppImage, RPM y DEB
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    env:
+      RUSTUP_TOOLCHAIN: 1.100.1
+      CARGO_BUILD_JOBS: '3'
+      CARGO_INCREMENTAL: '0'
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      commit: ${{ steps.version.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Comprobar versión y commit
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
+          version=$(cargo metadata --no-deps --format-version 1 --locked | jq -er '.packages[] | select(.name == "lunita-studio") | .version')
+          tag="v$version"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "$tag" ]]; then
+            echo "::error::La versión de Cargo requiere la etiqueta $tag"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Dependencias de compilación y empaquetado
+        run: bash scripts/linux_dependencies.sh release
+      - name: Generar paquetes y sumas SHA-256
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: python3 scripts/package_linux.py --release --tag "$TAG"
+      - name: Verificar binarios, integración de escritorio y arranque con Xvfb
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          python3 scripts/verify_linux.py --tag "$TAG" --smoke
+          cp packaging/linux/RELEASE.md dist/
+      - name: Guardar los tres paquetes verificados
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lunita-linux-x86_64
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  release:
+    name: Publicar en GitHub Releases
+    needs: [checks, linux]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lunita-linux-x86_64
+          path: dist
+      - name: Publicar solo si la etiqueta sigue en el commit comprobado
+        working-directory: dist
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.linux.outputs.tag }}
+          COMMIT: ${{ needs.linux.outputs.commit }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" == "$GITHUB_REF_NAME" && "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$(gh api "repos/$GH_REPO/commits/$TAG" --jq '.sha')" == "$COMMIT" ]]
+          version=${TAG#v}
+          deb="lunita-studio_${version}_amd64.deb"
+          rpm="lunita-studio-$version-1.x86_64.rpm"
+          appimage="Lunita-Studio-$version-x86_64.AppImage"
+          sha256sum "$deb" "$rpm" "$appimage" | cmp - SHA256SUMS
+          gh release create "$TAG" --repo "$GH_REPO" --verify-tag \
+            --title "Lunita Studio $TAG" --notes-file RELEASE.md \
+            "$appimage" "$rpm" "$deb" SHA256SUMS
