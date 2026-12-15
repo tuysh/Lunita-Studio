@@ -140,6 +140,7 @@ fn path_field(
     read: bool,
     dir: &Path,
     error: &Entity<Option<String>>,
+    compact: bool,
 ) -> AnyElement {
     let field = state.clone();
     let dir = dir.to_path_buf();
@@ -178,21 +179,30 @@ fn path_field(
                 });
             }).detach();
         });
-    v_flex()
-        .gap_1p5()
-        .child(div().text_sm().font_weight(FontWeight::MEDIUM).child(name))
+    let label = div().text_sm().font_weight(FontWeight::MEDIUM).child(name);
+    let input = h_flex()
+        .gap_2()
         .child(
-            h_flex()
-                .gap_2()
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .child(Input::new(state).aria_label(name)),
-                )
-                .child(browse),
+            div()
+                .flex_1()
+                .min_w_0()
+                .child(Input::new(state).aria_label(name)),
         )
-        .into_any_element()
+        .child(browse);
+    if compact {
+        h_flex()
+            .gap_2()
+            .flex_none()
+            .child(label.w(rems(5.)).flex_none())
+            .child(input.flex_1().min_w_0())
+            .into_any_element()
+    } else {
+        v_flex()
+            .gap_1p5()
+            .child(label)
+            .child(input)
+            .into_any_element()
+    }
 }
 
 fn file_options() -> PathPromptOptions {
@@ -265,9 +275,8 @@ fn path_dialog(
             .placeholder("Ruta del proyecto")
             .default_value(clean)
     });
-    let source = (operation == Operation::Import).then(|| {
-        cx.new(|cx| InputState::new(w, cx).placeholder("Archivo .txt, .rtf, .lun o .scrivx"))
-    });
+    let source = (operation == Operation::Import)
+        .then(|| cx.new(|cx| InputState::new(w, cx).placeholder("TXT, RTF, .lun o .scrivx")));
     let focus = source.clone().unwrap_or_else(|| target.clone());
     let format = cx.new(|_| Output::Html);
     let error = cx.new(|_| None::<String>);
@@ -279,20 +288,27 @@ fn path_dialog(
         let issue = error.clone();
         let send = Rc::clone(&submit);
         let chosen = *format.read(cx);
+        let compact = w.viewport_size().height / w.rem_size() < 25.;
+        let helper = if compact && operation == Operation::Import {
+            "Se creará una copia sin adjuntos."
+        } else {
+            helper
+        };
+        let hint = || {
+            div()
+                .text_sm()
+                .text_color(cx.theme().muted_foreground)
+                .child(helper)
+        };
         d.title(heading)
             .centered()
             .w((w.rem_size() * 35.).min(w.viewport_size().width * 0.94))
             .child(
                 v_flex()
-                    .gap_3()
-                    .child(
-                        div()
-                            .text_sm()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(helper),
-                    )
+                    .gap(rems(if compact { 0.48 } else { 0.75 }))
+                    .when(!compact, |col| col.child(hint()))
                     .when_some(source.as_ref(), |col, s| {
-                        col.child(path_field("Original", s, true, &dir, &error))
+                        col.child(path_field("Original", s, true, &dir, &error, compact))
                     })
                     .when(operation == Operation::Compile, |col| {
                         let mut row = h_flex().gap_2();
@@ -331,17 +347,23 @@ fn path_dialog(
                         operation == Operation::Open,
                         &dir,
                         &error,
+                        compact,
                     ))
+                    .when_some(error.read(cx).clone(), |d, msg| {
+                        d.child(div().text_sm().text_color(cx.theme().danger).child(msg))
+                    })
                     .child(
                         div()
                             .text_size(tiny())
                             .text_color(cx.theme().muted_foreground)
                             .truncate()
-                            .child(format!("Carpeta predeterminada · {}", dir.display())),
+                            .child(if compact {
+                                format!("En {}", dir.display())
+                            } else {
+                                format!("Carpeta predeterminada · {}", dir.display())
+                            }),
                     )
-                    .when_some(error.read(cx).clone(), |d, msg| {
-                        d.child(div().text_sm().text_color(cx.theme().danger).child(msg))
-                    }),
+                    .when(compact, |d| d.child(hint())),
             )
             .footer(
                 DialogFooter::new()

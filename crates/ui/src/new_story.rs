@@ -196,9 +196,17 @@ impl NewStory {
 impl Render for NewStory {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme();
-        let compact = !self.inline || w.viewport_size().height / w.rem_size() < 39.;
+        let height = w.viewport_size().height / w.rem_size();
+        let short = height < 31.;
+        let compact = !self.inline || height < 39.;
         let narrow = w.viewport_size().width / w.rem_size() < 29.;
-        let gap = if compact { 0.95 } else { 1.6 };
+        let gap = if short {
+            0.55
+        } else if compact {
+            0.95
+        } else {
+            1.6
+        };
         let file = file_name(&self.title.read(cx).value())
             .unwrap_or_else(|_| "Proyecto de Lunita · .lun".into());
         let hint = match self.template {
@@ -226,7 +234,13 @@ impl Render for NewStory {
             .when(self.inline, |d| {
                 d.child(
                     div()
-                        .mt(rems(if compact { 0.75 } else { 2.35 }))
+                        .mt(rems(if short {
+                            0.25
+                        } else if compact {
+                            0.75
+                        } else {
+                            2.35
+                        }))
                         .font_family(theme::PROSE)
                         .text_size(rems(if compact { 1.85 } else { 2.45 }))
                         .font_weight(FontWeight::SEMIBOLD)
@@ -235,13 +249,13 @@ impl Render for NewStory {
             })
             .child(
                 v_flex()
-                    .gap_2()
+                    .gap(rems(if short { 0.3 } else { 0.5 }))
                     .child(label("Título"))
                     .child(input(&self.title, "Título de la historia")),
             )
             .child(
                 v_flex()
-                    .gap_2()
+                    .gap(rems(if short { 0.3 } else { 0.5 }))
                     .child(label("Estructura inicial"))
                     .child(
                         h_flex()
@@ -259,7 +273,13 @@ impl Render for NewStory {
                                         .disabled(self.busy)
                                         .flex_1()
                                         .min_w_0()
-                                        .h(rems(if compact { 2.9 } else { 4.8 }))
+                                        .h(rems(if short {
+                                            2.5
+                                        } else if compact {
+                                            2.9
+                                        } else {
+                                            4.8
+                                        }))
                                         .child(
                                             div()
                                                 .flex()
@@ -299,7 +319,7 @@ impl Render for NewStory {
             )
             .child(
                 v_flex()
-                    .gap_2()
+                    .gap(rems(if short { 0.3 } else { 0.5 }))
                     .child(label("Guardar en"))
                     .child(
                         h_flex()
@@ -340,7 +360,7 @@ impl Render for NewStory {
                 h_flex()
                     .w_full()
                     .gap_2()
-                    .mt_2()
+                    .when(!short, |row| row.mt_2())
                     .child(
                         Button::new("story-back")
                             .ghost()

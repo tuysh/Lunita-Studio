@@ -288,12 +288,13 @@ impl Render for Sheet {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme();
         let room = w.viewport_size().height / w.rem_size();
+        let compact = room < 24.;
         let count = ((room - 16.) / 2.625).floor().clamp(3., 11.);
         let mut rows = v_flex()
             .id(("shortcut-rows", self.group))
             .w_full()
             .flex_none()
-            .h(rems(2.625 * count - 0.25))
+            .when(!compact, |v| v.h(rems(2.625 * count - 0.25)))
             .pr_2()
             .gap_1();
         let row = |label| {
@@ -358,7 +359,11 @@ impl Render for Sheet {
                         }),
                 ),
             )
-            .child(rows.overflow_y_scrollbar())
+            .child(if compact {
+                rows.into_any_element()
+            } else {
+                rows.overflow_y_scrollbar().into_any_element()
+            })
             .child(
                 h_flex()
                     .min_h(rems(2.45))

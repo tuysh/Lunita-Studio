@@ -7,7 +7,7 @@ use super::{
 use crate::{theme, widgets::*};
 use gpui_kit::{
     AnyElement, App, Entity, FocusHandle, Focusable, FontWeight, KeyDownEvent, Role,
-    ScrollStrategy, UniformListScrollHandle, Window,
+    ScrollStrategy, TestSupportExt as _, UniformListScrollHandle, Window,
     component::{ActiveTheme, h_flex, menu::ContextMenuExt, v_flex},
     div,
     prelude::*,
@@ -30,6 +30,33 @@ impl Mode {
         (Self::Outline, "list", "Esquema"),
     ];
 }
+// Keep the title and synopsis of a selected card visible together, even
+// when a large UI scale leaves only one row of cards on screen.
+#[derive(Clone, Copy, PartialEq)]
+struct CardLayout {
+    compact: bool,
+    row: f32,
+    lines: usize,
+}
+
+impl CardLayout {
+    fn fit(height: f32) -> Self {
+        let compact = height < 24.;
+        let header = if height < 22. { 2.55 } else { 3.65 };
+        let row = if compact {
+            (height - header - 2.75 - 1.).clamp(7.9, 14.)
+        } else {
+            15.3
+        };
+        let lines = ((row - 6.55) / 1.3).floor().clamp(1., 4.) as usize;
+        Self {
+            compact,
+            row,
+            lines,
+        }
+    }
+}
+
 pub(super) struct Plan {
     pub(super) mode: Mode,
     pub(super) focus: FocusHandle,
@@ -38,6 +65,7 @@ pub(super) struct Plan {
     rows: Vec<(Id, usize)>,
     root: Id,
     columns: usize,
+    layout: CardLayout,
 }
 impl Plan {
     pub(super) fn new(cx: &App) -> Self {
@@ -48,10 +76,11 @@ impl Plan {
             rows: vec![],
             root: Id::MANUSCRIPT,
             columns: 1,
+            layout: CardLayout::fit(40.),
             transition: 0,
         }
     }
-    pub(super) fn refresh(&mut self, b: &Workspace, width: f32) {
+    pub(super) fn refresh(&mut self, b: &Workspace) {
         if self.mode == Mode::Write {
             return;
         }
@@ -62,7 +91,6 @@ impl Plan {
         self.rows.retain(|(id, _)| {
             !id.is_root() && (self.mode == Mode::Outline || !p.node(*id).unwrap().is_folder())
         });
-        self.resize(width, b);
         self.reveal(b);
     }
     fn reveal(&self, b: &Workspace) {
@@ -80,14 +108,19 @@ impl Plan {
         self.scroll
             .scroll_to_item(index / self.columns, ScrollStrategy::Nearest);
     }
-    pub(super) fn resize(&mut self, width: f32, b: &Workspace) {
+    pub(super) fn resize(&mut self, width: f32, height: f32, b: &Workspace) {
+        if self.mode == Mode::Write {
+            return;
+        }
+        let layout = CardLayout::fit(height);
         let n = if self.mode == Mode::Cards {
             (width / 16.2).floor().clamp(1., 6.) as usize
         } else {
             1
         };
-        if n != self.columns {
+        if n != self.columns || self.layout != layout {
             self.columns = n;
+            self.layout = layout;
             self.reveal(b);
         }
     }
@@ -104,7 +137,7 @@ impl Studio {
         if mode == Mode::Write {
             self.editor.focus_handle(cx).focus(w, cx);
         } else {
-            self.plan.refresh(self.book.read(cx), self.panels(w).center);
+            self.plan.refresh(self.book.read(cx));
             self.plan.focus.focus(w, cx);
         }
         cx.notify();
@@ -158,7 +191,7 @@ impl Studio {
         cx.stop_propagation();
         cx.notify();
     }
-    fn card(node: &Node, index: usize, cx: &App) -> AnyElement {
+    fn card(node: &Node, index: usize, layout: CardLayout, cx: &App) -> AnyElement {
         let t = cx.theme();
         let d = &node.details;
         let color = theme::status(d.status, cx);
@@ -170,8 +203,8 @@ impl Studio {
         };
         v_flex()
             .size_full()
-            .gap_2()
-            .p_4()
+            .when(layout.compact, |card| card.gap_0p5().p_2())
+            .when(!layout.compact, |card| card.gap_2().p_4())
             .overflow_hidden()
             .child(
                 h_flex()
@@ -198,14 +231,16 @@ impl Studio {
                     .truncate()
                     .font_family(theme::PROSE)
                     .font_weight(FontWeight::SEMIBOLD)
-                    .text_size(rems(1.27))
+                    .text_size(rems(if layout.compact { 1.1 } else { 1.27 }))
+                    .when(layout.compact, |d| d.line_height(rems(1.4)))
                     .child(node.title.clone()),
             )
             .child(
                 div()
                     .text_size(rems(0.84))
                     .line_height(rems(1.3))
-                    .line_clamp(4)
+                    .line_clamp(layout.lines)
+                    .when(layout.lines == 1, |d| d.truncate())
                     .text_color(if empty {
                         t.muted_foreground
                     } else {
@@ -338,6 +373,7 @@ impl Studio {
             .role(Role::ListBoxOption)
             .aria_label(node.title.clone())
             .aria_selected(selected)
+            .test_support()
             .when(cards, |e| {
                 e.rounded_lg()
                     .border_1()
@@ -357,7 +393,7 @@ impl Studio {
                     .when(!selected, |e| e.hover(|d| d.bg(t.list_hover)))
             })
             .child(if cards {
-                Self::card(node, ix, cx)
+                Self::card(node, ix, s.plan.layout, cx)
             } else {
                 Self::table_line(Some((node, depth)), width, cx)
             })
@@ -395,7 +431,8 @@ impl Studio {
             .h_full()
             .flex_1()
             .min_w_0()
-            .when(cards, |e| e.p_2())
+            .when(cards && s.plan.layout.compact, |e| e.p_1())
+            .when(cards && !s.plan.layout.compact, |e| e.p_2())
             .child(item)
             .into_any_element()
     }
@@ -405,6 +442,7 @@ impl Studio {
         let owner = cx.entity();
         let cards = self.plan.mode == Mode::Cards;
         let n = self.plan.columns;
+        let layout = self.plan.layout;
         let count = self.plan.rows.len();
         let title = self
             .book
@@ -414,10 +452,11 @@ impl Studio {
             .unwrap()
             .title
             .clone();
-        let subtitle = if cards {
-            format!("{count} escenas")
-        } else {
-            format!("{count} elementos")
+        let subtitle = match (cards, count) {
+            (true, 1) => "1 escena".to_owned(),
+            (false, 1) => "1 elemento".to_owned(),
+            (true, _) => format!("{count} escenas"),
+            (false, _) => format!("{count} elementos"),
         };
         v_flex()
             .size_full()
@@ -427,13 +466,19 @@ impl Studio {
             .on_key_down(cx.listener(Self::plan_key))
             .child(
                 h_flex()
-                    .h(rems(3.5))
+                    .h(rems(if layout.compact { 2.75 } else { 3.5 }))
                     .px_5()
                     .gap_3()
                     .flex_none()
                     .border_b_1()
                     .border_color(t.border)
-                    .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(title),
+                    )
                     .child(
                         div()
                             .text_size(tiny())
@@ -477,19 +522,29 @@ impl Studio {
                     .flex_1()
                     .min_h_0()
                     .id("planning-list")
+                    .test_support()
                     .role(Role::ListBox)
                     .aria_label(if cards {
                         "Fichas de escenas"
                     } else {
                         "Esquema"
                     })
-                    .when(cards, |v| v.bg(t.sidebar.opacity(0.54)).p_3())
+                    .when(cards, |v| {
+                        v.bg(t.sidebar.opacity(0.54)).p(rems(if layout.compact {
+                            0.5
+                        } else {
+                            0.75
+                        }))
+                    })
                     .child(
                         uniform_list("plan-rows", count.div_ceil(n), move |range, _, cx| {
                             range
                                 .map(|i| {
-                                    let mut row =
-                                        h_flex().w_full().h(rems(if cards { 15.3 } else { 2.85 }));
+                                    let mut row = h_flex().w_full().h(rems(if cards {
+                                        layout.row
+                                    } else {
+                                        2.85
+                                    }));
                                     for index in i * n..(i + 1) * n {
                                         row = if index < count {
                                             row.child(Self::plan_item(&owner, index, width, cx))

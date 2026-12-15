@@ -299,7 +299,7 @@ impl Studio {
         self.binder.reveal(id, self.book.read(cx));
         self.sync_inspector(w, cx);
         self.editor.update(cx, |e, cx| e.show(id, cx));
-        self.plan.refresh(self.book.read(cx), self.panels(w).center);
+        self.plan.refresh(self.book.read(cx));
         self.focus_content(w, cx);
         self.notice = None;
         self.load_task = None;
@@ -380,7 +380,11 @@ impl Studio {
 impl Render for Studio {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let panels = self.panels(w);
-        self.plan.resize(panels.center, self.book.read(cx));
+        self.plan.resize(
+            panels.center,
+            w.viewport_size().height / w.rem_size(),
+            self.book.read(cx),
+        );
         v_flex()
             .size_full()
             .bg(cx.theme().background)

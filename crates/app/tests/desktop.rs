@@ -287,3 +287,65 @@ fn continuous_prose_keeps_edits_cursors_and_undo_inside_each_scene(cx: &mut Test
     assert_eq!(saved.repository.load(first).unwrap().text(), before);
     assert_eq!(saved.body.text(), format!("¡Brisa {after}"));
 }
+
+#[gpui_kit::test]
+fn smallest_window_at_double_scale_keeps_primary_actions_and_selected_card_visible(
+    cx: &mut TestAppContext,
+) {
+    use gpui_kit::test::TestQueryExt;
+    use lunita_application::Preferences;
+
+    let folder = tempfile::tempdir().unwrap();
+    let library = Arc::new(LocalLibrary::new(
+        folder.path().join("config"),
+        folder.path().join("data"),
+        folder.path().into(),
+    ));
+    let mut prefs = Preferences::default();
+    prefs.scale = 2.;
+    prefs.reduced_motion = true;
+    library.save_preferences(&prefs).unwrap();
+    cx.update(gpui_kit::init);
+    let window = cx.open_window(size(px(700.), px(460.)), |w, cx: &mut Context<Root>| {
+        let desktop = Desktop::open(library, None, w, cx);
+        Root::new(desktop, w, cx)
+    });
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        assert_eq!(w.rem_size(), px(32.));
+        for name in ["new-story", "open-story"] {
+            let button = w.find(name);
+            assert!(button.visible());
+            assert!(button.bounds().bottom() <= w.viewport_size().height);
+        }
+        w.press("ctrl-shift-o", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        let submit = w.find("submit").bounds();
+        for label in ["Original", "Guardar en"] {
+            let field = w.find_by_label(label);
+            assert!(field.visible());
+            assert!(field.bounds().bottom() <= submit.top());
+        }
+        w.press("escape", cx);
+        w.press("ctrl-e", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        w.press("ctrl-2", cx);
+        w.render_frame(cx);
+        let card = w.find_by_label("El faro dormido");
+        let list = w.find("planning-list");
+        assert!(card.visible());
+        assert_eq!(card.selected(), Some(true));
+        assert!(card.bounds().top() >= list.bounds().top());
+        assert!(card.bounds().bottom() <= list.bounds().bottom());
+    })
+    .unwrap();
+}

@@ -6,7 +6,9 @@ use gpui_kit::{
     component::{
         ActiveTheme, Disableable, Sizable,
         button::{Button, ButtonVariants},
-        h_flex, v_flex,
+        h_flex,
+        scroll::ScrollableElement as _,
+        v_flex,
     },
     div, ease_out_quint, img,
     prelude::*,
@@ -52,11 +54,11 @@ impl Desktop {
         cx.notify();
     }
 
-    fn story_actions(&self, narrow: bool, cx: &Context<Self>) -> AnyElement {
+    fn story_actions(&self, narrow: bool, tight: bool, cx: &Context<Self>) -> AnyElement {
         let action = |id, symbol, text, shortcut, action| {
             Button::new(id)
                 .large()
-                .h(rems(3.22))
+                .h(rems(if tight { 2.65 } else { 3.22 }))
                 .when(!narrow, |button| button.flex_1())
                 .when(narrow, |button| button.flex_none().w_full())
                 .icon(icon(symbol).size_5())
@@ -69,7 +71,7 @@ impl Desktop {
             .flex()
             .flex_none()
             .items_stretch()
-            .gap_3()
+            .gap(rems(if tight { 0.45 } else { 0.75 }))
             .when(narrow, |row| row.flex_col())
             .child(
                 action(
@@ -94,14 +96,20 @@ impl Desktop {
             .into_any_element()
     }
 
-    fn example(&self, compact: bool, cx: &Context<Self>) -> AnyElement {
+    fn example(&self, compact: bool, short: bool, cx: &Context<Self>) -> AnyElement {
         let t = cx.theme();
         let title = "La última marea";
         let story = "Vera vuelve a la isla y ve encenderse un faro que llevaba años a oscuras.";
-        let cover = if compact { 3.7 } else { 5.1 };
+        let cover = if short {
+            3.1
+        } else if compact {
+            3.7
+        } else {
+            5.1
+        };
         v_flex()
             .flex_none()
-            .gap_3()
+            .gap(rems(if short { 0.4 } else { 0.75 }))
             .child(
                 h_flex()
                     .gap_2()
@@ -114,7 +122,7 @@ impl Desktop {
                 Button::new("example")
                     .ghost()
                     .w_full()
-                    .h(rems(cover * 1.4 + 2.3))
+                    .h(rems(cover * 1.4 + if short { 1.5 } else { 2.3 }))
                     .disabled(self.loading)
                     .accessibility_label("Explorar La última marea")
                     .tooltip("Abrir la historia de ejemplo · Ctrl+E")
@@ -154,7 +162,7 @@ impl Desktop {
                                             .text_sm()
                                             .line_height(rems(1.35))
                                             .text_color(t.muted_foreground)
-                                            .line_clamp(3)
+                                            .line_clamp(if short { 2 } else { 3 })
                                             .child(story),
                                     ),
                             )
@@ -283,10 +291,10 @@ impl Desktop {
     }
 }
 impl Desktop {
-    fn shelf(&self, compact: bool, cx: &Context<Self>) -> AnyElement {
+    fn shelf(&self, compact: bool, short: bool, cx: &Context<Self>) -> AnyElement {
         let t = cx.theme();
         if self.prefs.recent.is_empty() {
-            return self.example(compact, cx);
+            return self.example(compact, short, cx);
         }
         v_flex()
             .flex_none()
@@ -311,11 +319,17 @@ impl Desktop {
             )
             .child(
                 v_flex()
-                    .id("recents")
-                    .overflow_y_scroll()
                     .flex_none()
-                    .max_h(rems(if compact { 10. } else { 14.3 }))
-                    .children((0..self.prefs.recent.len()).map(|i| self.recent(i, cx))),
+                    .max_h(rems(if short {
+                        9.3
+                    } else if compact {
+                        10.
+                    } else {
+                        14.3
+                    }))
+                    .children((0..self.prefs.recent.len()).map(|i| self.recent(i, cx)))
+                    .overflow_y_scrollbar()
+                    .id("recents"),
             )
             .into_any_element()
     }
@@ -354,159 +368,164 @@ impl Desktop {
             4.3
         };
         let inner = (side - 2. * margin).min(36.);
-        let body = v_flex()
-            .w_full()
-            .h_full()
-            .id("welcome-content")
-            .overflow_y_scroll()
-            .min_w_0()
-            .items_center()
-            .child(
-                v_flex()
-                    .w(rems(inner))
-                    .min_h_full()
-                    .flex_none()
-                    .justify_center()
-                    .py(rems(if short {
-                        0.8
-                    } else if compact {
-                        1.25
-                    } else {
-                        2.3
-                    }))
+        let body = v_flex().w_full().h_full().min_w_0().items_center().child(
+            v_flex()
+                .w(rems(inner))
+                .min_h_full()
+                .flex_none()
+                .justify_center()
+                .py(rems(if short {
+                    0.8
+                } else if compact {
+                    1.25
+                } else {
+                    2.3
+                }))
+                .child(
+                    h_flex()
+                        .w_full()
+                        .flex_none()
+                        .gap_3()
+                        .child(img("lunita.svg").size(rems(if compact { 2.25 } else { 2.6 })))
+                        .child(
+                            div()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_size(rems(1.24))
+                                .child("Lunita Studio"),
+                        )
+                        .child(div().flex_1())
+                        .child(
+                            tool(
+                                "home-theme",
+                                if self.prefs.dark { "sun" } else { "moon" },
+                                "Cambiar tema · Ctrl+Mayús+L",
+                            )
+                            .on_click(cx.listener(|s, _, _, cx| s.theme(cx))),
+                        ),
+                )
+                .map(|v| {
+                    if let Some(form) = &self.form {
+                        return v.child(form.clone());
+                    }
+                    v.child(
+                        v_flex()
+                            .w_full()
+                            .flex_none()
+                            .mt(rems(if short {
+                                0.95
+                            } else if compact {
+                                1.75
+                            } else {
+                                3.8
+                            }))
+                            .gap(rems(if short {
+                                0.75
+                            } else if compact {
+                                1.
+                            } else {
+                                1.58
+                            }))
+                            .child(
+                                h_flex()
+                                    .font_family(theme::PROSE)
+                                    .text_size(rems((inner / 10.35).min(if short {
+                                        2.23
+                                    } else {
+                                        2.84
+                                    })))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child("¿Qué escribimos ")
+                                    .child(
+                                        div()
+                                            .ml(rems(0.08))
+                                            .italic()
+                                            .text_color(t.primary)
+                                            .child("hoy?"),
+                                    ),
+                            )
+                            .child(self.story_actions(narrow, height < 19., cx))
+                            .when_some(self.error.clone(), |v, err| {
+                                v.child(
+                                    h_flex()
+                                        .gap_2()
+                                        .text_sm()
+                                        .text_color(t.danger)
+                                        .child(icon("alert-circle"))
+                                        .child(div().flex_1().min_w_0().child(err))
+                                        .child(
+                                            tool("dismiss-error", "x", "Cerrar aviso").on_click(
+                                                cx.listener(|s, _, _, cx| {
+                                                    s.error = None;
+                                                    cx.notify();
+                                                }),
+                                            ),
+                                        ),
+                                )
+                            }),
+                    )
+                    .child(
+                        div()
+                            .w_full()
+                            .h_px()
+                            .flex_none()
+                            .bg(t.border)
+                            .my(rems(if short {
+                                0.68
+                            } else if compact {
+                                1.35
+                            } else {
+                                2.35
+                            })),
+                    )
+                    .child(self.shelf(compact, short, cx))
                     .child(
                         h_flex()
                             .w_full()
+                            .mt(rems(if short {
+                                0.8
+                            } else if compact {
+                                1.2
+                            } else {
+                                2.2
+                            }))
                             .flex_none()
-                            .gap_3()
-                            .child(img("lunita.svg").size(rems(if compact { 2.25 } else { 2.6 })))
                             .child(
-                                div()
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_size(rems(1.24))
-                                    .child("Lunita Studio"),
+                                Button::new("import-story")
+                                    .ghost()
+                                    .icon(icon("file-input"))
+                                    .label("Importar manuscrito")
+                                    .disabled(self.loading)
+                                    .tooltip("Importar un archivo · Ctrl+Mayús+O")
+                                    .on_click(cx.listener(|s, _, w, cx| {
+                                        s.choose(Operation::Import, w, cx)
+                                    })),
                             )
                             .child(div().flex_1())
-                            .child(
-                                tool(
-                                    "home-theme",
-                                    if self.prefs.dark { "sun" } else { "moon" },
-                                    "Cambiar tema · Ctrl+Mayús+L",
-                                )
-                                .on_click(cx.listener(|s, _, _, cx| s.theme(cx))),
-                            ),
-                    )
-                    .map(|v| {
-                        if let Some(form) = &self.form {
-                            return v.child(form.clone());
-                        }
-                        v.child(
-                            v_flex()
-                                .w_full()
-                                .flex_none()
-                                .mt(rems(if short {
-                                    0.95
-                                } else if compact {
-                                    1.75
-                                } else {
-                                    3.8
-                                }))
-                                .gap(rems(if compact { 1. } else { 1.58 }))
-                                .child(
-                                    h_flex()
-                                        .font_family(theme::PROSE)
-                                        .text_size(rems((inner / 10.35).min(2.84)))
-                                        .font_weight(FontWeight::SEMIBOLD)
-                                        .child("¿Qué escribimos ")
-                                        .child(
-                                            div()
-                                                .ml(rems(0.08))
-                                                .italic()
-                                                .text_color(t.primary)
-                                                .child("hoy?"),
-                                        ),
-                                )
-                                .child(self.story_actions(narrow, cx))
-                                .when_some(self.error.clone(), |v, err| {
-                                    v.child(
-                                        h_flex()
-                                            .gap_2()
-                                            .text_sm()
-                                            .text_color(t.danger)
-                                            .child(icon("alert-circle"))
-                                            .child(div().flex_1().min_w_0().child(err))
-                                            .child(
-                                                tool("dismiss-error", "x", "Cerrar aviso")
-                                                    .on_click(cx.listener(|s, _, _, cx| {
-                                                        s.error = None;
-                                                        cx.notify();
-                                                    })),
-                                            ),
-                                    )
-                                }),
-                        )
-                        .child(
-                            div()
-                                .w_full()
-                                .h_px()
-                                .flex_none()
-                                .bg(t.border)
-                                .my(rems(if short {
-                                    0.9
-                                } else if compact {
-                                    1.35
-                                } else {
-                                    2.35
-                                })),
-                        )
-                        .child(self.shelf(compact, cx))
-                        .child(
-                            h_flex()
-                                .w_full()
-                                .mt(rems(if short {
-                                    0.8
-                                } else if compact {
-                                    1.2
-                                } else {
-                                    2.2
-                                }))
-                                .flex_none()
-                                .child(
-                                    Button::new("import-story")
+                            .when(!self.loading, |v| {
+                                v.child(
+                                    Button::new("home-keys")
                                         .ghost()
-                                        .icon(icon("file-input"))
-                                        .label("Importar manuscrito")
-                                        .disabled(self.loading)
-                                        .tooltip("Importar un archivo · Ctrl+Mayús+O")
-                                        .on_click(cx.listener(|s, _, w, cx| {
-                                            s.choose(Operation::Import, w, cx)
-                                        })),
+                                        .icon(icon("keyboard"))
+                                        .when(!narrow, |b| b.label("Atajos"))
+                                        .accessibility_label("Atajos de teclado")
+                                        .tooltip("Atajos de teclado · F1")
+                                        .on_click(cx.listener(|s, _, w, cx| s.show_keys(w, cx))),
                                 )
-                                .child(div().flex_1())
-                                .when(!self.loading, |v| {
-                                    v.child(
-                                        Button::new("home-keys")
-                                            .ghost()
-                                            .icon(icon("keyboard"))
-                                            .when(!narrow, |b| b.label("Atajos"))
-                                            .accessibility_label("Atajos de teclado")
-                                            .tooltip("Atajos de teclado · F1")
-                                            .on_click(
-                                                cx.listener(|s, _, w, cx| s.show_keys(w, cx)),
-                                            ),
-                                    )
-                                })
-                                .when(self.loading, |v| {
-                                    v.child(
-                                        div()
-                                            .text_color(t.muted_foreground)
-                                            .text_sm()
-                                            .child("Abriendo…"),
-                                    )
-                                }),
-                        )
-                    }),
-            );
+                            })
+                            .when(self.loading, |v| {
+                                v.child(
+                                    div()
+                                        .text_color(t.muted_foreground)
+                                        .text_sm()
+                                        .child("Abriendo…"),
+                                )
+                            }),
+                    )
+                }),
+        );
+        let body = body
+            .overflow_y_scrollbar()
+            .id(("welcome-content", self.visits));
         let body = if self.prefs.reduced_motion {
             body.into_any_element()
         } else {
