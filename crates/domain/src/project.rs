@@ -149,6 +149,15 @@ pub struct SectionTotals {
     pub words: usize,
     pub goal: usize,
     pub scenes: usize,
+    /// Only prose and scenes below an actual goal count toward its progress.
+    pub covered_words: usize,
+    pub covered_scenes: usize,
+}
+
+impl SectionTotals {
+    pub fn is_partial(self) -> bool {
+        self.goal > 0 && (self.covered_scenes < self.scenes || self.covered_words < self.words)
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -367,23 +376,32 @@ impl Project {
     pub fn section_totals(&self) -> BTreeMap<Id, SectionTotals> {
         fn visit(p: &Project, id: Id, sections: &mut BTreeMap<Id, SectionTotals>) -> SectionTotals {
             let n = &p.nodes[&id];
+            let own = if id == Id::MANUSCRIPT && p.goal != 0 {
+                p.goal
+            } else {
+                n.details.goal
+            };
             let mut total = SectionTotals {
                 words: n.words,
-                goal: n.details.goal as usize,
+                goal: own as usize,
                 scenes: usize::from(!n.is_folder()),
+                ..SectionTotals::default()
             };
+            for &child in &n.children {
+                let sub = visit(p, child, sections);
+                total.words = total.words.saturating_add(sub.words);
+                total.scenes += sub.scenes;
+                if own == 0 {
+                    total.goal = total.goal.saturating_add(sub.goal);
+                    total.covered_words = total.covered_words.saturating_add(sub.covered_words);
+                    total.covered_scenes += sub.covered_scenes;
+                }
+            }
+            if own != 0 {
+                total.covered_words = total.words;
+                total.covered_scenes = total.scenes;
+            }
             if n.is_folder() {
-                for &child in &n.children {
-                    let sub = visit(p, child, sections);
-                    total.words = total.words.saturating_add(sub.words);
-                    total.scenes += sub.scenes;
-                    if n.details.goal == 0 {
-                        total.goal = total.goal.saturating_add(sub.goal);
-                    }
-                }
-                if id == Id::MANUSCRIPT && p.goal != 0 {
-                    total.goal = p.goal as usize;
-                }
                 sections.insert(id, total);
             }
             total

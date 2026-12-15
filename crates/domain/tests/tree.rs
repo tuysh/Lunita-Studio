@@ -123,13 +123,19 @@ fn section_targets_roll_up_once_and_folders_can_contain_prose() {
         SectionTotals {
             words: 583,
             goal: 700,
-            scenes: 2
+            scenes: 2,
+            covered_scenes: 2,
+            covered_words: 580,
         }
     );
+    assert!(sections[&part].is_partial()); // the chapter's own 3 words have no target
     assert_eq!(sections[&chapter].words, 213);
     assert!(!sections.contains_key(&a));
     p.details_mut(chapter).unwrap().goal = 550;
-    assert_eq!(p.section_totals()[&part].goal, 950);
+    let section = p.section_totals()[&part];
+    assert_eq!(section.goal, 950);
+    assert_eq!(section.covered_words, 583);
+    assert!(!section.is_partial());
     p.set_goal(2400);
     assert_eq!(p.section_totals()[&Id::MANUSCRIPT].goal, 2400);
     p.relocate(chapter, Location::end(Id::RESEARCH)).unwrap();
@@ -137,4 +143,34 @@ fn section_targets_roll_up_once_and_folders_can_contain_prose() {
     assert_eq!(sections[&part].words, 370);
     assert_eq!(sections[&Id::RESEARCH].words, 213);
     assert_eq!(sections[&Id::TRASH], SectionTotals::default());
+}
+
+#[test]
+fn partial_targets_include_only_the_scenes_they_cover() {
+    let mut p = Project::new("Mareas").unwrap();
+    let part = p.add(Id::MANUSCRIPT, Kind::Folder, "I").unwrap();
+    let a = p.add(part, Kind::Text, "El faro").unwrap();
+    let b = p.add(part, Kind::Text, "La carta").unwrap();
+    p.update_counts(a, 246, 1396).unwrap();
+    assert!(!p.section_totals()[&part].is_partial());
+    p.details_mut(a).unwrap().goal = 450;
+    // An empty scene still matters when reporting coverage.
+    assert!(p.section_totals()[&part].is_partial());
+    p.update_counts(b, 337, 1900).unwrap();
+    let section = p.section_totals()[&part];
+    assert!(section.is_partial());
+    assert_eq!(
+        (section.words, section.covered_words, section.goal),
+        (583, 246, 450)
+    );
+    assert_eq!((section.covered_scenes, section.scenes), (1, 2));
+    p.details_mut(part).unwrap().goal = 800;
+    let section = p.section_totals()[&part];
+    assert!(!section.is_partial());
+    assert_eq!((section.covered_words, section.goal), (583, 800));
+    assert_eq!(section.covered_scenes, 2);
+    p.details_mut(part).unwrap().goal = 0;
+    p.relocate(b, Location::end(Id::RESEARCH)).unwrap();
+    assert!(!p.section_totals()[&part].is_partial());
+    assert_eq!(p.section_totals()[&Id::RESEARCH].covered_words, 0);
 }
