@@ -13,6 +13,7 @@ mod finder;
 mod forms;
 use crate::{
     editor::{Command, Editor},
+    settings::SettingsWriter,
     theme,
     widgets::*,
 };
@@ -33,6 +34,7 @@ actions!(
     [
         Save,
         Quit,
+        ReturnHome,
         NextScene,
         PreviousScene,
         ToggleTheme,
@@ -64,6 +66,7 @@ actions!(
 
 pub(super) fn bind(cx: &mut App) {
     cx.bind_keys([
+        KeyBinding::new("ctrl-shift-w", ReturnHome, Some("Studio")),
         KeyBinding::new("ctrl-alt-d", ToggleSplit, Some("Studio")),
         KeyBinding::new("f8", OtherPane, Some("Studio")),
         KeyBinding::new("ctrl-k", QuickSearch, Some("Studio")),
@@ -112,7 +115,12 @@ impl Session {
     }
 }
 
+pub(super) struct Home(pub Preferences);
+impl gpui_kit::EventEmitter<Home> for Studio {}
+
 pub(super) struct Studio {
+    writer: SettingsWriter,
+    going_home: bool,
     book: Entity<Workspace>,
     io: Worker,
     library: SharedLibrary,
@@ -140,6 +148,7 @@ impl Studio {
     pub(super) fn new(
         library: SharedLibrary,
         session: Session,
+        writer: SettingsWriter,
         mut prefs: Preferences,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -153,11 +162,21 @@ impl Studio {
         window.set_window_title(&format!("{} · Lunita Studio", workspace.project().title()));
         let book = cx.new(|_| workspace);
         let editor = cx.new(|cx| Editor::new(book.clone(), prefs.clone(), cx));
-        let binder = Binder::new(book.read(cx), cx);
+        let resume = prefs
+            .bookmark(&path)
+            .filter(|b| book.read(cx).project().node(b.active).is_some())
+            .cloned();
+        let binder = Binder::new(
+            book.read(cx),
+            resume.as_ref().map(|b| b.expanded.as_slice()),
+            cx,
+        );
         let inspector = Inspector::new(&book, false, window, cx);
         let hooks = Self::track_editor(&editor, window, cx);
         editor.focus_handle(cx).focus(window, cx);
         let mut view = Self {
+            going_home: false,
+            writer,
             book,
             editor,
             binder,
@@ -180,19 +199,46 @@ impl Studio {
             files: Files::default(),
             notice: None,
         };
+        if let Some(place) = resume {
+            if place.active != view.book.read(cx).selected() {
+                view.select(place.active, window, cx);
+            }
+            view.editor
+                .update(cx, |e, cx| e.resume_at(place.selection, cx));
+        }
+        view.remember_place(cx);
         view.save_preferences(cx);
         view
     }
 
     fn save_preferences(&mut self, cx: &mut Context<Self>) {
-        let library = std::sync::Arc::clone(&self.library);
-        let prefs = self.prefs.clone();
-        cx.background_spawn(async move {
-            if let Err(err) = library.save_preferences(&prefs) {
-                eprintln!("{err}");
-            }
-        })
-        .detach();
+        self.writer.save(&self.prefs, cx);
+    }
+
+    fn remember_place(&mut self, cx: &App) {
+        let workspace = self.book.read(cx);
+        let project = workspace.project();
+        self.prefs.update_bookmark(lunita_application::Bookmark {
+            path: self.path.clone(),
+            title: project.title().to_owned(),
+            goal: project.goal(),
+            words: project.words(),
+            active: workspace.selected(),
+            selection: self.editor.read(cx).position(),
+            expanded: self.binder.expanded.iter().copied().collect(),
+        });
+    }
+
+    fn home(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        if self.closing || self.files.active {
+            self.notice = Some("Espera a que termine la operación actual.".into());
+            cx.notify();
+            return;
+        }
+        self.going_home = true;
+        if self.should_close(w, cx) {
+            cx.emit(Home(self.prefs.clone()));
+        }
     }
 
     fn changed(&mut self, w: &mut Window, cx: &mut Context<Self>) {
@@ -226,12 +272,19 @@ impl Studio {
                 if s.files.active {
                     s.advance_files(failed, w, cx);
                 } else if failed {
+                    s.going_home = false;
                     s.closing = false;
                 } else if s.closing {
                     if book.read(cx).is_dirty() {
                         s.save(w, cx);
                     } else {
-                        w.remove_window();
+                        s.remember_place(cx);
+                        s.save_preferences(cx);
+                        if s.going_home {
+                            cx.emit(Home(s.prefs.clone()));
+                        } else {
+                            w.remove_window();
+                        }
                     }
                 } else if book.read(cx).is_dirty() {
                     s.changed(w, cx);
@@ -249,6 +302,8 @@ impl Studio {
             return false;
         }
         if !self.book.read(cx).is_dirty() {
+            self.remember_place(cx);
+            self.save_preferences(cx);
             return true;
         }
         self.closing = true;
@@ -382,6 +437,7 @@ impl Render for Studio {
                 gpui_kit::MouseButton::Left,
                 cx.listener(|s, _, _, cx| s.finish_resize(cx)),
             )
+            .on_action(cx.listener(|s, _: &ReturnHome, w, cx| s.home(w, cx)))
             .on_action(cx.listener(|s, _: &ToggleSplit, w, cx| s.toggle_split(w, cx)))
             .on_action(cx.listener(|s, _: &OtherPane, w, cx| s.switch_pane(w, cx)))
             .on_action(cx.listener(|s, _: &QuickSearch, w, cx| s.find(Scope::Project, w, cx)))

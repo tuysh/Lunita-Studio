@@ -54,3 +54,46 @@ fn switch_views_split_and_return_from_focus(cx: &mut TestAppContext) {
     })
     .unwrap();
 }
+
+#[gpui_kit::test]
+fn welcome_does_not_create_a_demo_until_requested_and_can_return(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let data = folder.path().join("data");
+    let library = Arc::new(LocalLibrary::new(
+        folder.path().join("config"),
+        data.clone(),
+        folder.path().into(),
+    ));
+    cx.update(gpui_kit::init);
+    let window = cx.open_window(size(px(1360.), px(850.)), |w, cx: &mut Context<Root>| {
+        let desktop = Desktop::open(library, None, w, cx);
+        Root::new(desktop, w, cx)
+    });
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        assert!(w.find("new-story").visible());
+        assert!(w.find("open-story").visible());
+        assert!(!data.exists());
+        w.click("example", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        assert!(w.find("split").visible());
+        assert!(data.join("La última marea.lun").is_file());
+        w.click("return-home", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        assert!(w.find(("recent", 0usize)).visible());
+        w.click(("forget", 0usize), cx);
+        assert!(w.try_find(("recent", 0usize)).is_none());
+        assert!(data.join("La última marea.lun").is_file());
+        assert!(w.find("new-story").visible());
+    })
+    .unwrap();
+}

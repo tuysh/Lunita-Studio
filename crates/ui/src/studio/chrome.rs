@@ -134,7 +134,18 @@ impl Studio {
                     .flex_1()
                     .min_w_0()
                     .gap_2()
-                    .when(space > 34., |v| v.child(img("lunita.svg").size(rems(1.97))))
+                    .when(space > 34., |v| {
+                        v.child(
+                            Button::new("return-home")
+                                .ghost()
+                                .p_0()
+                                .size(rems(1.97))
+                                .accessibility_label("Volver a Inicio")
+                                .tooltip("Volver a Inicio · Ctrl+Mayús+W")
+                                .child(img("lunita.svg").size(rems(1.97)))
+                                .on_click(cx.listener(|s, _, w, cx| s.home(w, cx))),
+                        )
+                    })
                     .when(space > 64., |v| {
                         v.child(
                             div()

@@ -19,6 +19,10 @@ impl AssetSource for Assets {
     fn load(&self, path: &str) -> gpui_kit::Result<Option<Cow<'static, [u8]>>> {
         match path {
             "lunita.svg" => Ok(Some(Cow::Borrowed(include_bytes!("../assets/lunita.svg")))),
+            "marea.svg" => Ok(Some(Cow::Borrowed(include_bytes!("../assets/marea.svg")))),
+            "nocturno.jpg" => Ok(Some(Cow::Borrowed(include_bytes!(
+                "../assets/nocturno.jpg"
+            )))),
             "coast.svg" => Ok(Some(Cow::Borrowed(include_bytes!("../assets/coast.svg")))),
             _ => AllAssets.load(path),
         }
@@ -26,7 +30,12 @@ impl AssetSource for Assets {
     fn list(&self, path: &str) -> gpui_kit::Result<Vec<SharedString>> {
         let mut all = AllAssets.list(path)?;
         if path.is_empty() {
-            all.extend(["lunita.svg".into(), "coast.svg".into()]);
+            all.extend([
+                "lunita.svg".into(),
+                "coast.svg".into(),
+                "marea.svg".into(),
+                "nocturno.jpg".into(),
+            ]);
         }
         Ok(all)
     }

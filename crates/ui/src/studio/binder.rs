@@ -18,15 +18,20 @@ use lunita_domain::{Id, Kind, Location, Project, Status};
 use std::collections::BTreeSet;
 
 pub(super) struct Binder {
-    expanded: BTreeSet<Id>,
+    pub(super) expanded: BTreeSet<Id>,
     rows: Vec<(Id, usize)>,
     scroll: UniformListScrollHandle,
     pub(super) focus: FocusHandle,
 }
 impl Binder {
-    pub(super) fn new(book: &Workspace, cx: &App) -> Self {
+    pub(super) fn new(book: &Workspace, expanded: Option<&[Id]>, cx: &App) -> Self {
         let mut this = Self {
-            expanded: [Id::MANUSCRIPT, Id::RESEARCH].into_iter().collect(),
+            expanded: expanded
+                .unwrap_or(&[Id::MANUSCRIPT, Id::RESEARCH])
+                .iter()
+                .copied()
+                .filter(|id| book.project().node(*id).is_some_and(|n| n.is_folder()))
+                .collect(),
             rows: vec![],
             scroll: UniformListScrollHandle::new(),
             focus: cx.focus_handle().tab_stop(true),

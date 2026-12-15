@@ -123,6 +123,15 @@ impl Editor {
         self.heading(cx);
         cx.notify();
     }
+    pub(crate) fn position(&self) -> Selection {
+        self.selection.unwrap_or_default()
+    }
+    pub(crate) fn resume_at(&mut self, selection: Selection, cx: &mut Context<Self>) {
+        self.selection = Some(selection);
+        self.adopt_selection(cx);
+        self.scroll.reveal = selection.head != 0;
+        cx.notify();
+    }
     pub(crate) fn duplicate_view(&mut self, source: &Self) {
         self.scroll = source.scroll;
         self.selection = source.selection;

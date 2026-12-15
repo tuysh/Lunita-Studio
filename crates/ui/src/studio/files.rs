@@ -372,7 +372,15 @@ impl Studio {
             return;
         }
         if let Some(ready) = self.files.ready.take() {
-            *self = Self::new(Arc::clone(&self.library), *ready, self.prefs.clone(), w, cx);
+            self.remember_place(cx);
+            *self = Self::new(
+                Arc::clone(&self.library),
+                *ready,
+                self.writer.clone(),
+                self.prefs.clone(),
+                w,
+                cx,
+            );
             cx.notify();
             return;
         }
@@ -481,8 +489,17 @@ impl Studio {
                             _ = owner.update(cx, |s, cx| s.file_dialog(operation, w, cx));
                         })
                 };
+                let home = owner.clone();
                 m = m
-                    .item(op("Nuevo proyecto…", "book-plus", Operation::New))
+                    .item(
+                        PopupMenuItem::new("Volver a Inicio")
+                            .icon(icon("house"))
+                            .on_click(move |_, w, cx| {
+                                _ = home.update(cx, |s, cx| s.home(w, cx));
+                            }),
+                    )
+                    .separator()
+                    .item(op("Nueva historia…", "book-plus", Operation::New))
                     .item(op("Abrir proyecto…", "folder-open", Operation::Open));
                 if !recent.is_empty() {
                     let owner = owner.clone();
