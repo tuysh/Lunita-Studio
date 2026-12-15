@@ -1,0 +1,56 @@
+//! Through the production composition boundary: a real file and native UI events.
+use gpui_kit::{AppContext, Context, TestAppContext, base::Root, px, size, test::TestWindowExt};
+use lunita_application::Library;
+use lunita_storage::LocalLibrary;
+use lunita_ui::Desktop;
+use std::sync::Arc;
+
+#[gpui_kit::test]
+fn switch_views_split_and_return_from_focus(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let library = Arc::new(LocalLibrary::new(
+        folder.path().join("config"),
+        folder.path().join("data"),
+        folder.path().into(),
+    ));
+    let path = library.example().unwrap().path;
+    cx.update(gpui_kit::init);
+    let window = cx.open_window(size(px(1440.), px(900.)), |w, cx: &mut Context<Root>| {
+        let desktop = Desktop::open(library, Some(path), w, cx);
+        Root::new(desktop, w, cx)
+    });
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        assert!(w.find("split").visible());
+        assert!(w.find("binder").visible());
+        w.input("Vera", cx);
+        w.press("ctrl-2", cx);
+        assert!(w.try_find("split").is_none());
+        assert!(w.find("edit").visible());
+        w.press("ctrl-shift-down", cx);
+        w.press("ctrl-3", cx);
+        w.press("ctrl-z", cx);
+        w.press("ctrl-1", cx);
+        assert!(w.find("split").visible());
+        w.click("split", cx);
+        assert_eq!(w.find_all("lock").len(), 2);
+        w.press("f11", cx);
+        assert!(w.find("escape").visible());
+        assert!(w.try_find("binder").is_none());
+        w.press("escape", cx);
+        assert!(w.find("binder").visible());
+        assert_eq!(w.find_all("lock").len(), 2);
+        w.click("split", cx);
+        assert!(w.try_find("lock").is_none());
+        w.press("ctrl-k", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        assert!(w.find("Proyecto").visible());
+        w.press("escape", cx);
+    })
+    .unwrap();
+}

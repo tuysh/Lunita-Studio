@@ -572,3 +572,6 @@ impl Render for Editor {
         region
     }
 }
+
+#[cfg(test)]
+mod tests;

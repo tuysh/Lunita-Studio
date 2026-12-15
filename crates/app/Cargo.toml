@@ -17,3 +17,7 @@ gpui-kit.workspace = true
 
 [features]
 driver = ["gpui-kit/driver"]
+
+[dev-dependencies]
+gpui-kit = { workspace = true, features = ["test-support"] }
+tempfile.workspace = true

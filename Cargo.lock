@@ -4243,6 +4243,7 @@ dependencies = [
  "lunita-application",
  "lunita-storage",
  "lunita-ui",
+ "tempfile",
 ]
 
 [[package]]
