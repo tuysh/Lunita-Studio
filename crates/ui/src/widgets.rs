@@ -11,7 +11,16 @@ use gpui_kit::{
 };
 
 pub fn icon(name: &str) -> Icon {
-    Icon::default().path(format!("icons/{name}.svg")).size_4()
+    let path = format!("icons/{name}.svg");
+    #[cfg(test)]
+    {
+        use gpui_kit::AssetSource;
+        assert!(
+            matches!(crate::theme::Assets.load(&path), Ok(Some(_))),
+            "Missing {path}"
+        );
+    }
+    Icon::default().path(path).size_4()
 }
 
 pub fn tool(id: impl Into<ElementId>, name: &str, label: impl Into<SharedString>) -> Button {

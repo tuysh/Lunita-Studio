@@ -381,7 +381,7 @@ impl Studio {
             SaveState::Saved => ("check-check", "Guardado"),
             SaveState::Modified => ("pencil", "Modificado"),
             SaveState::Saving => ("save", "Guardando…"),
-            SaveState::Error(_) => ("alert-circle", "Reintentar"),
+            SaveState::Error(_) => ("circle-alert", "Reintentar"),
         };
         Button::new("save")
             .ghost()

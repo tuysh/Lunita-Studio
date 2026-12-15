@@ -1,7 +1,7 @@
 //! Global theme definitions and typography shared by the shell and the page.
 use gpui_kit::{
     App, AssetSource, Hsla, SharedString,
-    assets::AllAssets,
+    assets::{Assets as KitAssets, icon_assets},
     component::{ActiveTheme, Theme, ThemeMode},
     px, rgb,
 };
@@ -12,6 +12,54 @@ use std::{borrow::Cow, time::Duration};
 pub const UI: &str = "Inter";
 pub const PROSE: &str = "Source Serif 4";
 pub const MONO: &str = "DejaVu Sans Mono";
+
+// The kit includes its own controls. Bundle only the extra glyphs used by
+// Lunita, so the complete Lucide catalog stays out of our executable.
+icon_assets!(
+    StudioIcons,
+    [
+        ArchiveRestore,
+        Bold,
+        BookOpenText,
+        BookPlus,
+        BookUp,
+        Camera,
+        CheckCheck,
+        Clock,
+        Columns2,
+        CornerDownLeft,
+        Feather,
+        FileInput,
+        FilePlus,
+        Focus,
+        FolderPlus,
+        Highlighter,
+        House,
+        Italic,
+        Keyboard,
+        LayoutGrid,
+        LibraryBig,
+        List,
+        ListChevronsUpDown,
+        ListIndentDecrease,
+        ListIndentIncrease,
+        Lock,
+        LockOpen,
+        PenLine,
+        Pencil,
+        Save,
+        Sparkles,
+        SquarePen,
+        StickyNote,
+        Strikethrough,
+        Tag,
+        Target,
+        TextAlignStart,
+        Trash,
+        Underline,
+        X,
+    ]
+);
 
 pub struct Assets;
 
@@ -28,11 +76,15 @@ impl AssetSource for Assets {
                 "../assets/nocturno.jpg"
             )))),
             "coast.svg" => Ok(Some(Cow::Borrowed(include_bytes!("../assets/coast.svg")))),
-            _ => AllAssets.load(path),
+            _ => match StudioIcons.load(path)? {
+                Some(glyph) => Ok(Some(glyph)),
+                None => KitAssets.load(path),
+            },
         }
     }
     fn list(&self, path: &str) -> gpui_kit::Result<Vec<SharedString>> {
-        let mut all = AllAssets.list(path)?;
+        let mut all = KitAssets.list(path)?;
+        all.extend(StudioIcons.list(path)?);
         if path.is_empty() {
             all.extend([
                 "lunita.svg".into(),

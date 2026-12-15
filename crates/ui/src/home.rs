@@ -450,7 +450,7 @@ impl Desktop {
                                         .gap_2()
                                         .text_sm()
                                         .text_color(t.danger)
-                                        .child(icon("alert-circle"))
+                                        .child(icon("circle-alert"))
                                         .child(div().flex_1().min_w_0().child(err))
                                         .child(
                                             tool("dismiss-error", "x", "Cerrar aviso").on_click(
