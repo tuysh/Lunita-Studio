@@ -224,6 +224,13 @@ impl Studio {
                     .when(space > 72., |v| {
                         v.child(self.save_status(cx)).child(rule(cx))
                     })
+                    .when(space > 38., |v| {
+                        v.child(
+                            tool("search", "search", "Buscar en el proyecto · Ctrl+K").on_click(
+                                cx.listener(|s, _, w, cx| s.find(super::Scope::Project, w, cx)),
+                            ),
+                        )
+                    })
                     .when(space > 43., |v| {
                         v.child(
                             tool(

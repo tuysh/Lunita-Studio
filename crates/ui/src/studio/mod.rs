@@ -6,6 +6,7 @@ use plan::{Mode, Plan};
 mod inspector;
 use inspector::Inspector;
 pub(crate) mod files;
+mod finder;
 mod forms;
 use crate::{
     editor::{Command, Editor, Event},
@@ -14,6 +15,7 @@ use crate::{
 };
 use binder::Binder;
 use files::{Files, Operation};
+use finder::Scope;
 use forms::Field;
 use gpui_kit::{
     App, Entity, Focusable, KeyBinding, Subscription, Task, Window, actions,
@@ -49,12 +51,18 @@ actions!(
         NewProject,
         ImportBook,
         SaveCopy,
-        Compile
+        Compile,
+        QuickSearch,
+        FindText,
+        ReplaceText
     ]
 );
 
 pub(super) fn bind(cx: &mut App) {
     cx.bind_keys([
+        KeyBinding::new("ctrl-k", QuickSearch, Some("Studio")),
+        KeyBinding::new("ctrl-f", FindText, Some("Studio")),
+        KeyBinding::new("ctrl-h", ReplaceText, Some("Studio")),
         KeyBinding::new("ctrl-o", OpenProject, Some("Studio")),
         KeyBinding::new("ctrl-shift-n", NewProject, Some("Studio")),
         KeyBinding::new("ctrl-shift-o", ImportBook, Some("Studio")),
@@ -113,6 +121,7 @@ pub(super) struct Studio {
     _subscriptions: Vec<Subscription>,
     save_timer: Option<Task<()>>,
     load_task: Option<Task<()>>,
+    jump: Option<(Id, lunita_domain::Selection)>,
     closing: bool,
     focus_mode: bool,
     files: Files,
@@ -165,6 +174,7 @@ impl Studio {
             save_timer: None,
             closing: false,
             load_task: None,
+            jump: None,
             focus_mode: false,
             files: Files::default(),
             notice: None,
@@ -255,11 +265,12 @@ impl Studio {
         self.focus_content(w, cx);
         self.notice = None;
         self.load_task = None;
+        self.jump = None;
         if let Some(load) = request {
             let io = self.io.clone();
             self.load_task = Some(cx.spawn_in(w, async move |this, cx| {
                 let result = io.run(move |repo| repo.load(id)).await;
-                _ = this.update_in(cx, |s, _, cx| {
+                _ = this.update_in(cx, |s, w, cx| {
                     if !s.book.read(cx).is_current(load) {
                         return;
                     }
@@ -267,6 +278,7 @@ impl Studio {
                         Ok(body) => {
                             s.book.update(cx, |b, _| b.loaded(load, body));
                             s.editor.update(cx, |e, cx| e.show(id, cx));
+                            s.reveal_match(w, cx);
                         }
                         Err(err) => s.notice = Some(err.to_string()),
                     }
@@ -347,6 +359,9 @@ impl Render for Studio {
             .text_color(cx.theme().foreground)
             .font_family(theme::UI)
             .key_context("Studio")
+            .on_action(cx.listener(|s, _: &QuickSearch, w, cx| s.find(Scope::Project, w, cx)))
+            .on_action(cx.listener(|s, _: &FindText, w, cx| s.find(Scope::Scene, w, cx)))
+            .on_action(cx.listener(|s, _: &ReplaceText, w, cx| s.find(Scope::Replace, w, cx)))
             .on_action(
                 cx.listener(|s, _: &OpenProject, w, cx| s.file_dialog(Operation::Open, w, cx)),
             )
