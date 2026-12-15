@@ -222,18 +222,20 @@ type Request = Box<dyn FnOnce(&mut dyn Repository) + Send>;
 pub struct Worker(async_channel::Sender<Request>);
 
 impl Worker {
-    pub fn start(mut repository: Box<dyn Repository>) -> Result<Self> {
+    /// Drive this future on a background executor. A single consumer owns
+    /// the repository and releases it when the last sender goes away.
+    pub fn queue(
+        mut repository: Box<dyn Repository>,
+    ) -> (Self, impl Future<Output = ()> + Send + 'static) {
         let (send, recv) = async_channel::bounded::<Request>(8);
-        std::thread::Builder::new()
-            .name("lunita-project".into())
-            .spawn(move || {
-                while let Ok(task) = recv.recv_blocking() {
-                    task(repository.as_mut());
-                }
-            })
-            .map_err(|e| Failure::Message(e.to_string()))?;
-        Ok(Self(send))
+        let work = async move {
+            while let Ok(task) = recv.recv().await {
+                task(repository.as_mut());
+            }
+        };
+        (Self(send), work)
     }
+
     pub async fn run<T: Send + 'static>(
         &self,
         task: impl FnOnce(&mut dyn Repository) -> Result<T> + Send + 'static,

@@ -176,14 +176,8 @@ impl Desktop {
                 .then(|| library.preferences().unwrap_or_default());
             let session = match launch {
                 Launch::Initial(None) => Ok(None),
-                Launch::Initial(Some(path)) | Launch::Recent(path) => library
-                    .open(&path)
-                    .and_then(studio::Session::from_file)
-                    .map(Some),
-                Launch::Example => library
-                    .example()
-                    .and_then(studio::Session::from_file)
-                    .map(Some),
+                Launch::Initial(Some(path)) | Launch::Recent(path) => library.open(&path).map(Some),
+                Launch::Example => library.example().map(Some),
                 Launch::Explicit(request) => request.open_session(library).map(Some),
             };
             (prefs, session)

@@ -1,6 +1,6 @@
 //! File commands use a typed path as well as the desktop portal. Keep the
 //! current window editable while the application port prepares another book.
-use super::{Session, Studio, forms::Field};
+use super::{Studio, forms::Field};
 use crate::widgets::*;
 use gpui_kit::{
     AnyElement, App, Entity, FontWeight, PathPromptOptions, Window,
@@ -17,6 +17,7 @@ use gpui_kit::{
     prelude::*,
     rems,
 };
+use lunita_application::Opened;
 use lunita_application::{Failure, Output, Result, SaveState};
 use std::{
     path::{Path, PathBuf},
@@ -85,7 +86,7 @@ impl Request {
             story: None,
         }
     }
-    pub(crate) fn open_session(self, lib: lunita_application::SharedLibrary) -> Result<Session> {
+    pub(crate) fn open_session(self, lib: lunita_application::SharedLibrary) -> Result<Opened> {
         let file = match self.operation {
             Operation::Open => lib.open(&self.path)?,
             Operation::New => {
@@ -97,7 +98,7 @@ impl Request {
             }
             Operation::Copy | Operation::Compile => return Err(Failure::Foreign),
         };
-        Session::from_file(file)
+        Ok(file)
     }
 }
 
@@ -105,7 +106,7 @@ impl Request {
 pub(super) struct Files {
     pub(super) active: bool,
     queued: Option<Request>,
-    ready: Option<Box<Session>>,
+    ready: Option<Box<Opened>>,
 }
 fn extension(format: Output) -> &'static str {
     match format {

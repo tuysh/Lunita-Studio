@@ -25,7 +25,7 @@ use gpui_kit::{
     component::{ActiveTheme, Disableable, Selectable, button::Button, v_flex},
     prelude::*,
 };
-use lunita_application::{Opened, Preferences, Result, SharedLibrary, Worker, Workspace};
+use lunita_application::{Opened, Preferences, SharedLibrary, Worker, Workspace};
 use lunita_domain::Id;
 use std::{path::PathBuf, time::Duration};
 
@@ -80,20 +80,6 @@ pub(super) fn bind(cx: &mut App) {
 }
 
 pub(crate) mod shortcuts;
-pub(super) struct Session {
-    path: PathBuf,
-    workspace: Workspace,
-    io: Worker,
-}
-impl Session {
-    pub(super) fn from_file(opened: Opened) -> Result<Self> {
-        Ok(Self {
-            path: opened.path,
-            workspace: Workspace::new(opened.project, opened.active, opened.body),
-            io: Worker::start(opened.repository)?,
-        })
-    }
-}
 
 pub(super) struct Home(pub Preferences);
 impl gpui_kit::EventEmitter<Home> for Studio {}
@@ -127,17 +113,16 @@ pub(super) struct Studio {
 impl Studio {
     pub(super) fn new(
         library: SharedLibrary,
-        session: Session,
+        session: Opened,
         writer: SettingsWriter,
         mut prefs: Preferences,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let Session {
-            path,
-            workspace,
-            io,
-        } = session;
+        let path = session.path;
+        let workspace = Workspace::new(session.project, session.active, session.body);
+        let (io, work) = Worker::queue(session.repository);
+        cx.background_spawn(work).detach();
         prefs.remember(path.clone());
         window.set_window_title(&format!("{} · Lunita Studio", workspace.project().title()));
         let book = cx.new(|_| workspace);

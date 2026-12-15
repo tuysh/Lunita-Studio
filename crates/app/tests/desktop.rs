@@ -64,6 +64,7 @@ fn welcome_does_not_create_a_demo_until_requested_and_can_return(cx: &mut TestAp
         data.clone(),
         folder.path().into(),
     ));
+    let reader = Arc::clone(&library);
     cx.update(gpui_kit::init);
     let window = cx.open_window(size(px(1360.), px(850.)), |w, cx: &mut Context<Root>| {
         let desktop = Desktop::open(library, None, w, cx);
@@ -83,6 +84,10 @@ fn welcome_does_not_create_a_demo_until_requested_and_can_return(cx: &mut TestAp
         w.render_frame(cx);
         assert!(w.find("split").visible());
         assert!(data.join("La última marea.lun").is_file());
+        w.press("ctrl-a", cx);
+        w.input("Versión inicial", cx);
+        w.press("ctrl-s", cx);
+        w.input(" y última línea.", cx);
         w.click("return-home", cx);
     })
     .unwrap();
@@ -90,6 +95,10 @@ fn welcome_does_not_create_a_demo_until_requested_and_can_return(cx: &mut TestAp
     cx.update_window(window.into(), |_, w, cx| {
         w.render_frame(cx);
         assert!(w.find(("recent", 0usize)).visible());
+        assert_eq!(
+            reader.example().unwrap().body.text(),
+            "Versión inicial y última línea."
+        );
         w.click(("forget", 0usize), cx);
         assert!(w.try_find(("recent", 0usize)).is_none());
         assert!(data.join("La última marea.lun").is_file());
@@ -197,6 +206,8 @@ fn keyboard_shortcut_remap_preserves_the_other_actions(cx: &mut TestAppContext) 
         assert!(w.find("edit").visible());
         w.press("ctrl-1", cx);
         assert!(w.find("split").visible());
+        w.press("f9", cx);
+        assert!(w.find("history").visible());
         w.press("f1", cx);
         w.click("defaults", cx);
         w.click("apply-keys", cx);
