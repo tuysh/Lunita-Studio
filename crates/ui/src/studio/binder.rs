@@ -443,6 +443,7 @@ impl Studio {
             .aria_label(format!("{} · {}", node.title, node.details.status.label()))
             .aria_selected(active)
             .when(folder, |el| el.aria_expanded(open))
+            .test_support()
             .w_full()
             .h_full()
             .pl(rems(0.25 + 0.91 * depth.min(6) as f32))

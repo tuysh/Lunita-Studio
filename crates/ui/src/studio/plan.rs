@@ -15,6 +15,17 @@ use gpui_kit::{
 };
 use lunita_application::Workspace;
 use lunita_domain::{Id, Kind, Node};
+use std::collections::BTreeSet;
+
+mod outline;
+
+fn scene_count(count: usize) -> String {
+    if count == 1 {
+        "1 escena".to_owned()
+    } else {
+        format!("{} escenas", number(count))
+    }
+}
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub(super) enum Mode {
@@ -63,6 +74,8 @@ pub(super) struct Plan {
     pub(super) transition: u64,
     scroll: UniformListScrollHandle,
     rows: Vec<(Id, usize)>,
+    folded: BTreeSet<Id>,
+    fold_all: Option<bool>,
     rows_for: Option<(Mode, Id, u64)>,
     root: Id,
     columns: usize,
@@ -75,6 +88,8 @@ impl Plan {
             focus: cx.focus_handle().tab_stop(true),
             scroll: UniformListScrollHandle::new(),
             rows: vec![],
+            folded: BTreeSet::new(),
+            fold_all: None,
             rows_for: None,
             root: Id::MANUSCRIPT,
             columns: 1,
@@ -89,15 +104,40 @@ impl Plan {
         let p = b.project();
         let id = b.selected();
         self.root = p.root(id).unwrap_or(Id::MANUSCRIPT);
-        let key = (self.mode, self.root, b.revision());
+        if self.mode == Mode::Outline && !self.folded.is_empty() {
+            for parent in p.ancestors(id) {
+                if self.folded.remove(&parent) {
+                    self.rows_for = None;
+                }
+            }
+        }
+        self.rebuild(b);
+        self.reveal(b);
+    }
+    fn rebuild(&mut self, b: &Workspace) {
+        let p = b.project();
+        let key = (self.mode, self.root, b.tree_revision());
         if self.rows_for != Some(key) {
-            self.rows = p.rows(self.root, |_| true);
+            self.rows = p.rows(self.root, |id| {
+                self.mode == Mode::Cards || !self.folded.contains(&id)
+            });
             self.rows.retain(|(id, _)| {
                 !id.is_root() && (self.mode == Mode::Outline || !p.node(*id).unwrap().is_folder())
             });
+            self.fold_all = None;
+            if self.mode == Mode::Outline {
+                for (id, _) in &self.rows {
+                    if !p.node(*id).unwrap().children.is_empty() {
+                        let open = !self.folded.contains(id);
+                        self.fold_all = Some(open);
+                        if open {
+                            break;
+                        }
+                    }
+                }
+            }
             self.rows_for = Some(key);
         }
-        self.reveal(b);
     }
     fn reveal(&self, b: &Workspace) {
         let id = b.selected();
@@ -117,6 +157,9 @@ impl Plan {
     pub(super) fn resize(&mut self, width: f32, height: f32, b: &Workspace) {
         if self.mode == Mode::Write {
             return;
+        }
+        if self.rows_for != Some((self.mode, self.root, b.tree_revision())) {
+            self.refresh(b);
         }
         let layout = CardLayout::fit(height);
         let n = if self.mode == Mode::Cards {
@@ -168,6 +211,8 @@ impl Studio {
             };
             self.move_item(id, how, w, cx);
             self.plan.focus.focus(w, cx);
+        } else if self.plan.mode == Mode::Outline && matches!(key, "left" | "right") {
+            self.outline_arrow(id, key == "right", w, cx);
         } else {
             let n = self.plan.columns;
             let rows = &self.plan.rows;
@@ -283,85 +328,6 @@ impl Studio {
             .into_any_element()
     }
 
-    fn table_line(node: Option<(&Node, usize)>, width: f32, cx: &App) -> AnyElement {
-        let t = cx.theme();
-        let wide = width > 48.;
-        let label = width > 39.;
-        let goal = width > 33.;
-        let head = node.is_none();
-        let mut row = h_flex()
-            .size_full()
-            .px_4()
-            .gap_3()
-            .text_size(rems(0.81))
-            .text_color(t.sidebar_foreground);
-        if let Some((node, depth)) = node {
-            let d = &node.details;
-            let group = node.is_folder();
-            row = row.child(
-                h_flex()
-                    .flex_1()
-                    .min_w_0()
-                    .gap_2()
-                    .pl(rems(depth.saturating_sub(1).min(5) as f32 * 0.82))
-                    .text_color(t.foreground)
-                    .when(group, |e| e.font_weight(FontWeight::SEMIBOLD))
-                    .child(
-                        icon(if group { "folder" } else { "file-text" })
-                            .text_color(t.muted_foreground),
-                    )
-                    .child(div().min_w_0().truncate().child(node.title.clone())),
-            );
-            if wide {
-                row = row.child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .text_color(t.muted_foreground)
-                        .truncate()
-                        .child(d.synopsis.chars().take(128).collect::<String>()),
-                );
-            }
-        } else {
-            row = row
-                .text_color(t.muted_foreground)
-                .font_weight(FontWeight::MEDIUM)
-                .text_size(tiny())
-                .child(div().flex_1().child("Título"))
-                .when(wide, |r| r.child(div().flex_1().child("Sinopsis")));
-        }
-        let value = |width: f32| div().w(rems(width)).flex_none().truncate();
-        let words = |n: usize| if n == 0 { "—".to_owned() } else { number(n) };
-        row.when(label, |row| {
-            row.child(value(6.4).when(!head, |e| e.text_color(t.primary)).child(
-                node.map_or_else(|| "Etiqueta".to_owned(), |(n, _)| n.details.label.clone()),
-            ))
-        })
-        .when(width > 25., |row| {
-            row.child(
-                h_flex()
-                    .w(rems(7.1))
-                    .flex_none()
-                    .gap_2()
-                    .when_some(node, |v, (n, _)| v.child(status_dot(n.details.status, cx)))
-                    .child(node.map_or("Estado", |(n, _)| n.details.status.label())),
-            )
-        })
-        .child(
-            value(4.5)
-                .text_right()
-                .child(node.map_or_else(|| "Palabras".into(), |(n, _)| words(n.words))),
-        )
-        .when(goal, |row| {
-            row.child(
-                value(3.8).text_right().child(
-                    node.map_or_else(|| "Meta".into(), |(n, _)| words(n.details.goal as usize)),
-                ),
-            )
-        })
-        .into_any_element()
-    }
-
     fn plan_item(owner: &Entity<Self>, ix: usize, width: f32, cx: &App) -> AnyElement {
         let s = owner.read(cx);
         let b = s.book.read(cx);
@@ -397,13 +363,16 @@ impl Studio {
             .when(!cards, |e| {
                 e.border_b_1()
                     .border_color(t.border)
+                    .when(node.is_folder(), |e| {
+                        e.bg(t.sidebar).aria_expanded(!s.plan.folded.contains(&id))
+                    })
                     .when(selected, |e| e.bg(t.sidebar_accent))
                     .when(!selected, |e| e.hover(|d| d.bg(t.list_hover)))
             })
             .child(if cards {
                 Self::card(node, ix, s.plan.layout, cx)
             } else {
-                Self::table_line(Some((node, depth)), width, cx)
+                s.table_line(owner, Some((node, depth)), width, cx)
             })
             .on_click(move |ev, w, cx| {
                 _ = open.update(cx, |s, cx| {
@@ -460,11 +429,19 @@ impl Studio {
             .unwrap()
             .title
             .clone();
-        let subtitle = match (cards, count) {
-            (true, 1) => "1 escena".to_owned(),
-            (false, 1) => "1 elemento".to_owned(),
-            (true, _) => format!("{} escenas", number(count)),
-            (false, _) => format!("{} elementos", number(count)),
+        let section = self
+            .book
+            .read(cx)
+            .section(self.plan.root)
+            .unwrap_or_default();
+        let subtitle = if width > 36. {
+            format!(
+                "{}  ·  {}",
+                scene_count(section.scenes),
+                super::selection::word_label(section.words)
+            )
+        } else {
+            scene_count(section.scenes)
         };
         v_flex()
             .size_full()
@@ -475,8 +452,8 @@ impl Studio {
             .child(
                 h_flex()
                     .h(rems(if layout.compact { 2.75 } else { 3.5 }))
-                    .px_5()
-                    .gap_3()
+                    .px(rems(if width < 28. { 0.7 } else { 1.25 }))
+                    .gap(rems(if width < 28. { 0.25 } else { 0.75 }))
                     .flex_none()
                     .border_b_1()
                     .border_color(t.border)
@@ -489,11 +466,24 @@ impl Studio {
                     )
                     .child(
                         div()
+                            .min_w_0()
+                            .truncate()
                             .text_size(tiny())
                             .text_color(t.muted_foreground)
                             .child(subtitle),
                     )
                     .child(div().flex_1())
+                    .when_some(self.plan.fold_all, |row, close| {
+                        let (symbol, title) = if close {
+                            ("chevrons-down-up", "Plegar todas las carpetas")
+                        } else {
+                            ("chevrons-up-down", "Desplegar todas las carpetas")
+                        };
+                        row.child(
+                            tool("fold-all", symbol, title)
+                                .on_click(cx.listener(move |s, _, w, cx| s.fold_all(close, w, cx))),
+                        )
+                    })
                     .child(
                         tool("edit", "square-pen", "Escribir · Intro")
                             .on_click(cx.listener(|s, _, w, cx| s.mode(Mode::Write, w, cx))),
@@ -513,7 +503,7 @@ impl Studio {
                         .bg(t.sidebar)
                         .border_b_1()
                         .border_color(t.border)
-                        .child(Self::table_line(None, width, cx)),
+                        .child(self.table_line(&owner, None, width, cx)),
                 )
             })
             .when(count == 0, |v| {
@@ -551,7 +541,7 @@ impl Studio {
                                     let mut row = h_flex().w_full().h(rems(if cards {
                                         layout.row
                                     } else {
-                                        2.85
+                                        3.35
                                     }));
                                     for index in i * n..(i + 1) * n {
                                         row = if index < count {

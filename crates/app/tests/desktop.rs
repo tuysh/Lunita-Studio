@@ -708,3 +708,58 @@ fn client_controls_close_after_the_last_pending_edit(cx: &mut TestAppContext) {
         "La luz sigue encendida. Incluso al cerrar."
     );
 }
+
+#[gpui_kit::test]
+fn folding_an_outline_keeps_totals_and_does_not_collapse_the_binder(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let library = Arc::new(LocalLibrary::new(
+        dir.path().join("config"),
+        dir.path().join("data"),
+        dir.path().into(),
+    ));
+    let opened = library.example().unwrap();
+    let path = opened.path.clone();
+    let scene = opened.active;
+    let part = opened.project.node(scene).unwrap().parent.unwrap();
+    let first = opened.project.node(part).unwrap().children[0];
+    drop(opened);
+    cx.update(gpui_kit::init);
+    let window = cx.open_window(size(px(1440.), px(928.)), |w, cx: &mut Context<Root>| {
+        let desktop = Desktop::open(library, Some(path), w, cx);
+        Root::new(desktop, w, cx)
+    });
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        w.press("ctrl-3", cx);
+        assert_eq!(w.find(("words", part.get())).label(), Some("583 palabras"));
+        assert_eq!(
+            w.find(("goal", part.get())).label(),
+            Some("Meta de 450 palabras")
+        );
+        assert!(w.find(("plan-item", scene.get())).visible());
+        w.click(("fold", part.get()), cx);
+        assert_eq!(w.find(("fold", part.get())).expanded(), Some(false));
+        assert_eq!(w.find(("plan-item", part.get())).selected(), Some(true));
+        assert!(w.try_find(("plan-item", scene.get())).is_none());
+        assert_eq!(w.find(("words", part.get())).label(), Some("583 palabras"));
+        w.press("right", cx);
+        assert_eq!(w.find(("fold", part.get())).expanded(), Some(true));
+        w.press("right", cx);
+        assert_eq!(w.find(("plan-item", first.get())).selected(), Some(true));
+        w.press("left", cx);
+        w.press("left", cx);
+        assert_eq!(w.find(("fold", part.get())).expanded(), Some(false));
+        w.click(("tree-item", scene.get()), cx);
+        assert_eq!(w.find(("fold", part.get())).expanded(), Some(true));
+        assert_eq!(w.find(("plan-item", scene.get())).selected(), Some(true));
+        w.click("fold-all", cx);
+        assert_eq!(w.find_all("fold-all").len(), 1);
+        assert_eq!(w.find(("fold", part.get())).expanded(), Some(false));
+        assert_eq!(w.find(("words", part.get())).label(), Some("583 palabras"));
+        w.click("fold-all", cx);
+        assert_eq!(w.find(("fold", part.get())).expanded(), Some(true));
+        assert!(w.find(("plan-item", scene.get())).visible());
+    })
+    .unwrap();
+}

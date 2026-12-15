@@ -24,6 +24,8 @@ icon_assets!(
         BookPlus,
         BookUp,
         CheckCheck,
+        ChevronsDownUp,
+        ChevronsUpDown,
         Clock,
         ClockPlus,
         Columns2,
