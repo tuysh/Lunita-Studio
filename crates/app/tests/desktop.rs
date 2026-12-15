@@ -763,12 +763,22 @@ fn folding_an_outline_keeps_totals_and_does_not_collapse_the_binder(cx: &mut Tes
         assert_eq!(w.find(("words", part.get())).label(), Some("583 palabras"));
         assert_eq!(
             w.find(("goal", part.get())).label(),
+            Some("Meta parcial de 450 palabras · 1 de 5 escenas con meta")
+        );
+        assert_eq!(w.find(("goal", first.get())).label(), Some("Sin meta"));
+        assert_eq!(
+            w.find(("goal", scene.get())).label(),
             Some("Meta de 450 palabras")
         );
         assert!(w.find(("plan-item", scene.get())).visible());
         w.click(("fold", part.get()), cx);
         assert_eq!(w.find(("fold", part.get())).expanded(), Some(false));
         assert_eq!(w.find(("plan-item", part.get())).selected(), Some(true));
+        assert_eq!(w.find("goal-progress").label(), Some("246 de 450 palabras"));
+        assert_eq!(
+            w.find("goal-coverage").label(),
+            Some("1 de 5 escenas con meta")
+        );
         assert!(w.try_find(("plan-item", scene.get())).is_none());
         assert_eq!(w.find(("words", part.get())).label(), Some("583 palabras"));
         w.press("right", cx);

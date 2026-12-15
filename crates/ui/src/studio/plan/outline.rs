@@ -4,7 +4,7 @@ use super::{Studio, status_dot};
 use crate::{theme, widgets::*};
 use gpui_kit::{
     AnyElement, App, Entity, FontWeight, Role, TestSupportExt as _, Window,
-    component::{ActiveTheme, h_flex, tooltip::Tooltip},
+    component::{ActiveTheme, h_flex, tooltip::Tooltip, v_flex},
     div,
     prelude::*,
     rems,
@@ -150,7 +150,13 @@ impl Studio {
         };
         let d = &node.details;
         let section = self.book.read(cx).section(node.id);
-        let (words, target) = section.map_or((node.words, d.goal as usize), |s| (s.words, s.goal));
+        let own_goal = if node.id == Id::MANUSCRIPT {
+            self.book.read(cx).project().goal()
+        } else {
+            d.goal
+        };
+        let (words, target) =
+            section.map_or((node.words, own_goal as usize), |s| (s.words, s.goal));
         let is_group = section.is_some();
         let opened = !self.plan.folded.contains(&node.id);
         let symbol = if is_group {
@@ -247,31 +253,59 @@ impl Studio {
                 .child(number(words)),
         )
         .when(goal, |r| {
-            let text = if target > 0 {
-                number(target)
-            } else if is_group {
-                "Sin meta".into()
-            } else {
-                "—".into()
+            let inherited = section.filter(|_| target > 0 && own_goal == 0);
+            let description = match inherited {
+                Some(s) if s.is_partial() => format!(
+                    "Meta parcial de {} · {}",
+                    word_label(target),
+                    goal_coverage(s)
+                ),
+                Some(_) => format!("Suma de metas · {}", word_label(target)),
+                None if target == 0 => "Sin meta".into(),
+                None => format!("Meta de {}", word_label(target)),
             };
             r.child(
-                value(4.2)
-                    .text_right()
-                    .when(is_group && target > 0, |v| {
-                        v.font_weight(FontWeight::SEMIBOLD).text_color(t.foreground)
-                    })
-                    .when(target == 0, |v| {
-                        v.text_color(t.muted_foreground).text_size(tiny())
-                    })
+                v_flex()
+                    .w(rems(4.2))
+                    .flex_none()
+                    .items_end()
+                    .justify_center()
+                    .line_height(rems(1.05))
                     .id(("goal", node.id.get()))
                     .role(Role::Label)
-                    .aria_label(if target == 0 {
-                        "Sin meta".into()
-                    } else {
-                        format!("Meta de {}", word_label(target))
-                    })
+                    .aria_label(description.clone())
                     .test_support()
-                    .child(text),
+                    .when(target > 0, |v| {
+                        v.tooltip(move |w, cx| Tooltip::new(description.clone()).build(w, cx))
+                    })
+                    .child(
+                        div()
+                            .max_w_full()
+                            .truncate()
+                            .when(is_group && target > 0, |v| {
+                                v.font_weight(FontWeight::SEMIBOLD).text_color(t.foreground)
+                            })
+                            .when(target == 0, |v| {
+                                v.text_color(t.muted_foreground).text_size(tiny())
+                            })
+                            .child(if target > 0 {
+                                number(target)
+                            } else {
+                                "—".into()
+                            }),
+                    )
+                    .when_some(inherited, |v, totals| {
+                        v.child(
+                            div()
+                                .text_size(rems(0.73))
+                                .text_color(t.muted_foreground)
+                                .child(if totals.is_partial() {
+                                    "Parcial"
+                                } else {
+                                    "Suma"
+                                }),
+                        )
+                    }),
             )
         })
         .into_any_element()

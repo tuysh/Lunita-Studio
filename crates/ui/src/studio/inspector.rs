@@ -394,18 +394,20 @@ impl Studio {
         let node = b.project().node(id).unwrap();
         let d = &node.details;
         let t = cx.theme();
-        let (words, goal) = b
-            .section(id)
-            .map_or((node.words, d.goal as usize), |section| {
-                (section.words, section.goal)
-            });
-        let inherited = node.is_folder()
-            && goal > 0
-            && if id == Id::MANUSCRIPT {
-                b.project().goal() == 0
-            } else {
-                d.goal == 0
-            };
+        let totals = b.section(id);
+        let own = if id == Id::MANUSCRIPT {
+            b.project().goal()
+        } else {
+            d.goal
+        };
+        let (words, goal) =
+            totals.map_or((node.words, own as usize), |s| (s.covered_words, s.goal));
+        let inherited = totals.filter(|s| s.goal > 0 && own == 0);
+        let progress = if goal > 0 {
+            word_progress(words, goal)
+        } else {
+            "Definir una meta".into()
+        };
         let goal_field = if id == Id::MANUSCRIPT {
             Field::BookGoal
         } else {
@@ -513,7 +515,9 @@ impl Studio {
                             .justify_between()
                             .child(section(
                                 "target",
-                                if id == Id::MANUSCRIPT {
+                                if inherited.is_some_and(|s| s.is_partial()) {
+                                    "Meta parcial"
+                                } else if id == Id::MANUSCRIPT {
                                     "Meta del manuscrito"
                                 } else if node.is_folder() {
                                     "Meta de la carpeta"
@@ -529,18 +533,23 @@ impl Studio {
                         div()
                             .text_size(tiny())
                             .text_color(t.muted_foreground)
-                            .child(if goal > 0 {
-                                word_progress(words, goal)
-                            } else {
-                                "Definir una meta".into()
-                            }),
+                            .id("goal-progress")
+                            .role(Role::Label)
+                            .aria_label(progress.clone())
+                            .test_support()
+                            .child(progress),
                     )
-                    .when(inherited, |e| {
+                    .when_some(inherited, |e, totals| {
+                        let detail = goal_coverage(totals);
                         e.child(
                             div()
+                                .id("goal-coverage")
+                                .role(Role::Label)
+                                .aria_label(detail.clone())
+                                .test_support()
                                 .text_size(tiny())
                                 .text_color(t.muted_foreground)
-                                .child("Suma de las metas de esta sección"),
+                                .child(detail),
                         )
                     })
                     .on_click(cx.listener(move |s, _, w, cx| s.prompt(goal_field, w, cx))),

@@ -86,6 +86,25 @@ pub fn word_progress(words: usize, goal: usize) -> String {
     }
 }
 
+pub fn goal_coverage(section: lunita_domain::SectionTotals) -> String {
+    if section.covered_scenes < section.scenes {
+        let noun = if section.scenes == 1 {
+            "escena"
+        } else {
+            "escenas"
+        };
+        format!(
+            "{} de {} {noun} con meta",
+            number(section.covered_scenes),
+            number(section.scenes)
+        )
+    } else if section.covered_words < section.words {
+        "Hay texto de carpeta sin meta".into()
+    } else {
+        "Suma de las metas de esta sección".into()
+    }
+}
+
 /// Client-side shadows are outside the usable area on untiled desktops.
 pub fn content_bounds(w: &gpui_kit::Window) -> gpui_kit::Bounds<gpui_kit::Pixels> {
     let pad = gpui_kit::component::window_paddings(w);
