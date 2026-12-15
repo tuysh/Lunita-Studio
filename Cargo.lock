@@ -4227,6 +4227,7 @@ dependencies = [
 name = "lunita-storage"
 version = "0.1.0"
 dependencies = [
+ "encoding_rs",
  "lunita-application",
  "lunita-domain",
  "rusqlite",

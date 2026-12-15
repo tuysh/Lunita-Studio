@@ -308,3 +308,21 @@ fn templates_open_on_the_first_editable_page_without_placeholder_text() {
         assert_eq!(lib.open(&path).unwrap().project.title(), "Al otro lado");
     }
 }
+
+#[test]
+fn importing_rtf_creates_a_separate_editable_file_and_leaves_the_original() {
+    let (dir, lib) = library();
+    let original = dir.path().join("Niebla.rtf");
+    let destination = dir.path().join("Niebla.lun");
+    let data = br"{\rtf1\ansi{\b Niebla}\par El d\'eda gris.\par}";
+    fs::write(&original, data).unwrap();
+    let opened = lib.import(&original, &destination).unwrap();
+    assert_eq!(opened.body.text(), "Niebla\nEl día gris.");
+    assert!(opened.body.style_at(2).has(Mark::Bold));
+    assert!(!opened.body.style_at(7).has(Mark::Bold));
+    assert_eq!(data, fs::read(&original).unwrap().as_slice());
+    assert!(matches!(
+        lib.import(&original, &destination),
+        Err(Failure::Exists)
+    ));
+}

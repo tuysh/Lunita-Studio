@@ -13,24 +13,28 @@ use std::{
 pub(crate) fn read(source: &Path) -> Result<WriteBatch> {
     if source
         .extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("txt"))
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("txt") || ext.eq_ignore_ascii_case("rtf"))
     {
         let title = source
             .file_stem()
             .and_then(|s| s.to_str())
             .unwrap_or("Manuscrito");
-        let text = fs::read_to_string(source).map_err(disk)?;
-        let text = text
-            .trim_start_matches('\u{feff}')
-            .replace("\r\n", "\n")
-            .replace('\r', "\n");
+        let body = if source
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("rtf"))
+        {
+            super::rtf::read(&fs::read(source).map_err(disk)?)?
+        } else {
+            let text = fs::read_to_string(source).map_err(disk)?;
+            let text = text
+                .trim_start_matches('\u{feff}')
+                .replace("\r\n", "\n")
+                .replace('\r', "\n");
+            Document::from(text.as_str())
+        };
         let mut p = Project::new(title)?;
         let active = p.add(Id::MANUSCRIPT, Kind::Text, title)?;
-        return initial(
-            p,
-            active,
-            BTreeMap::from([(active, Document::from(text.as_str()))]),
-        );
+        return initial(p, active, BTreeMap::from([(active, body)]));
     }
     let db = sqlite::connection(source, false)?;
     if sqlite::signature(&db)? != sqlite::LEGACY {

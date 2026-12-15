@@ -2,6 +2,7 @@
 mod import;
 mod library;
 mod output;
+mod rtf;
 mod sample;
 mod sqlite;
 mod wire;

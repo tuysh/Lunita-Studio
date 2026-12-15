@@ -49,7 +49,7 @@ impl Operation {
             ),
             Self::Import => (
                 "Importar manuscrito",
-                "Elige texto UTF-8 o un proyecto de OpenWriting. Se creará un archivo independiente, sin adjuntos.",
+                "Elige texto UTF-8, RTF o un proyecto de OpenWriting. El texto y el formato básico se copiarán a otro archivo, sin adjuntos.",
                 "Importar",
             ),
             Self::Compile => (
@@ -266,7 +266,7 @@ fn path_dialog(
             .default_value(clean)
     });
     let source = (operation == Operation::Import)
-        .then(|| cx.new(|cx| InputState::new(w, cx).placeholder("Archivo .txt o .lun")));
+        .then(|| cx.new(|cx| InputState::new(w, cx).placeholder("Archivo .txt, .rtf o .lun")));
     let focus = source.clone().unwrap_or_else(|| target.clone());
     let format = cx.new(|_| Output::Html);
     let error = cx.new(|_| None::<String>);
