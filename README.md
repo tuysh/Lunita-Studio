@@ -2,6 +2,8 @@
 
 Un editor de escritorio en español para planear, escribir y revisar historias en Linux. Cada proyecto es un archivo local `.lun`. Puedes trabajar sin conexión.
 
+[Descargas para Linux](https://github.com/tuysh/Lunita-Studio/releases) · [Instalación](packaging/linux/LEEME.md) · [Rendimiento](docs/mediciones.md)
+
 ![La última marea abierta en el editor de Lunita Studio](docs/img/escritura.png)
 
 ## Primeros pasos
@@ -66,7 +68,7 @@ python3 scripts/package_linux.py --release --tag v1.0.0
 python3 scripts/verify_linux.py --tag v1.0.0 --smoke
 ```
 
-El primer comando crea un archivo `.tar.gz` para la arquitectura del equipo. El segundo crea AppImage, RPM y DEB para Linux x86-64 en `dist/` con sus sumas SHA-256. El tercero verifica los paquetes y los ejecuta en pantallas virtuales. En Ubuntu se necesitan `curl`, `dpkg-dev`, `rpm`, `cpio`, `desktop-file-utils`, `shared-mime-info` y las [dependencias de las pruebas gráficas](docs/mediciones.md). Consulta la [guía para Linux](packaging/linux/LEEME.md).
+El primer comando crea un archivo `.tar.gz` para la arquitectura del equipo. El segundo crea AppImage, RPM y DEB para Linux x86-64 en `dist/` con sus sumas SHA-256. El tercero verifica los paquetes y los ejecuta en pantallas virtuales. En Ubuntu se necesitan `curl`, `dpkg-dev`, `rpm`, `cpio`, `desktop-file-utils`, `shared-mime-info` y las [dependencias de las pruebas gráficas](docs/mediciones.md). La [guía de publicación](docs/publicacion.md) explica el ensayo en GitHub Actions y la publicación automática al subir una etiqueta.
 
 ## Desarrollo
 
