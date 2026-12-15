@@ -126,6 +126,10 @@ fn replace_all_includes_results_beyond_the_list_and_is_one_undo_step(cx: &mut Te
     });
     story.act(cx, |w, cx| {
         assert_eq!(w.find("replace-all").disabled(), Some(true));
+        assert_eq!(
+            w.find("find-status").label(),
+            Some("720 coincidencias revisadas")
+        );
         w.click("replace-undo", cx);
         assert_eq!(w.find("find-status").label(), Some("1 de 720"));
         w.click("replace-all", cx);
@@ -163,6 +167,10 @@ fn regex_is_opt_in_and_bad_captures_cannot_delete_a_match(cx: &mut TestAppContex
         assert!(w.try_find("replace-undo").is_none());
         w.press("ctrl-a", cx);
         w.input("Vera $1", cx);
+    });
+    story.act(cx, |w, cx| {
+        assert_eq!(w.find_by_label("Sustituir por").value(), Some("Vera $1"));
+        assert!(w.try_find("find-error").is_none());
         w.click("replace-all", cx);
     });
     story.act(cx, |w, cx| {
@@ -208,7 +216,18 @@ fn the_smallest_window_at_double_scale_keeps_the_selected_word_and_actions(
         "Llegó a la playa al atardecer y encontró una brújula bajo la arena.",
         2.,
     );
-    story.act(cx, |w, cx| w.input("brújula", cx));
+    story.act(cx, |w, cx| {
+        w.click("regex", cx);
+        w.input("(", cx);
+    });
+    story.act(cx, |w, cx| {
+        let issue = w.find("find-error").bounds();
+        assert!(issue.left() >= px(0.) && issue.right() <= w.viewport_size().width);
+        assert!(issue.bottom() <= w.find("replace-all").bounds().top());
+        assert!(issue.top() >= w.find("find-status").bounds().bottom());
+        w.press("ctrl-a", cx);
+        w.input("brújula", cx);
+    });
     story.act(cx, |w, cx| {
         let result = w.find(("result", 0usize));
         assert!(result.label().unwrap().contains("brújula"));
@@ -236,4 +255,25 @@ fn the_smallest_window_at_double_scale_keeps_the_selected_word_and_actions(
         cx,
         "Llegó a la playa al atardecer y encontró una llave bajo la arena.",
     );
+}
+
+#[gpui_kit::test]
+fn opening_a_scene_hit_selects_the_exact_unicode_range_without_replacing(cx: &mut TestAppContext) {
+    let story = Manuscript::new(cx, "Río 🌙 mar marea MAR");
+    story.act(cx, |w, cx| {
+        w.click("Escena", cx);
+        w.input("mar", cx);
+        w.click("whole-word", cx);
+    });
+    story.act(cx, |w, cx| {
+        assert_eq!(w.find("find-status").label(), Some("1 de 2"));
+        assert!(w.try_find("replace-all").is_none());
+        w.press("down", cx);
+        w.press("enter", cx);
+    });
+    story.act(cx, |w, cx| {
+        assert!(w.try_find("find-status").is_none());
+        w.input("SOL", cx);
+    });
+    story.check_saved(cx, "Río 🌙 mar marea SOL");
 }

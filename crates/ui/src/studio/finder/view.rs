@@ -35,6 +35,8 @@ impl Finder {
                     .on_click(cx.listener(move |s, _, w, cx| {
                         if s.scope != scope {
                             s.scope = scope;
+                            s.term
+                                .update(cx, |f, cx| f.set_placeholder(scope.placeholder(), w, cx));
                             s.refresh(cx);
                         }
                         s.term.update(cx, |f, cx| f.focus(w, cx));
@@ -88,7 +90,8 @@ impl Finder {
     }
 
     fn actions(&self, compact: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let disabled = self.count() == 0 || self.replacing || self.locked(cx);
+        let disabled =
+            self.count() == 0 || self.replacing || self.issue.is_some() || self.locked(cx);
         h_flex()
             .gap_2()
             .w_full()
@@ -134,7 +137,13 @@ impl Finder {
             Results::Scene(scene) => scene.pass.remaining(),
         };
         if n == 0 {
-            return String::new();
+            return match &self.results {
+                Results::Scene(scene) if scene.handled == 1 => "1 coincidencia revisada".into(),
+                Results::Scene(scene) if scene.handled > 1 => {
+                    format!("{} coincidencias revisadas", number(scene.handled))
+                }
+                _ => String::new(),
+            };
         }
         let extra = if self.scope == Scope::Project && n == 100 {
             "+"
@@ -154,7 +163,7 @@ impl Finder {
     }
 
     fn empty(&self, cx: &Context<Self>) -> String {
-        if self.waiting || self.issue.is_some() {
+        if self.waiting {
             return String::new();
         }
         if let Results::Scene(scene) = &self.results
@@ -169,6 +178,59 @@ impl Finder {
             return "Sin coincidencias. La expresión debe encontrar texto no vacío.".into();
         }
         "Sin coincidencias".into()
+    }
+
+    fn results_panel(&self, height: f32, short: bool, cx: &Context<Self>) -> gpui_kit::Div {
+        let panel = div().w_full().h(rems(height)).flex_none();
+        if self.count() > 0 && self.issue.is_none() {
+            return panel.child(self.rows(short, cx));
+        }
+        // Keep the two actions stationary, even for a multi-line error at 200%.
+        let panel = panel
+            .flex()
+            .flex_col()
+            .justify_center()
+            .text_sm()
+            .text_center()
+            .whitespace_normal()
+            .when(short, |p| p.text_size(tiny()).line_height(rems(1.)));
+        let message = div().w_full().min_w_0().whitespace_normal();
+        if let Some(reason) = &self.issue {
+            panel.child(
+                message
+                    .id("find-error")
+                    .role(Role::Alert)
+                    .test_support()
+                    .aria_label(reason.clone())
+                    .text_color(cx.theme().danger)
+                    .child(reason.clone()),
+            )
+        } else {
+            panel
+                .text_color(cx.theme().muted_foreground)
+                .child(message.child(self.empty(cx)))
+        }
+    }
+
+    fn help(&self) -> &'static str {
+        let replacing = self.scope == Scope::Replace;
+        if self.options.regex && replacing {
+            return "Grupos con $1 o ${nombre}     $$ para escribir $     Esc  Cerrar";
+        }
+        if let Results::Scene(scene) = &self.results
+            && scene.pass.remaining() > scene.pass.visible()
+        {
+            return if replacing {
+                "Se muestran 500 resultados. Reemplazar todo incluye los pendientes de la escena."
+            } else {
+                "Se muestran los primeros 500 resultados. Acota la búsqueda para ver otros."
+            };
+        }
+        if replacing {
+            "↑ ↓  Seleccionar     Ctrl+Intro  Reemplazar     Esc  Cerrar"
+        } else {
+            "↑ ↓  Seleccionar     Intro  Abrir     Esc  Cerrar"
+        }
     }
 
     fn rows(&self, short: bool, cx: &Context<Self>) -> impl IntoElement + use<> {
@@ -380,44 +442,10 @@ impl Render for Finder {
                             .child(status),
                     ),
             )
-            .when_some(self.issue.clone(), |col, reason| {
-                col.child(
-                    div()
-                        .id("find-error")
-                        .role(Role::Label)
-                        .test_support()
-                        .aria_label(reason.clone())
-                        .text_sm()
-                        .text_color(cx.theme().danger)
-                        .child(reason),
-                )
-            })
-            .child(
-                div()
-                    .w_full()
-                    .h(rems(height))
-                    .flex_none()
-                    .when(self.count() > 0, |list| list.child(self.rows(short, cx)))
-                    .when(self.count() == 0, |list| {
-                        list.flex()
-                            .items_center()
-                            .justify_center()
-                            .text_sm()
-                            .text_color(muted)
-                            .child(self.empty(cx))
-                    }),
-            )
+            .child(self.results_panel(height, short, cx))
             .when(replace, |col| col.child(self.actions(compact, cx)))
             .when(!compact && !short, |col| {
-                col.child(div().text_size(tiny()).text_color(muted).child(
-                    if self.options.regex && replace {
-                        "Grupos con $1 o ${nombre}     $$ para escribir $     Esc  Cerrar"
-                    } else if replace {
-                        "↑ ↓  Seleccionar     Ctrl+Intro  Reemplazar     Esc  Cerrar"
-                    } else {
-                        "↑ ↓  Seleccionar     Intro  Abrir     Esc  Cerrar"
-                    },
-                ))
+                col.child(div().text_size(tiny()).text_color(muted).child(self.help()))
             })
     }
 }

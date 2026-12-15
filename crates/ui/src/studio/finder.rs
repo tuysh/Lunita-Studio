@@ -23,6 +23,15 @@ pub(super) enum Scope {
     Replace,
 }
 
+impl Scope {
+    fn placeholder(self) -> &'static str {
+        match self {
+            Self::Project => "Buscar texto, títulos o notas…",
+            Self::Scene | Self::Replace => "Buscar en esta escena…",
+        }
+    }
+}
+
 pub(super) struct Destination {
     id: Id,
     selection: Selection,
@@ -60,7 +69,7 @@ struct Finder {
     replacing: bool,
     issue: Option<String>,
     undo: Option<Undo>,
-    _input: Subscription,
+    _inputs: [Subscription; 2],
 }
 
 impl Finder {
@@ -225,7 +234,12 @@ impl Finder {
     }
 
     fn replace(&mut self, all: bool, w: &mut Window, cx: &mut Context<Self>) {
-        if self.scope != Scope::Replace || self.replacing || self.count() == 0 || self.locked(cx) {
+        if self.scope != Scope::Replace
+            || self.replacing
+            || self.count() == 0
+            || self.issue.is_some()
+            || self.locked(cx)
+        {
             return;
         }
         let Results::Scene(scene) = &self.results else {
@@ -394,10 +408,11 @@ impl Studio {
             .unwrap_or_default();
         let term = cx.new(|cx| {
             InputState::new(w, cx)
-                .placeholder("Buscar texto, títulos o notas…")
+                .placeholder(scope.placeholder())
                 .default_value(initial)
         });
-        let replacement = cx.new(|cx| InputState::new(w, cx).placeholder("Sustituir por…"));
+        let replacement = cx
+            .new(|cx| InputState::new(w, cx).placeholder("Sustituir por… Deja vacío para borrar"));
         let book = self.book.clone();
         let studio = cx.weak_entity();
         let io = self.io.clone();
@@ -405,6 +420,13 @@ impl Studio {
             let input = cx.subscribe(&term, |s, _, e, cx| {
                 if matches!(e, InputEvent::Change) {
                     s.refresh(cx)
+                }
+            });
+            let correction = cx.subscribe(&replacement, |s, _, e, cx| {
+                // A bad group reference belongs to the replacement field.
+                // Keep any pattern or file errors until the search changes.
+                if matches!(e, InputEvent::Change) && s.count() > 0 && s.issue.take().is_some() {
+                    cx.notify();
                 }
             });
             let mut this = Finder {
@@ -423,7 +445,7 @@ impl Studio {
                 task: None,
                 waiting: false,
                 issue: None,
-                _input: input,
+                _inputs: [input, correction],
             };
             this.refresh(cx);
             this
