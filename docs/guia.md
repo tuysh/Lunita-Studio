@@ -51,13 +51,17 @@ La vista dividida y la escritura continua se alternan. Activar una cierra la otr
 
 1. Abre una escena, haz clic en el reloj del Inspector o pulsa **F9**, elige **Nueva instantánea** y ponle un nombre como *Antes de cambiar el final*.
 2. Reescribe el último párrafo. Para encontrar una palabra en esta escena usa **Ctrl+F**. Para reemplazar una coincidencia usa **Ctrl+H**. **Ctrl+K** busca también en otros documentos.
-3. Vuelve a **F9** y elige la instantánea. El diálogo presenta a la izquierda el texto actual y a la derecha el anterior. Cada uno tiene su propio recuento y desplazamiento. Si la ventana es estrecha, usa **Actual** e **Instantánea** para alternar entre los dos textos. Puedes cancelar o elegir **Restaurar instantánea**. Lunita conserva la versión desplazada como *Antes de restaurar*.
+3. Vuelve a **F9** y elige la instantánea. A la izquierda, **Actual** resalta en verde agua lo que añadiste. A la derecha, **Instantánea** marca en color albaricoque lo que retiraste. Cada texto tiene su propio desplazamiento. En una ventana estrecha puedes alternar entre las dos pestañas.
+4. Usa las flechas del centro para ir al cambio anterior o al siguiente. Cuando hay varios, un subrayado identifica el fragmento activo. Pulsa el contador para volver a él después de desplazarte. Si ves *Actual · +10 palabras*, la escena de hoy tiene diez palabras más que la instantánea.
+5. **Cancelar** deja ambas versiones intactas. **Restaurar instantánea** sustituye la escena y conserva el texto que acabas de reemplazar como *Antes de restaurar*.
+
+Si solo cambió el formato, el diálogo te lo indica. Si una reescritura es muy extensa, Lunita puede mostrar las diferencias por bloques. En ese caso, cada bloque señala una zona revisada que puede incluir palabras sin cambios.
 
 El número junto al reloj indica las instantáneas guardadas de la escena actual. Las fechas se muestran en hora local. También puedes seleccionar una versión con **Tab** y abrirla con **Intro**.
 
 ![Historial de El faro dormido con dos instantáneas y su hora local](img/historial.png)
 
-![Comparación del texto actual de 256 palabras y la instantánea de 246 palabras](img/comparar.png)
+![El cambio 2 de 4 destaca «Dos» y «Tres» en la escena de 256 palabras y su instantánea de 246](img/comparar.png)
 
 ## Guarda una copia y vuelve mañana
 

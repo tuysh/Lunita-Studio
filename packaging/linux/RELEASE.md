@@ -7,7 +7,8 @@ Lunita Studio 1.1.0 da más espacio a las escenas y permite revisar el peso de c
 - **Proyecto** cede espacio a las escenas. El faro se repliega al crecer el árbol y la meta del manuscrito se compacta en ventanas bajas.
 - **Fichas y Esquema** conservan las partes del libro. Puedes plegar una parte y seguir viendo su total de palabras. Cuando la meta es parcial, el Inspector muestra cuántas escenas cubre y calcula el progreso solo con esas palabras.
 - **Vista** reúne escritura continua, editor dividido y concentración. El pie identifica el panel activo. En concentración, los controles se desvanecen al escribir y vuelven al mover el puntero. Sal con **F11** o **Esc**.
-- **Inspector** distingue las áreas editables de Sinopsis y Notas. El reloj indica cuántas instantáneas tiene la escena. Pulsa **F9** para verlas en hora local y comparar dos versiones en paralelo o, en ventanas estrechas, en pestañas.
+- **Inspector** distingue las áreas editables de Sinopsis y Notas. El reloj indica cuántas instantáneas tiene la escena. Pulsa **F9** para verlas en hora local.
+- Al [**comparar versiones**](https://github.com/tuysh/Lunita-Studio/blob/v1.1.0/docs/img/comparar.png), el texto actual destaca lo añadido y la instantánea muestra lo retirado. Usa las flechas para saltar entre cambios en ambos textos. La cabecera indica la diferencia de palabras y las ventanas estrechas ofrecen pestañas. Al restaurar, Lunita guarda el texto anterior como una instantánea más.
 - El **tema oscuro** gana contraste y resalta el panel activo. Las etiquetas usan tonos neutros y los recuentos comparten el mismo separador de miles. Cambia el tema en **Preferencias** o con **Ctrl+Mayús+L**.
 
 [Ver capturas y guía de uso](https://github.com/tuysh/Lunita-Studio/blob/v1.1.0/docs/guia.md) · [Mediciones de Linux](https://github.com/tuysh/Lunita-Studio/blob/v1.1.0/docs/mediciones.md)

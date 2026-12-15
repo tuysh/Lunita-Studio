@@ -2,25 +2,25 @@
 
 ## Lunita Studio 1.0.0
 
-En un proyecto con 1.000 escenas, Lunita usó **179,41 MiB de RAM** (RSS) y **0,33 % de un núcleo** en reposo. Tras 400 cambios de escena, el proceso marcó 179,53 MiB. Con cinco pulsaciones por segundo en una escena de 50.000 palabras usó un 14,43 % de un núcleo, incluido el dibujo por software. La mediana desde la tecla hasta el cambio visible fue de 21 ms y el percentil 95 fue de 45 ms.
+En un proyecto con 1 000 escenas, Lunita usó **179,41 MiB de RAM** (RSS) y **0,33 % de un núcleo** en reposo. Tras 400 cambios de escena, el proceso marcó 179,53 MiB. Con cinco pulsaciones por segundo en una escena de 50 000 palabras usó un 14,43 % de un núcleo, incluido el dibujo por software. La mediana desde la tecla hasta el cambio visible fue de 21 ms y el percentil 95 fue de 45 ms.
 
 | Al abrir | Primer contenido visible | RSS | PSS | CPU en reposo durante 30 s |
 | --- | ---: | ---: | ---: | ---: |
 | Inicio | 1,52 s | 180,38 MiB | 170,33 MiB | 0,43 % |
 | 10 escenas | 1,25 s | 176,59 MiB | 166,54 MiB | 0,40 % |
-| 1.000 escenas | 1,22 s | 179,41 MiB | 169,35 MiB | 0,33 % |
-| 1.000 escenas y 64 MiB de datos sin abrir | 1,36 s | 180,60 MiB | 170,54 MiB | 0,43 % |
+| 1 000 escenas | 1,22 s | 179,41 MiB | 169,35 MiB | 0,33 % |
+| 1 000 escenas y 64 MiB de datos sin abrir | 1,36 s | 180,60 MiB | 170,54 MiB | 0,43 % |
 
 En otro recorrido, al abrir el ejemplo y volver a Inicio cinco veces el proceso llegó a 197,38 MiB. El ejemplo abierto por quinta vez usó 189,61 MiB. Las cachés de la sesión afectan al consumo.
 
 | Pegado en una escena corta | Primer texto visible | Guardado y comprobado desde Ctrl+V | Mediana del pico de RSS |
 | --- | ---: | ---: | ---: |
-| 50.000 palabras, párrafos de 12 | 35 ms | 49 ms | 179,28 MiB |
-| 50.000 palabras en un solo párrafo | 87 ms | 105 ms | 178,68 MiB |
-| 500.000 palabras, párrafos de 12 | 55 ms | 98 ms | 188,39 MiB |
-| 2.000.000 de palabras, párrafos de 12 | 108 ms | 213 ms | 210,89 MiB |
+| 50 000 palabras, párrafos de 12 | 35 ms | 49 ms | 179,28 MiB |
+| 50 000 palabras en un solo párrafo | 87 ms | 105 ms | 178,68 MiB |
+| 500 000 palabras, párrafos de 12 | 55 ms | 98 ms | 188,39 MiB |
+| 2 000 000 de palabras, párrafos de 12 | 108 ms | 213 ms | 210,89 MiB |
 
-La muestra más grande contiene 10.837.607 caracteres. El mayor pico observado en los 144 pegados fue de 212,77 MiB. Para cada uno se comparó el texto guardado con el contenido esperado, se deshizo la operación y se comprobó la recuperación del original. En las series de 20 repeticiones tras el primer pegado, el p50 y el p95 hasta ver el texto fueron 20 y 49 ms con 50.000 palabras y 29 y 43 ms con 500.000. La prueba de escritura ininterrumpida guardó 50 o 51 de las 60 teclas antes de la pausa final. Tras la última tecla, el archivo completo se verificó en 512 ms de mediana.
+La muestra más grande contiene 10 837 607 caracteres. El mayor pico observado en los 144 pegados fue de 212,77 MiB. Para cada uno se comparó el texto guardado con el contenido esperado, se deshizo la operación y se comprobó la recuperación del original. En las series de 20 repeticiones tras el primer pegado, el p50 y el p95 hasta ver el texto fueron 20 y 49 ms con 50 000 palabras y 29 y 43 ms con 500 000. La prueba de escritura ininterrumpida guardó 50 o 51 de las 60 teclas antes de la pausa final. Tras la última tecla, el archivo completo se verificó en 512 ms de mediana.
 
 ### Cómo repetir esta serie
 
@@ -39,7 +39,7 @@ python3 scripts/summarize_linux.py mediciones.jsonl
 
 ### Pruebas del AppImage
 
-En la [serie local de 18 procesos](performance/appimage-local-v1.0.0.jsonl), el AppImage compilado en Debian 13 con el [cambio de compatibilidad gráfica](https://github.com/tuysh/Lunita-Studio/commit/ae70cfb) se ejecutó con `APPIMAGE_EXTRACT_AND_RUN=1`. El lanzador ocupó 1,08 MiB de RSS mediano, aparte de la ventana. El proceso de la ventana usó 180,02 MiB en Inicio y 181,72 MiB con 1.000 escenas. Al pegar dos millones de palabras en párrafos de 12, el pico mediano fue de 211,97 MiB. Los tiempos de presentación variaron entre series, incluso en la misma máquina.
+En la [serie local de 18 procesos](performance/appimage-local-v1.0.0.jsonl), el AppImage compilado en Debian 13 con el [cambio de compatibilidad gráfica](https://github.com/tuysh/Lunita-Studio/commit/ae70cfb) se ejecutó con `APPIMAGE_EXTRACT_AND_RUN=1`. El lanzador ocupó 1,08 MiB de RSS mediano, aparte de la ventana. El proceso de la ventana usó 180,02 MiB en Inicio y 181,72 MiB con 1 000 escenas. Al pegar dos millones de palabras en párrafos de 12, el pico mediano fue de 211,97 MiB. Los tiempos de presentación variaron entre series, incluso en la misma máquina.
 
 En [tres pruebas individuales](performance/appimage-stress-v1.0.0.jsonl) se comprobó el guardado y se deshizo el pegado de dos millones de palabras en un solo párrafo, de medio millón de párrafos de una palabra y de dos millones de palabras con finales de línea de Windows.
 
@@ -69,10 +69,10 @@ LUNITA_PRIVATE_XVFB=1 xvfb-run -a -s '-screen 0 1440x900x24' \
   --runs 3 --idle 30 > mediciones.jsonl
 ```
 
-Puedes limitar los casos con `--cases paste-12-50000 paste-100-50000 paste-50000-50000`. Cada sufijo indica palabras por párrafo y palabras totales. El caso `paste-12-500000` comprueba un pegado diez veces mayor. Se usa el mismo patrón de 50 000 palabras y 264 530 caracteres que en las mediciones anteriores de OpenWriting.
+Puedes limitar los casos con `--cases paste-12-50000 paste-100-50000 paste-50000-50000`. Cada sufijo indica palabras por párrafo y palabras totales. El caso `paste-12-500000` comprueba un pegado diez veces mayor. Se usa el mismo patrón de 50 000 palabras y 264 530 caracteres que en las mediciones anteriores de OpenWriting.
 
 - **Pegado**. XTest envía Ctrl+V y se muestrea una zona vacía del editor hasta que aparecen píxeles de texto. Luego se guarda, se lee el cuerpo en SQLite y se compara con el texto completo más el contenido previo. Se deshace, se guarda de nuevo y se verifica el original.
-- **Escritura**. Se insertan 36 letras en una escena de 50 000 palabras y se comprueba su persistencia. Se informa el tiempo desde la tecla hasta el primer cambio en el renglón. El caso `typing` espera otros 18 ms tras cada cambio. El caso `typing-5hz` inicia una pulsación cada 200 ms. La CPU al teclear abarca los 36 intervalos e incluye el dibujado en software del proceso, hasta justo antes de guardar.
+- **Escritura**. Se insertan 36 letras en una escena de 50 000 palabras y se comprueba su persistencia. Se informa el tiempo desde la tecla hasta el primer cambio en el renglón. El caso `typing` espera otros 18 ms tras cada cambio. El caso `typing-5hz` inicia una pulsación cada 200 ms. La CPU al teclear abarca los 36 intervalos e incluye el dibujado en software del proceso, hasta justo antes de guardar.
 - **Navegación**. Se recorre el manuscrito dos veces, hasta 100 escenas hacia delante y otras tantas hacia atrás en cada vuelta. La sonda observa el número de escena impreso en la primera línea del texto. El caso `scenes-1000-blob` añade 64 MiB de datos inertes en una tabla ajena al formato para detectar lecturas del archivo completo. Es una prueba de E/S, sin decodificación de adjuntos.
 - **Inicio**. Se mide desde la creación del proceso hasta el primer texto del cuerpo, incluido el ajuste de la ventana a 1440 × 900. El caso `home` mide la primera ilustración en su lugar y observa el reposo antes de abrir el ejemplo. La primera ejecución puede aprovechar la caché del sistema. La prueba no vacía la caché del kernel.
 - **Memoria y CPU**. Las cifras en MiB proceden de `/proc/PID/status` y `smaps_rollup`. RSS incluye páginas compartidas, PSS prorratea su coste y el pico es VmHWM. El coste de CPU se calcula respecto a un único núcleo a partir de utime y stime durante el intervalo indicado. Se mide el proceso que posee la ventana. Si el AppImage crea un proceso aparte para lanzarla, su memoria se registra por separado en `launcher`. Ni el servidor X ni la memoria de una GPU externa forman parte de esos contadores.
@@ -115,9 +115,9 @@ Se compararon dos ejecutables `release` de Lunita Studio en la misma sesión Lin
 
 La compilación [39f85f3](https://github.com/tuysh/Lunita-Studio/commit/39f85f3) ya permitía escribir y guardar. La [9ffe4f7](https://github.com/tuysh/Lunita-Studio/commit/9ffe4f7) añadió Inicio, búsqueda, modo dividido, escritura continua, atajos configurables e importación. Las pruebas de navegación abren un proyecto por ruta, con los dos paneles laterales visibles y un único editor. Las vistas adicionales se miden por separado cuando se activan.
 
-| Métrica con 1.000 escenas | [39f85f3](performance/studio-39f85f3.jsonl) | [9ffe4f7](performance/studio-9ffe4f7.jsonl) |
+| Métrica con 1 000 escenas | [39f85f3](performance/studio-39f85f3.jsonl) | [9ffe4f7](performance/studio-9ffe4f7.jsonl) |
 | --- | ---: | ---: |
-| Primer texto visible | 1.271 ms | 1.202 ms |
+| Primer texto visible | 1 271 ms | 1 202 ms |
 | RSS estabilizado | 185,52 MiB | 187,81 MiB |
 | PSS estabilizado | 175,47 MiB | 177,77 MiB |
 | CPU en reposo durante 30 s, un núcleo | 0,467 % | 0,333 % |
@@ -126,18 +126,18 @@ La compilación [39f85f3](https://github.com/tuysh/Lunita-Studio/commit/39f85f3)
 | Cambio de escena, p50 | 19,83 ms | 19,89 ms |
 | Cambio de escena, p95 | 27,62 ms | 29,81 ms |
 
-Con 10 escenas el segundo ejecutable usó 182,29 MiB de RSS. Con 1.000 y 64 MiB de datos adicionales sin abrir usó 185,30 MiB. En Inicio usó 183,50 MiB, al entrar por primera vez al ejemplo 190,86 MiB y en la quinta visita al ejemplo 194,75 MiB. El quinto regreso a Inicio marcó 202,51 MiB. El proceso conserva cachés y recursos gráficos entre visitas.
+Con 10 escenas el segundo ejecutable usó 182,29 MiB de RSS. Con 1 000 y 64 MiB de datos adicionales sin abrir usó 185,30 MiB. En Inicio usó 183,50 MiB, al entrar por primera vez al ejemplo 190,86 MiB y en la quinta visita al ejemplo 194,75 MiB. El quinto regreso a Inicio marcó 202,51 MiB. El proceso conserva cachés y recursos gráficos entre visitas.
 
 | Tiempo hasta observar el texto | 39f85f3 | 9ffe4f7 |
 | --- | ---: | ---: |
-| Escribir en una escena de 50.000 palabras, p50 | 13,67 ms | 14,01 ms |
-| Escribir en una escena de 50.000 palabras, p95 | 20,67 ms | 30,77 ms |
-| Pegar 50.000 palabras, párrafos de 12 | 32,80 ms | 42,46 ms |
-| Pegar 50.000 palabras, párrafos de 100 | 23,86 ms | 46,59 ms |
-| Pegar 50.000 palabras en un párrafo | 32,84 ms | 23,93 ms |
-| Pegar 500.000 palabras, párrafos de 12 | 54,08 ms | 72,55 ms |
+| Escribir en una escena de 50 000 palabras, p50 | 13,67 ms | 14,01 ms |
+| Escribir en una escena de 50 000 palabras, p95 | 20,67 ms | 30,77 ms |
+| Pegar 50 000 palabras, párrafos de 12 | 32,80 ms | 42,46 ms |
+| Pegar 50 000 palabras, párrafos de 100 | 23,86 ms | 46,59 ms |
+| Pegar 50 000 palabras en un párrafo | 32,84 ms | 23,93 ms |
+| Pegar 500 000 palabras, párrafos de 12 | 54,08 ms | 72,55 ms |
 
-La segunda compilación usó unos 2,3 MiB más al abrir 1.000 escenas. Se observaron regresiones en varias latencias y mucha variación entre procesos. Hubo otras tareas de desarrollo en la máquina durante parte del ensayo. Esta serie orienta dónde investigar. Las comparaciones específicas de pegado usan ejecuciones intercaladas y una medición adicional de memoria antes de guardar.
+La segunda compilación usó unos 2,3 MiB más al abrir 1 000 escenas. Se observaron regresiones en varias latencias y mucha variación entre procesos. Hubo otras tareas de desarrollo en la máquina durante parte del ensayo. Esta serie orienta dónde investigar. Las comparaciones específicas de pegado usan ejecuciones intercaladas y una medición adicional de memoria antes de guardar.
 
 ## Comparar dos compilaciones
 
@@ -160,12 +160,12 @@ Se alternaron [9ffe4f7](performance/clipboard-9ffe4f7.jsonl) y [44cd610](perform
 
 | Palabras y salto | Δ pico al pegar, antes y después (MiB) | Δ RSS al guardar, antes y después (MiB) | Tiempo visible, antes y después (ms) |
 | --- | ---: | ---: | ---: |
-| 50.000 LF | 0,75 → 0,75 | 2,18 → 2,18 | 50,24 → 67,87 |
-| 500.000 LF | 7,50 → 4,86 | 12,44 → 12,43 | 50,91 → 33,54 |
-| 500.000 CRLF | 9,27 → 5,05 | 16,31 → 12,43 | 38,16 → 41,03 |
-| 2.000.000 LF | 23,84 → 20,67 | 44,59 → 44,58 | 95,23 → 83,11 |
+| 50 000 LF | 0,75 → 0,75 | 2,18 → 2,18 | 50,24 → 67,87 |
+| 500 000 LF | 7,50 → 4,86 | 12,44 → 12,43 | 50,91 → 33,54 |
+| 500 000 CRLF | 9,27 → 5,05 | 16,31 → 12,43 | 38,16 → 41,03 |
+| 2 000 000 LF | 23,84 → 20,67 | 44,59 → 44,58 | 95,23 → 83,11 |
 
-Los valores son medianas. Se redujo el pico de memoria en los pegados grandes. La latencia del primer pegado varió mucho. Con 50.000 palabras la primera versión tardó entre 22,68 y 143,13 ms, y la segunda entre 23,66 y 87,80 ms. Cinco inicios por versión son insuficientes para concluir que haya una mejora o regresión de velocidad general.
+Los valores son medianas. Se redujo el pico de memoria en los pegados grandes. La latencia del primer pegado varió mucho. Con 50 000 palabras la primera versión tardó entre 22,68 y 143,13 ms, y la segunda entre 23,66 y 87,80 ms. Cinco inicios por versión son insuficientes para concluir que haya una mejora o regresión de velocidad general.
 
 La escritura en disco sigue siendo relevante en el caso extremo de dos millones de palabras en una sola escena. Se probó reservar una columna de texto y escribir fragmentos de 64 KiB en la misma transacción de SQLite. La diferencia de RSS al guardar pasó de 44,58 a 44,64 MiB en cinco ejecuciones intercaladas. Se descartó esa variante por su complejidad y se conservó una [prueba de integridad](../crates/storage/tests/files.rs) con texto Unicode largo, formato, edición e instantáneas.
 
@@ -182,12 +182,12 @@ Cada proceso hace un pegado inicial y otros veinte en el mismo documento. Todos 
 
 | Palabras | Compilación | Primer pegado (ms) | p50 (ms) | p95 (ms) | Hasta verificar en disco, p50 (ms) | RSS final (MiB) | Pico del proceso (MiB) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 50.000 | [9ffe4f7](performance/session-9ffe4f7.jsonl) | 24,99 | 18,51 | 30,16 | 33,28 | 188,93 | 188,93 |
-| 50.000 | [44cd610](performance/session-44cd610.jsonl) | 50,27 | 20,93 | 34,63 | 34,20 | 188,95 | 188,95 |
-| 500.000 | 9ffe4f7 | 55,90 | 27,61 | 44,44 | 51,15 | 196,17 | 211,39 |
-| 500.000 | 44cd610 | 39,31 | 25,89 | 42,41 | 47,29 | 199,51 | 206,77 |
+| 50 000 | [9ffe4f7](performance/session-9ffe4f7.jsonl) | 24,99 | 18,51 | 30,16 | 33,28 | 188,93 | 188,93 |
+| 50 000 | [44cd610](performance/session-44cd610.jsonl) | 50,27 | 20,93 | 34,63 | 34,20 | 188,95 | 188,95 |
+| 500 000 | 9ffe4f7 | 55,90 | 27,61 | 44,44 | 51,15 | 196,17 | 211,39 |
+| 500 000 | 44cd610 | 39,31 | 25,89 | 42,41 | 47,29 | 199,51 | 206,77 |
 
-Se verificaron 252 ciclos entre los dos ejecutables y los dos tamaños. En la segunda versión, el p50 de 50.000 palabras aumentó 2,42 ms y el de 500.000 bajó 1,72 ms. El máximo de RSS de la sesión de 500.000 palabras bajó 4,62 MiB, aunque el RSS al final subió 3,34 MiB. El último paso se conserva para poder rehacerlo. Durante estos veinte ciclos la memoria no creció en proporción al número de pegados. Esta prueba no descarta fugas en sesiones más largas.
+Se verificaron 252 ciclos entre los dos ejecutables y los dos tamaños. En la segunda versión, el p50 de 50 000 palabras aumentó 2,42 ms y el de 500 000 bajó 1,72 ms. El máximo de RSS de la sesión de 500 000 palabras bajó 4,62 MiB, aunque el RSS al final subió 3,34 MiB. El último paso se conserva para poder rehacerlo. Durante estos veinte ciclos la memoria no creció en proporción al número de pegados. Esta prueba no descarta fugas en sesiones más largas.
 
 ## Guardar escenas de gran tamaño
 
@@ -197,31 +197,31 @@ Se repitieron las cinco rondas intercaladas con [44cd610](performance/save-44cd6
 
 | Tamaño | Δ RSS al guardar (MiB) | Pico total de RSS (MiB) | Hasta verificar (ms) |
 | --- | ---: | ---: | ---: |
-| 50.000 LF | 2,13 → 1,98 | 186,40 → 186,40 | 47,30 → 57,06 |
-| 500.000 LF | 12,49 → 9,92 | 197,93 → 193,77 | 71,62 → 84,13 |
-| 500.000 CRLF | 12,44 → 9,87 | 196,28 → 193,38 | 92,60 → 63,38 |
-| 2.000.000 LF | 44,58 → 34,30 | 229,88 → 217,55 | 224,47 → 196,88 |
+| 50 000 LF | 2,13 → 1,98 | 186,40 → 186,40 | 47,30 → 57,06 |
+| 500 000 LF | 12,49 → 9,92 | 197,93 → 193,77 | 71,62 → 84,13 |
+| 500 000 CRLF | 12,44 → 9,87 | 196,28 → 193,38 | 92,60 → 63,38 |
+| 2 000 000 LF | 44,58 → 34,30 | 229,88 → 217,55 | 224,47 → 196,88 |
 
-El ahorro de memoria adicional al guardar fue del 21 % con 500.000 palabras y del 23 % con dos millones. El tiempo hasta verificar subió en dos casos y bajó en otros dos. Se mantuvo la variante por el ahorro de memoria. Una prueba adicional fuerza un fallo al final del lote, comprueba que tanto el texto como las instantáneas anteriores sobreviven y verifica el reintento tras volver a abrir el archivo.
+El ahorro de memoria adicional al guardar fue del 21 % con 500 000 palabras y del 23 % con dos millones. El tiempo hasta verificar subió en dos casos y bajó en otros dos. Se mantuvo la variante por el ahorro de memoria. Una prueba adicional fuerza un fallo al final del lote, comprueba que tanto el texto como las instantáneas anteriores sobreviven y verifica el reintento tras volver a abrir el archivo.
 
 ## Elegir un perfil de compilación
 
-Se probaron dos compilaciones del mismo código [d93e0ba](https://github.com/tuysh/Lunita-Studio/commit/d93e0ba) con Rust 1.100.1. En esta comparación solo cambia `opt-level`. El ejecutable incluye las fuentes y la ilustración. Con los iconos de los controles y los adicionales que usa Lunita, el binario de nivel 3 pesó 54.525.848 bytes. La versión anterior, que incluía el catálogo de iconos completo, pesaba 55.548.056 bytes.
+Se probaron dos compilaciones del mismo código [d93e0ba](https://github.com/tuysh/Lunita-Studio/commit/d93e0ba) con Rust 1.100.1. En esta comparación solo cambia `opt-level`. El ejecutable incluye las fuentes y la ilustración. Con los iconos de los controles y los adicionales que usa Lunita, el binario de nivel 3 pesó 54 525 848 bytes. La versión anterior, que incluía el catálogo de iconos completo, pesaba 55 548 056 bytes.
 
 | Mediana de tres procesos | [Nivel 3](performance/profile-speed-d93e0ba.jsonl) | [Nivel s](performance/profile-small-d93e0ba.jsonl) |
 | --- | ---: | ---: |
 | Tamaño sin comprimir | 52,0 MiB | 42,9 MiB |
 | RSS al mostrar Inicio | 183,45 MiB | 172,48 MiB |
 | RSS al abrir 10 escenas | 184,98 MiB | 179,50 MiB |
-| RSS al abrir una escena de 50.000 palabras | 186,78 MiB | 180,19 MiB |
-| Aparición de la primera ilustración | 1.317 ms | 1.414 ms |
+| RSS al abrir una escena de 50 000 palabras | 186,78 MiB | 180,19 MiB |
+| Aparición de la primera ilustración | 1 317 ms | 1 414 ms |
 | Escribir una letra, p50 | 14,08 ms | 14,01 ms |
 | Cambiar de escena, p50 | 19,85 ms | 19,79 ms |
-| Primer pegado de 50.000 palabras, párrafos de 12 | 34,10 ms | 36,21 ms |
+| Primer pegado de 50 000 palabras, párrafos de 12 | 34,10 ms | 36,21 ms |
 
-El [ensayo sin interfaz](performance/latency-speed-vs-small.txt) mostró que optimizar todo para tamaño ralentizaba la inserción de 500.000 palabras de 5,19 a 6,54 ms. Por eso se ensayó un perfil mixto. Mantiene el nivel 3 en el dominio, la aplicación, Ropey y sus índices de texto. Los demás paquetes usan el nivel `s`.
+El [ensayo sin interfaz](performance/latency-speed-vs-small.txt) mostró que optimizar todo para tamaño ralentizaba la inserción de 500 000 palabras de 5,19 a 6,54 ms. Por eso se ensayó un perfil mixto. Mantiene el nivel 3 en el dominio, la aplicación, Ropey y sus índices de texto. Los demás paquetes usan el nivel `s`.
 
-En la [comparación intercalada del núcleo](performance/latency-speed-vs-mixed.txt) la mediana de los tres p50 fue de 5,37 ms con el nivel 3 y 5,17 ms con el perfil mixto. Para una letra en mitad de ese texto se obtuvieron 0,74 y 0,73 µs. Los datos sustentan conservar el rendimiento del núcleo con la combinación elegida. La variación entre ejecuciones impide atribuirle una ventaja de velocidad. Una de las tres rondas del perfil mixto tuvo un p95 de 55,47 ms para 500.000 palabras. Conservamos el dato en el registro y distinguimos estas mediciones de las pruebas de pegado en la ventana.
+En la [comparación intercalada del núcleo](performance/latency-speed-vs-mixed.txt) la mediana de los tres p50 fue de 5,37 ms con el nivel 3 y 5,17 ms con el perfil mixto. Para una letra en mitad de ese texto se obtuvieron 0,74 y 0,73 µs. Los datos sustentan conservar el rendimiento del núcleo con la combinación elegida. La variación entre ejecuciones impide atribuirle una ventaja de velocidad. Una de las tres rondas del perfil mixto tuvo un p95 de 55,47 ms para 500 000 palabras. Conservamos el dato en el registro y distinguimos estas mediciones de las pruebas de pegado en la ventana.
 
 Para comparar el perfil mixto del repositorio con el nivel 3 en todo el programa se pueden generar dos binarios en carpetas independientes.
 
@@ -232,7 +232,7 @@ CARGO_TARGET_DIR=target/velocidad CARGO_PROFILE_RELEASE_OPT_LEVEL=3 cargo build 
 
 ## Selección de escenas en Fichas y Esquema
 
-Se compararon [d93e0ba](performance/planning-d93e0ba.jsonl) y [d1dcefe](performance/planning-d1dcefe.jsonl) al mismo nivel de optimización 3. Cada proceso abre un proyecto de 1.000 escenas. Las primeras 101 contienen 50.000 palabras de muestra cada una y las demás, 120. Se entra en una vista de planificación, se avanza 100 veces y se retrocede otras 100. Se repite la vuelta en la misma ventana. El Inspector muestra el número de escena en la sinopsis. Se verifica el regreso al origen y, al volver a Escribir en otra escena, que una edición queda guardada en el cuerpo correcto. Pasaron las doce ejecuciones.
+Se compararon [d93e0ba](performance/planning-d93e0ba.jsonl) y [d1dcefe](performance/planning-d1dcefe.jsonl) al mismo nivel de optimización 3. Cada proceso abre un proyecto de 1 000 escenas. Las primeras 101 contienen 50 000 palabras de muestra cada una y las demás, 120. Se entra en una vista de planificación, se avanza 100 veces y se retrocede otras 100. Se repite la vuelta en la misma ventana. El Inspector muestra el número de escena en la sinopsis. Se verifica el regreso al origen y, al volver a Escribir en otra escena, que una edición queda guardada en el cuerpo correcto. Pasaron las doce ejecuciones.
 
 | Mediana de tres procesos por vista | Esquema antes | Esquema después | Fichas antes | Fichas después |
 | --- | ---: | ---: | ---: | ---: |
@@ -263,21 +263,21 @@ Se ejecutaron tres rondas intercaladas con el mismo perfil mixto de Rust 1.100.1
 
 | Selección y sustitución | [2eeabdd](https://github.com/tuysh/Lunita-Studio/commit/2eeabdd) | [a6053cb](https://github.com/tuysh/Lunita-Studio/commit/a6053cb) |
 | --- | ---: | ---: |
-| 50.000 palabras por otras 50.000 | 1,789 | 0,511 |
-| 500.000 palabras por otras 500.000 | 17,930 | 5,290 |
-| 2.000.000 de palabras por otras 2.000.000 | 73,159 | 22,228 |
-| Todo el texto de 2.000.000 de palabras por «mar» | 50,970 | < 0,001 |
+| 50 000 palabras por otras 50 000 | 1,789 | 0,511 |
+| 500 000 palabras por otras 500 000 | 17,930 | 5,290 |
+| 2 000 000 de palabras por otras 2 000 000 | 73,159 | 22,228 |
+| Todo el texto de 2 000 000 de palabras por «mar» | 50,970 | < 0,001 |
 | El mismo texto por «mar» conservando 100 caracteres a cada lado | 51,946 | 0,005 |
 
-El cambio aprovecha el recuento total de cada documento y recorre la parte más corta, la selección o los extremos que quedan fuera. Se corrige el inicio de una palabra partida por la selección. En el pie de la ventana, seleccionar todo permite consultar la cifra de inmediato. Cuando ambos lados superan los 8.192 caracteres se calcula en segundo plano tras 75 ms de pausa. Solo se muestra el resultado si coinciden la escena, su revisión y el intervalo.
+El cambio aprovecha el recuento total de cada documento y recorre la parte más corta, la selección o los extremos que quedan fuera. Se corrige el inicio de una palabra partida por la selección. En el pie de la ventana, seleccionar todo permite consultar la cifra de inmediato. Cuando ambos lados superan los 8 192 caracteres se calcula en segundo plano tras 75 ms de pausa. Solo se muestra el resultado si coinciden la escena, su revisión y el intervalo.
 
 ## Primera medición con el perfil mixto
 
-El [registro de 321a8cb](performance/studio-321a8cb.jsonl) contiene 42 procesos con Linux x86-64, Xvfb a 1440 × 900, Mesa lavapipe y Rust 1.100.1. El ejecutable pesaba 45.054.360 bytes. Se obtuvo un RSS mediano de 177,82 MiB en Inicio y 180,18 MiB al abrir 1.000 escenas. Tras dos recorridos de 200 cambios el segundo valor quedó en 180,30 MiB. Se observó un 0,467 % de un núcleo en reposo en ese proyecto y 14,154 % al introducir cinco letras por segundo en un texto de 50.000 palabras. El pico mediano en las pruebas de pegado de dos millones de palabras fue de 210,87 MiB. La máquina se compartía con trabajo de desarrollo. Esta compilación es anterior a los cambios de autoguardado y selección.
+El [registro de 321a8cb](performance/studio-321a8cb.jsonl) contiene 42 procesos con Linux x86-64, Xvfb a 1440 × 900, Mesa lavapipe y Rust 1.100.1. El ejecutable pesaba 45 054 360 bytes. Se obtuvo un RSS mediano de 177,82 MiB en Inicio y 180,18 MiB al abrir 1 000 escenas. Tras dos recorridos de 200 cambios el segundo valor quedó en 180,30 MiB. Se observó un 0,467 % de un núcleo en reposo en ese proyecto y 14,154 % al introducir cinco letras por segundo en un texto de 50 000 palabras. El pico mediano en las pruebas de pegado de dos millones de palabras fue de 210,87 MiB. La máquina se compartía con trabajo de desarrollo. Esta compilación es anterior a los cambios de autoguardado y selección.
 
 ### Guardado sin interrumpir la escritura
 
-El caso `autosave` introduce 60 letras a cinco pulsaciones por segundo sobre una escena de 50.000 palabras. Antes de la pausa de medio segundo se lee el archivo en modo de solo lectura y se exige que el cuerpo contenga una revisión intermedia completa. A continuación se espera la persistencia exacta de las 60 letras. No hay guardado manual. Si alguna espera entre teclas alcanza 500 ms, el ensayo falla. La columna de tiempo final incluye la verificación de SQLite.
+El caso `autosave` introduce 60 letras a cinco pulsaciones por segundo sobre una escena de 50 000 palabras. Antes de la pausa de medio segundo se lee el archivo en modo de solo lectura y se exige que el cuerpo contenga una revisión intermedia completa. A continuación se espera la persistencia exacta de las 60 letras. No hay guardado manual. Si alguna espera entre teclas alcanza 500 ms, el ensayo falla. La columna de tiempo final incluye la verificación de SQLite.
 
 ## Pegado en Wayland
 
@@ -287,4 +287,4 @@ La prueba de Wayland utiliza un compositor Cage con salida virtual, `wtype` y `w
 python3 scripts/smoke_wayland.py dist/v1.0.0/Lunita-Studio-1.0.0-x86_64.AppImage
 ```
 
-Se probó en Debian 13 con wlroots 0.18 y Mesa lavapipe. El AppImage abrió la historia de ejemplo y recibió desde el portapapeles externo un fragmento con 50.000 palabras, tildes, eñes, emojis compuestos y saltos de línea. Se compararon los 500.000 bytes UTF-8 del fragmento y el texto previo tras el autoguardado. Después de deshacer se cerró el editor antes de la siguiente pausa de autoguardado. El archivo resultante coincidió con el original en todo el cuerpo de la escena. El objetivo aquí es la integridad de los datos. Las cifras de latencia y memoria de las tablas proceden de X11.
+Se probó en Debian 13 con wlroots 0.18 y Mesa lavapipe. El AppImage abrió la historia de ejemplo y recibió desde el portapapeles externo un fragmento con 50 000 palabras, tildes, eñes, emojis compuestos y saltos de línea. Se compararon los 500 000 bytes UTF-8 del fragmento y el texto previo tras el autoguardado. Después de deshacer se cerró el editor antes de la siguiente pausa de autoguardado. El archivo resultante coincidió con el original en todo el cuerpo de la escena. El objetivo aquí es la integridad de los datos. Las cifras de latencia y memoria de las tablas proceden de X11.
