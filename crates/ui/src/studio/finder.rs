@@ -27,6 +27,12 @@ pub(super) enum Scope {
     Replace,
 }
 
+pub(super) struct Destination {
+    id: Id,
+    selection: Selection,
+    replacement: Option<String>,
+}
+
 struct Finder {
     studio: WeakEntity<Studio>,
     book: Entity<Workspace>,
@@ -117,13 +123,14 @@ impl Finder {
             let result = if scope == Scope::Project {
                 io.run(move |repo| repo.search_with(&value, pending.as_ref()))
                     .await
-            } else {
+            } else if let Some(text) = body {
                 Ok(cx
-                    .background_spawn(async move {
-                        body.map(|text| in_scene(id, text, &value))
-                            .unwrap_or_default()
-                    })
+                    .background_spawn(async move { in_scene(id, text, &value) })
                     .await)
+            } else {
+                // A planning selection may only have its metadata in memory.
+                io.run(move |repo| repo.load(id).map(|text| in_scene(id, text, &value)))
+                    .await
             };
             _ = this.update(cx, |s, cx| {
                 s.waiting = false;
@@ -149,22 +156,18 @@ impl Finder {
                 if s.book != book {
                     return;
                 }
-                s.mode(Mode::Write, w, cx);
                 s.select(hit.id, w, cx);
+                s.mode(Mode::Write, w, cx);
                 if let Some(at) = hit.offset {
-                    s.jump = Some((
-                        hit.id,
-                        Selection {
+                    s.jump = Some(Destination {
+                        id: hit.id,
+                        selection: Selection {
                             anchor: at,
                             head: at + hit.length,
                         },
-                    ));
+                        replacement,
+                    });
                     s.reveal_match(w, cx);
-                    if let Some(new) = replacement
-                        && s.book.read(cx).current().is_some()
-                    {
-                        s.editor.update(cx, |e, cx| e.insert(&new, w, cx));
-                    }
                 }
                 s.focus_content(w, cx);
             });
@@ -455,12 +458,16 @@ impl Studio {
         });
     }
     pub(super) fn reveal_match(&mut self, w: &mut Window, cx: &mut Context<Self>) {
-        if let Some((id, selection)) = self.jump
-            && self.book.read(cx).selected() == id
-            && self.book.read(cx).current().is_some()
+        if self.book.read(cx).current().is_some()
+            && let Some(destination) = self.jump.take()
+            && self.book.read(cx).selected() == destination.id
         {
-            self.jump = None;
-            self.editor.update(cx, |e, cx| e.select(selection, w, cx));
+            self.editor.update(cx, |e, cx| {
+                e.select(destination.selection, w, cx);
+                if let Some(text) = destination.replacement {
+                    e.insert(&text, w, cx);
+                }
+            });
         }
     }
 }

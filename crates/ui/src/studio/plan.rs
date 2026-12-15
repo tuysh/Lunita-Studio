@@ -63,6 +63,7 @@ pub(super) struct Plan {
     pub(super) transition: u64,
     scroll: UniformListScrollHandle,
     rows: Vec<(Id, usize)>,
+    rows_for: Option<(Mode, Id, u64)>,
     root: Id,
     columns: usize,
     layout: CardLayout,
@@ -74,6 +75,7 @@ impl Plan {
             focus: cx.focus_handle().tab_stop(true),
             scroll: UniformListScrollHandle::new(),
             rows: vec![],
+            rows_for: None,
             root: Id::MANUSCRIPT,
             columns: 1,
             layout: CardLayout::fit(40.),
@@ -87,10 +89,14 @@ impl Plan {
         let p = b.project();
         let id = b.selected();
         self.root = p.root(id).unwrap_or(Id::MANUSCRIPT);
-        self.rows = p.rows(self.root, |_| true);
-        self.rows.retain(|(id, _)| {
-            !id.is_root() && (self.mode == Mode::Outline || !p.node(*id).unwrap().is_folder())
-        });
+        let key = (self.mode, self.root, b.revision());
+        if self.rows_for != Some(key) {
+            self.rows = p.rows(self.root, |_| true);
+            self.rows.retain(|(id, _)| {
+                !id.is_root() && (self.mode == Mode::Outline || !p.node(*id).unwrap().is_folder())
+            });
+            self.rows_for = Some(key);
+        }
         self.reveal(b);
     }
     fn reveal(&self, b: &Workspace) {
@@ -135,8 +141,10 @@ impl Studio {
         self.force_panel = false;
         self.plan.mode = mode;
         if mode == Mode::Write {
+            self.load_selected(w, cx);
             self.editor.focus_handle(cx).focus(w, cx);
         } else {
+            self.split_on_load = false;
             self.plan.refresh(self.book.read(cx));
             self.plan.focus.focus(w, cx);
         }

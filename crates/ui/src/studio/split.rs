@@ -101,6 +101,7 @@ impl Studio {
             return;
         }
         if self.book.read(cx).current().is_none() {
+            self.split_on_load = !self.split_on_load;
             return;
         }
         self.stop_continuous(cx);

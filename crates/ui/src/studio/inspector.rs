@@ -123,6 +123,7 @@ impl Studio {
         cx.notify();
     }
     pub(super) fn read_versions(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        self.load_selected(w, cx);
         let id = self.inspector.id;
         let io = self.io.clone();
         self.inspector.job = Some(cx.spawn_in(w, async move |this, cx| {

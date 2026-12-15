@@ -27,7 +27,7 @@ use gpui_kit::{
     component::{ActiveTheme, Disableable, Selectable, button::Button, v_flex},
     prelude::*,
 };
-use lunita_application::{Opened, Preferences, SharedLibrary, Worker, Workspace};
+use lunita_application::{Load, Opened, Preferences, SharedLibrary, Worker, Workspace};
 use lunita_domain::Id;
 use std::{path::PathBuf, time::Duration};
 
@@ -107,7 +107,9 @@ pub(super) struct Studio {
     _subscriptions: Vec<Subscription>,
     save_timer: Option<Task<()>>,
     load_task: Option<Task<()>>,
-    jump: Option<(Id, lunita_domain::Selection)>,
+    deferred: Option<Load>,
+    split_on_load: bool,
+    jump: Option<finder::Destination>,
     closing: bool,
     focus_mode: bool,
     files: Files,
@@ -167,6 +169,8 @@ impl Studio {
             save_timer: None,
             closing: false,
             load_task: None,
+            deferred: None,
+            split_on_load: false,
             jump: None,
             focus_mode: false,
             files: Files::default(),
@@ -296,15 +300,27 @@ impl Studio {
         }) {
             self.stop_split(w, cx);
         }
+        self.notice = None;
+        self.load_task = None;
+        self.deferred = request;
+        self.split_on_load = false;
+        self.jump = None;
         self.binder.reveal(id, self.book.read(cx));
         self.sync_inspector(w, cx);
         self.editor.update(cx, |e, cx| e.show(id, cx));
         self.plan.refresh(self.book.read(cx));
         self.focus_content(w, cx);
-        self.notice = None;
-        self.load_task = None;
-        self.jump = None;
-        if let Some(load) = request {
+        if self.plan.mode == Mode::Write || self.focus_mode || self.inspector.history {
+            self.load_selected(w, cx);
+        }
+        cx.notify();
+    }
+
+    // Planning uses the project's metadata. Defer I/O until something actually
+    // needs the prose, and keep the workspace ticket for stale result checks.
+    fn load_selected(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        if let Some(load) = self.deferred.take() {
+            let id = load.id;
             let io = self.io.clone();
             self.load_task = Some(cx.spawn_in(w, async move |this, cx| {
                 let result = io.run(move |repo| repo.load(id)).await;
@@ -325,8 +341,16 @@ impl Studio {
                             s.book.update(cx, |b, _| b.loaded(load, body));
                             s.editor.update(cx, |e, cx| e.show(id, cx));
                             s.reveal_match(w, cx);
+                            if std::mem::take(&mut s.split_on_load) {
+                                s.toggle_split(w, cx);
+                            }
                         }
-                        Err(err) => s.notice = Some(err.to_string()),
+                        Err(err) => {
+                            s.split_on_load = false;
+                            s.jump = None;
+                            s.deferred = Some(load);
+                            s.notice = Some(err.to_string());
+                        }
                     }
                     cx.notify();
                 });
@@ -347,6 +371,10 @@ impl Studio {
     }
     fn composition(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         self.focus_mode = !self.focus_mode;
+        self.split_on_load = false;
+        if self.focus_mode {
+            self.load_selected(w, cx);
+        }
         self.plan.transition += 1;
         self.focus_content(w, cx);
         cx.notify();

@@ -349,3 +349,103 @@ fn smallest_window_at_double_scale_keeps_primary_actions_and_selected_card_visib
     })
     .unwrap();
 }
+
+#[gpui_kit::test]
+fn plan_selection_can_replace_unloaded_text_split_and_capture_versions(cx: &mut TestAppContext) {
+    use gpui_kit::test::TestQueryExt;
+    use std::time::Duration;
+
+    let folder = tempfile::tempdir().unwrap();
+    let library = Arc::new(LocalLibrary::new(
+        folder.path().join("config"),
+        folder.path().join("data"),
+        folder.path().into(),
+    ));
+    let reader = Arc::clone(&library);
+    let opened = library.example().unwrap();
+    let first = opened.active;
+    let second = opened.project.text_neighbors(first, true).next().unwrap();
+    let before = opened.body.text();
+    let after = opened.repository.load(second).unwrap().text();
+    let path = opened.path.clone();
+    drop(opened);
+
+    cx.update(gpui_kit::init);
+    let window = cx.open_window(size(px(1440.), px(900.)), |w, cx: &mut Context<Root>| {
+        let desktop = Desktop::open(library, Some(path), w, cx);
+        Root::new(desktop, w, cx)
+    });
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        w.press("ctrl-2", cx);
+        w.press("right", cx);
+        assert_eq!(w.find_by_label("La casa azul").selected(), Some(true));
+        w.press("ctrl-h", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.executor().advance_clock(Duration::from_millis(300));
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.simulate_next_frame(cx);
+        w.render_frame(cx);
+        w.input("llavero", cx);
+        assert_eq!(w.find_by_label("Buscar").value(), Some("llavero"));
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.executor().advance_clock(Duration::from_millis(180));
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        assert_ne!(w.find("replace").disabled(), Some(true));
+        w.press("tab", cx);
+        w.input("bolsillo", cx);
+        w.click("replace", cx);
+        w.simulate_next_frame(cx);
+        w.render_frame(cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.executor().advance_clock(Duration::from_millis(300));
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        assert!(w.find("split").visible());
+        w.press("ctrl-3", cx);
+        w.press("down", cx);
+        assert_eq!(
+            w.find_by_label("Las voces del puerto").selected(),
+            Some(true)
+        );
+        w.press("ctrl-alt-d", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        assert_eq!(w.find_all("lock").len(), 2);
+        w.press("ctrl-alt-d", cx);
+        w.press("ctrl-2", cx);
+        w.press("right", cx);
+        w.press("f9", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        let snapshot = w.find("snapshot");
+        assert!(snapshot.visible());
+        assert_ne!(snapshot.disabled(), Some(true));
+        w.press("ctrl-shift-w", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    let saved = reader.example().unwrap();
+    assert_eq!(saved.repository.load(first).unwrap().text(), before);
+    assert_eq!(
+        saved.repository.load(second).unwrap().text(),
+        after.replacen("llavero", "bolsillo", 1)
+    );
+}
