@@ -27,10 +27,17 @@ fn small_text_remains_legible_on_editor_surfaces_in_both_themes(cx: &mut TestApp
             theme::apply(&prefs, cx);
             let t = cx.theme();
             assert_eq!(t.is_dark(), dark);
+            assert!((0.25..=0.35).contains(&t.overlay.a));
+            let (added, added_ink) = theme::revision(true, cx);
+            let (removed, removed_ink) = theme::revision(false, cx);
             let tag = theme::tag(cx);
             let card = t.background.blend(t.primary.opacity(0.055));
             for (name, text, surface) in [
                 ("editor", t.foreground, t.background),
+                ("added passage", t.foreground, added),
+                ("removed passage", t.foreground, removed),
+                ("added key", added_ink, added),
+                ("removed key", removed_ink, removed),
                 (
                     "word count and placeholders",
                     t.muted_foreground,

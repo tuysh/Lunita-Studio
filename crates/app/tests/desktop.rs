@@ -1095,6 +1095,18 @@ fn snapshot_labels_and_restore_survive_a_resize(cx: &mut TestAppContext) {
             w.find(("compare-label", 1usize)).label(),
             Some("Instantánea · 2 palabras")
         );
+        assert_eq!(w.find("word-delta").label(), Some("Actual · +3 palabras"));
+        assert_eq!(
+            w.find("change-position").label(),
+            Some("Ir al cambio 1 de 1")
+        );
+        assert_eq!(w.find(("change-key", 0usize)).label(), Some("+ Añadido"));
+        assert!(w.try_find(("change-key", 1usize)).is_none());
+        assert!(w.try_find("change-next").is_none());
+        let action = w.find("restore").bounds();
+        assert!(action.left() > w.viewport_size().width * 0.70);
+        assert!(action.size.width < px(240.));
+        w.click("change-position", cx);
     })
     .unwrap();
     cx.simulate_window_resize(window.into(), size(px(700.), px(460.)));
@@ -1104,6 +1116,7 @@ fn snapshot_labels_and_restore_survive_a_resize(cx: &mut TestAppContext) {
         for index in [0usize, 1] {
             w.click(("compare-tab", index), cx);
             w.render_frame(cx);
+            assert_eq!(w.find(("compare-tab", index)).selected(), Some(true));
             assert!(w.find("restore").visible());
         }
         w.click("restore", cx);
@@ -1237,4 +1250,87 @@ fn a_failed_copy_does_not_mask_or_dismiss_the_save_error(cx: &mut TestAppContext
     cx.update(|_| {});
     cx.run_until_parked();
     assert_eq!(reader.open(&path).unwrap().body.text(), rescue.body.text());
+}
+
+#[gpui_kit::test]
+fn snapshot_changes_wrap_and_cancel_without_editing_the_scene(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let library = Arc::new(LocalLibrary::new(
+        dir.path().join("config"),
+        dir.path().join("data"),
+        dir.path().into(),
+    ));
+    let path = dir.path().join("La isla.lun");
+    let mut opened = library.create(&path, "La isla").unwrap();
+    let id = opened.active;
+    let mut ws = lunita_application::Workspace::new(opened.project, id, opened.body);
+    let text = "Cada día, el viento soplaba desde el mar hacia la isla.\n".repeat(150);
+    let before = format!("Mañana con sol.\n{text}Un final muy feliz.");
+    let current = format!("Mañana con lluvia.\n{text}Un final triste.");
+    ws.edit(id, |draft| draft.insert(&before, false));
+    ws.snapshot(id, "Primer final").unwrap();
+    ws.edit(id, |draft| draft.restore(current.as_str().into()));
+    opened.repository.save(&ws.pending()).unwrap();
+    let version = opened.repository.versions(id).unwrap()[0].id;
+    drop(opened.repository);
+    let reader = Arc::clone(&library);
+    cx.update(gpui_kit::init);
+    let window = cx.open_window(size(px(1440.), px(928.)), |w, cx: &mut Context<Root>| {
+        let desktop = Desktop::open(library, Some(path.clone()), w, cx);
+        Root::new(desktop, w, cx)
+    });
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        w.press("f9", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        w.click(("version", version), cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(300));
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        assert_eq!(w.find("word-delta").label(), Some("Actual · −1 palabra"));
+        assert_eq!(w.find(("change-key", 0usize)).label(), Some("+ Añadido"));
+        assert_eq!(w.find(("change-key", 1usize)).label(), Some("− Retirado"));
+        for (button, position) in [
+            ("change-next", 2),
+            ("change-next", 1),
+            ("change-previous", 2),
+        ] {
+            w.click(button, cx);
+            w.render_frame(cx);
+            assert_eq!(
+                w.find("change-position").label(),
+                Some(format!("Ir al cambio {position} de 2").as_str())
+            );
+        }
+        w.press("escape", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(300));
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        assert!(w.try_find("restore").is_none());
+        w.press("ctrl-shift-w", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    let reopened = reader.open(&path).unwrap();
+    assert_eq!(reopened.body.text(), current);
+    assert_eq!(reopened.repository.versions(id).unwrap().len(), 1);
+    assert_eq!(
+        reopened.repository.version(id, version).unwrap().text(),
+        before
+    );
 }

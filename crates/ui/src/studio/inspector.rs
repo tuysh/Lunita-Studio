@@ -170,19 +170,62 @@ impl Studio {
         let Some(draft) = b.draft(id) else { return };
         let current = draft.body().clone();
         let title = b.project().node(id).unwrap().title.clone();
+        let delta = current.words().abs_diff(old.words());
+        let increase = current.words() > old.words();
         let preview = cx.new(|cx| Comparison::new(current, old.clone(), &self.prefs, cx));
         let weak = cx.weak_entity();
         w.open_dialog(cx, move |d, w, cx| {
             let weak = weak.clone();
             let old = old.clone();
             let area = content_size(w);
-            let short = area.height / w.rem_size() < 23.;
-            let narrow = area.width / w.rem_size() < 33.;
-            let height = (area.height - w.rem_size() * 8.3)
-                .min(area.height * 0.63)
+            let space = area.width / w.rem_size();
+            let narrow = space < 36.;
+            let stacked = space < 31.;
+            let height = (area.height - w.rem_size() * if stacked { 8.6 } else { 7.45 })
+                .min(area.height * 0.68)
                 .max(w.rem_size() * 4.);
+            let warning = div()
+                .text_sm()
+                .text_color(cx.theme().muted_foreground)
+                .when(space < 48., |v| v.text_size(tiny()))
+                .child(if space < 54. {
+                    "Se conservará la versión actual."
+                } else {
+                    "Al restaurar, se guardará la versión actual como «Antes de restaurar»."
+                });
+            let actions =
+                DialogFooter::new()
+                    .flex_none()
+                    .items_center()
+                    .h(rems(2.))
+                    // The kit's action and close wrappers fill their parent.
+                    .child(div().flex_none().w(rems(6.)).h_full().child(
+                        DialogClose::new().trigger(|b| b.outline().label("Cancelar").w_full()),
+                    ))
+                    .child(
+                        div()
+                            .flex_none()
+                            .w(rems(if narrow { 6.6 } else { 12.6 }))
+                            .h_full()
+                            .child(
+                                DialogAction::new().child(
+                                    Button::new("restore")
+                                        .primary()
+                                        .w_full()
+                                        .label(if narrow {
+                                            "Restaurar"
+                                        } else {
+                                            "Restaurar instantánea"
+                                        })
+                                        .accessibility_label("Restaurar instantánea")
+                                        .tooltip(format!("Restaurar «{name}»")),
+                                ),
+                            ),
+                    );
             d.title(
                 h_flex()
+                    .w_full()
+                    .pr_7()
                     .min_w_0()
                     .gap_3()
                     .child(
@@ -200,40 +243,52 @@ impl Studio {
                                 .text_color(cx.theme().muted_foreground)
                                 .child(title.clone()),
                         )
+                    })
+                    .child(div().flex_1())
+                    .when(delta > 0, |row| {
+                        let sign = if increase { "+" } else { "−" };
+                        let label = format!("Actual · {sign}{}", word_label(delta));
+                        let visible = if stacked {
+                            format!("Actual {sign}{}", number(delta))
+                        } else {
+                            label.clone()
+                        };
+                        let (paper, ink) = theme::revision(increase, cx);
+                        row.child(
+                            div()
+                                .id("word-delta")
+                                .role(Role::Label)
+                                .aria_label(label.clone())
+                                .test_support()
+                                .flex_none()
+                                .px_2()
+                                .py_0p5()
+                                .rounded_md()
+                                .bg(paper)
+                                .text_color(ink)
+                                .text_size(tiny())
+                                .child(visible),
+                        )
                     }),
             )
             .centered()
             .w((w.rem_size() * 75.).min(area.width * 0.94))
             .child(div().w_full().h(height).flex_none().child(preview.clone()))
-            .child(
-                div()
-                    .mt_1()
-                    .text_sm()
-                    .when(short, |v| v.text_size(tiny()))
-                    .text_color(cx.theme().muted_foreground)
-                    .child(if narrow {
-                        "Se conservará la versión actual."
-                    } else {
-                        "Al restaurar, se guardará la versión actual como «Antes de restaurar»."
-                    }),
-            )
-            .footer(
-                DialogFooter::new()
-                    .child(DialogClose::new().trigger(|b| b.outline().label("Cancelar")))
-                    .child(
-                        DialogAction::new().child(
-                            Button::new("restore")
-                                .primary()
-                                .label(if narrow {
-                                    "Restaurar"
-                                } else {
-                                    "Restaurar instantánea"
-                                })
-                                .accessibility_label("Restaurar instantánea")
-                                .tooltip(format!("Restaurar «{name}»")),
-                        ),
-                    ),
-            )
+            .footer(if stacked {
+                v_flex()
+                    .w_full()
+                    .gap_1()
+                    .child(warning)
+                    .child(h_flex().justify_end().child(actions))
+                    .into_any_element()
+            } else {
+                h_flex()
+                    .w_full()
+                    .gap_3()
+                    .child(div().flex_1().min_w_0().child(warning))
+                    .child(actions)
+                    .into_any_element()
+            })
             .on_ok(move |_, w, cx| {
                 _ = weak.update(cx, |s, cx| {
                     match s.book.update(cx, |b, _| b.restore_version(id, old.clone())) {

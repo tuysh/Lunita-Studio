@@ -152,6 +152,7 @@ pub fn apply(prefs: &Preferences, cx: &mut App) {
         let c = &mut t.colors;
         c.background = pair(0xfffefd, 0x21212b);
         c.foreground = pair(0x292733, 0xeeeaf4);
+        c.overlay = pair(0x1e1939, 0x080712).opacity(if dark { 0.35 } else { 0.30 });
         c.sidebar = pair(0xf6f5fa, 0x1b1b25);
         c.sidebar_foreground = pair(0x484653, 0xddd9eb);
         c.sidebar_accent = pair(0xe8e3fa, 0x3f365e);
@@ -219,4 +220,15 @@ pub fn marker(cx: &App) -> Hsla {
         0xffedac
     })
     .into()
+}
+
+/// Paired paper and ink colors for a passage and its key in the comparison.
+pub fn revision(added: bool, cx: &App) -> (Hsla, Hsla) {
+    let (paper, ink) = match (added, cx.theme().is_dark()) {
+        (true, false) => (0xccefe5, 0x195c52),
+        (false, false) => (0xfce3ca, 0x863d1b),
+        (true, true) => (0x224e4d, 0xa2ecdb),
+        (false, true) => (0x5a3a2a, 0xffd2ae),
+    };
+    (rgb(paper).into(), rgb(ink).into())
 }

@@ -451,6 +451,14 @@ pub(super) struct Frame {
     heading: Heading,
 }
 
+/// Comparison only. The document's own styles and selection are untouched.
+pub(super) struct Highlights<'a> {
+    pub ranges: &'a [Range<usize>],
+    pub active: usize,
+    pub tint: Hsla,
+    pub ink: Hsla,
+}
+
 impl Frame {
     pub fn layout(page: &Page, bounds: Bounds<Pixels>, w: &Window, cx: &App) -> Self {
         Self::positioned(page, bounds, Placement::Single, w, cx)
@@ -502,7 +510,13 @@ impl Frame {
         }
         if scroll.seek {
             let y = first.position(&page.doc, anchor, &m).y;
-            let progress = anchor as f32 / page.doc.len().max(1) as f32;
+            let progress = if page.caption.is_empty() && page.title.is_empty() {
+                // Comparisons align the changed passage on both sides, even
+                // if the paragraph is far down the page in only one version.
+                0.35
+            } else {
+                anchor as f32 / page.doc.len().max(1) as f32
+            };
             top = bounds.top()
                 + (bounds.size.height - (m.line * 2.).min(bounds.size.height)) * progress
                 - y;
@@ -637,6 +651,17 @@ impl Frame {
     }
 
     pub fn paint(&self, page: &Page, focus: bool, window: &mut Window, cx: &mut App) {
+        self.paint_with_highlights(page, focus, None, window, cx);
+    }
+
+    pub fn paint_with_highlights(
+        &self,
+        page: &Page,
+        focus: bool,
+        highlights: Option<Highlights<'_>>,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
         let m = &self.metrics;
         let first = &self.blocks[0];
         if first.range.start == 0 && first.y > self.bounds.top() {
@@ -652,6 +677,42 @@ impl Frame {
                 block
                     .shaped
                     .paint_background(origin, m.line, TextAlign::Left, None, window, cx);
+            if let Some(marks) = &highlights {
+                // Ranges are sorted. Visit only the ones overlapping this
+                // on-screen fragment, regardless of the length of the draft.
+                let index = marks.ranges.partition_point(|r| r.end <= block.range.start);
+                for (i, range) in marks.ranges.iter().enumerate().skip(index) {
+                    if range.start >= block.next.unwrap_or(block.range.end) {
+                        break;
+                    }
+                    if range.is_empty() {
+                        continue;
+                    }
+                    for mut rect in block.rectangles(&page.doc, range, m) {
+                        rect.origin.y += m.line * 0.065;
+                        rect.size.height *= 0.87;
+                        window.paint_quad(fill(rect, marks.tint).corner_radii(m.rem * 0.18));
+                        if i == marks.active {
+                            // Several independent edits can share a line.
+                            // The underline moves even when the gutter cannot.
+                            if marks.ranges.len() > 1 {
+                                let underline = Bounds::new(
+                                    point(rect.left(), rect.bottom() - m.rem * 0.045),
+                                    size(rect.size.width, m.rem * 0.12),
+                                );
+                                window.paint_quad(
+                                    fill(underline, marks.ink).corner_radii(m.rem * 0.06),
+                                );
+                            }
+                            let tick = Bounds::new(
+                                point(m.left - m.rem * 0.62, rect.top()),
+                                size(m.rem * 0.16, rect.size.height),
+                            );
+                            window.paint_quad(fill(tick, marks.ink).corner_radii(m.rem * 0.08));
+                        }
+                    }
+                }
+            }
             for rect in block.rectangles(&page.doc, &page.selected.range(), m) {
                 window.paint_quad(fill(rect, cx.theme().selection));
             }
@@ -669,7 +730,11 @@ impl Frame {
             }
         }
         if page.doc.is_empty() {
-            let hint = "Empieza a escribir…";
+            let hint = if highlights.is_some() {
+                "Sin texto"
+            } else {
+                "Empieza a escribir…"
+            };
             let line = window.text_system().shape_line(
                 hint.into(),
                 m.font_size,
