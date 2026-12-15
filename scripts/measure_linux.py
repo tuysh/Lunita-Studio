@@ -11,6 +11,7 @@ import json
 import math
 import os
 from pathlib import Path
+import signal
 import sqlite3
 import subprocess as sp
 import tempfile
@@ -62,6 +63,16 @@ def proc_memory(pid):
     status = read("status")
     return dict(rss=round(status["VmRSS"], 2), peak=round(status["VmHWM"], 2),
                 pss=round(read("smaps_rollup")["Pss"], 2))
+
+
+def window_process(display, launcher):
+    """AppImage may fork the actual GUI. Account only for the window owner."""
+    pid = int(sp.check_output(["xdotool", "getwindowpid", str(display.win)]))
+    # The harness starts each target in its own session. Only accept a process
+    # launched for this trial, even if an unexpected X11 window matches by name.
+    if os.getsid(pid) != launcher.pid:
+        raise RuntimeError("The test window does not belong to the launched application")
+    return pid
 
 
 def cpu_seconds(pid):
@@ -363,34 +374,39 @@ def run(binary, case, display, idle, cycle):
                 long=case in ("typing", "typing-5hz", "autosave"), planning=planning)
         env = dict(os.environ, HOME=home, XDG_DATA_HOME=home, XDG_CONFIG_HOME=home)
         start = NOW()
-        app = sp.Popen([binary] if case == "home" else [binary, path], env=env)
+        app = sp.Popen([binary] if case == "home" else [binary, path],
+                       env=env, start_new_session=True)
         try:
             locate(display, home=case=="home")
+            located = NOW()
+            pid = window_process(display, app)
             record = dict(case=case, cycle=cycle)
+            if pid != app.pid:
+                record["launcher"] = proc_memory(app.pid)
             if case == "home":
-                record.update(welcome(display, app.pid, start, idle))
+                record.update(welcome(display, pid, start, idle))
             else:
-                record["first_text_ms"] = round((NOW()-start)*1000, 2)
+                record["first_text_ms"] = round((located-start)*1000, 2)
                 time.sleep(.7)
-                record["settled"] = proc_memory(app.pid)
+                record["settled"] = proc_memory(pid)
             if case.startswith("paste-"):
                 width, total = map(int, case.split("-")[-2:])
                 text = manuscript(total, width)
                 if total == 50_000:
                     assert len(text) == 264_530
                 if case.startswith("paste-warm-"):
-                    record.update(repeated_paste(display, path, app.pid, text))
+                    record.update(repeated_paste(display, path, pid, text))
                 else:
-                    record.update(paste(display, path, app.pid, text, case.startswith("paste-crlf-")))
+                    record.update(paste(display, path, pid, text, case.startswith("paste-crlf-")))
             elif planning:
-                record.update(plan(display, path, app.pid, count, case.startswith("cards-")))
+                record.update(plan(display, path, pid, count, case.startswith("cards-")))
             elif case == "autosave":
-                record.update(uninterrupted_typing(display, path, app.pid))
+                record.update(uninterrupted_typing(display, path, pid))
             elif case in ("typing", "typing-5hz"):
-                record.update(typing(display, path, app.pid, paced=case == "typing-5hz"))
+                record.update(typing(display, path, pid, paced=case == "typing-5hz"))
             elif case.startswith("scenes-"):
-                record.update(idle_usage(app.pid, idle))
-                record.update(travel(display, app.pid, count))
+                record.update(idle_usage(pid, idle))
+                record.update(travel(display, pid, count))
             elif case != "home":
                 raise ValueError(f"Unknown case: {case}")
             display.key("q")
@@ -399,7 +415,10 @@ def run(binary, case, display, idle, cycle):
             return record
         finally:
             if app.poll() is None:
-                app.terminate()
+                try:
+                    os.killpg(app.pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
                 app.wait(timeout=5)
 
 
