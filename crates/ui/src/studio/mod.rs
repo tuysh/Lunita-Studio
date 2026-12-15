@@ -6,6 +6,7 @@ use split::Split;
 mod chrome;
 mod panels;
 mod plan;
+mod selection;
 use panels::Side;
 use plan::{Mode, Plan};
 mod inspector;
@@ -102,6 +103,7 @@ pub(super) struct Studio {
     binder: Binder,
     inspector: Inspector,
     plan: Plan,
+    selection: Option<selection::SelectionStats>,
     priority: Side,
     force_panel: bool,
     resizing: bool,
@@ -159,6 +161,7 @@ impl Studio {
             binder,
             inspector,
             plan: Plan::new(cx),
+            selection: None,
             priority: Side::Left,
             force_panel: false,
             resizing: false,
@@ -438,6 +441,7 @@ impl Studio {
 impl Render for Studio {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let panels = self.panels(w);
+        self.selection_stats(cx);
         self.plan.resize(
             panels.center,
             w.viewport_size().height / w.rem_size(),

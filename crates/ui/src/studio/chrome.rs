@@ -3,10 +3,12 @@ use super::{
     Studio,
     panels::{Panels, Side},
     plan::Mode,
+    selection::{character_label, word_label},
 };
 use crate::{editor::Command, theme, widgets::*};
 use gpui_kit::{
-    Animation, AnimationExt as _, AnyElement, Div, Focusable, FontWeight, Window,
+    Animation, AnimationExt as _, AnyElement, Div, Focusable, FontWeight, Role,
+    TestSupportExt as _, Window,
     component::{
         ActiveTheme, Disableable, Selectable,
         button::{Button, ButtonVariants},
@@ -418,16 +420,50 @@ impl Studio {
             .border_t_1()
             .border_color(cx.theme().border)
             .text_color(cx.theme().muted_foreground)
-            .child(format!("{} palabras", number(words)))
-            .when(width > 26., |v| {
-                v.child("·").child(format!("{} caracteres", number(chars)))
+            .child(if let Some(stats) = &self.selection {
+                let wide = width >= if small { 48. } else { 37. };
+                let label = stats.label(words, wide);
+                h_flex()
+                    .id("selection-stats")
+                    .role(Role::Group)
+                    .aria_label(format!("Selección, {}", stats.label(words, true)))
+                    .test_support()
+                    .flex_1()
+                    .min_w_0()
+                    .gap_2()
+                    .overflow_hidden()
+                    .child(
+                        div()
+                            .flex_none()
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(cx.theme().primary)
+                            .child("Selección"),
+                    )
+                    .child(div().truncate().min_w_0().child(label))
+                    .into_any_element()
+            } else {
+                let words_text = word_label(words);
+                let characters_text = character_label(chars);
+                h_flex()
+                    .id("scene-stats")
+                    .role(Role::Group)
+                    .aria_label(format!("{words_text}, {characters_text}"))
+                    .test_support()
+                    .flex_1()
+                    .min_w_0()
+                    .gap_2()
+                    .overflow_hidden()
+                    .child(div().flex_none().child(words_text))
+                    .when(width > if small { 38. } else { 26. }, |v| {
+                        v.child("·").child(div().flex_none().child(characters_text))
+                    })
+                    .when(width > if small { 49. } else { 40. }, |v| {
+                        v.child(rule(cx))
+                            .child(icon("clock").size_3p5())
+                            .child(format!("{reading} min"))
+                    })
+                    .into_any_element()
             })
-            .when(width > 40., |v| {
-                v.child(rule(cx))
-                    .child(icon("clock").size_3p5())
-                    .child(format!("{reading} min"))
-            })
-            .child(div().flex_1())
             .when(small && width > 21., |v| v.child(self.save_status(cx)))
             .when(width > 30., |v| {
                 v.child(

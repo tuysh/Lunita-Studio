@@ -507,3 +507,79 @@ fn typing_without_pauses_saves_before_the_writer_stops(cx: &mut TestAppContext) 
     advance(cx, 1);
     assert_eq!(disk_text(), format!("{first}bñ"));
 }
+
+#[gpui_kit::test]
+fn selection_counts_follow_the_active_pane_and_ignore_stale_results(cx: &mut TestAppContext) {
+    use gpui_kit::ClipboardItem;
+    use std::time::Duration;
+    let folder = tempfile::tempdir().unwrap();
+    let library = Arc::new(LocalLibrary::new(
+        folder.path().join("config"),
+        folder.path().join("data"),
+        folder.path().into(),
+    ));
+    let path = folder.path().join("Marea.lun");
+    drop(library.create(&path, "Marea").unwrap());
+    cx.update(gpui_kit::init);
+    let window = cx.open_window(size(px(1440.), px(900.)), |w, cx: &mut Context<Root>| {
+        let desktop = Desktop::open(library, Some(path), w, cx);
+        Root::new(desktop, w, cx)
+    });
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        assert!(w.find("scene-stats").visible());
+        let paragraph = "Mar de luz ".repeat(1000);
+        cx.write_to_clipboard(ClipboardItem::new_string(format!(
+            "{paragraph}\n{paragraph}"
+        )));
+        w.press("ctrl-v", cx);
+        w.press("ctrl-home", cx);
+        w.press("ctrl-shift-down", cx);
+        assert_eq!(
+            w.find("selection-stats").label(),
+            Some("Selección, 11\u{202f}001 caracteres")
+        );
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.executor().advance_clock(Duration::from_millis(90));
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        assert_eq!(
+            w.find("selection-stats").label(),
+            Some("Selección, 3\u{202f}000 de 6\u{202f}000 palabras · 11\u{202f}001 caracteres")
+        );
+        w.press("ctrl-home", cx);
+        w.press("ctrl-shift-down", cx);
+        w.press("ctrl-a", cx);
+        assert_eq!(
+            w.find("selection-stats").label(),
+            Some("Selección, 6\u{202f}000 de 6\u{202f}000 palabras · 22\u{202f}001 caracteres")
+        );
+        w.click("split", cx);
+        w.press("ctrl-home", cx);
+        w.press("shift-right", cx);
+        assert_eq!(
+            w.find("selection-stats").label(),
+            Some("Selección, 1 de 6\u{202f}000 palabras · 1 carácter")
+        );
+        w.press("f8", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.executor().advance_clock(Duration::from_millis(90));
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        assert_eq!(
+            w.find("selection-stats").label(),
+            Some("Selección, 6\u{202f}000 de 6\u{202f}000 palabras · 22\u{202f}001 caracteres")
+        );
+        w.press("right", cx);
+        assert!(w.find("scene-stats").visible());
+        assert!(w.try_find("selection-stats").is_none());
+    })
+    .unwrap();
+}

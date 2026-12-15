@@ -16,7 +16,7 @@ Elige **Nueva historia** y escribe un título. Decide dónde guardar el archivo 
 
 - **Organiza** las escenas en el árbol del proyecto. Las carpetas también admiten texto. Arrastra un capítulo o usa el teclado para cambiar su posición. Guarda el material de referencia en Investigación.
 - **Planifica** en Fichas y Esquema. Las dos vistas comparten la selección y el orden con el editor. En el Inspector puedes anotar la sinopsis, el estado, la etiqueta y la meta de cada escena.
-- **Escribe** con una escena a la vista, recorre varias en un texto continuo o abre un segundo panel para consultar otra parte del proyecto. El modo de concentración oculta los controles y devuelve el espacio al texto.
+- **Escribe** con una escena a la vista, recorre varias en un texto continuo o abre un segundo panel para consultar otra parte del proyecto. Al seleccionar un fragmento, el pie del editor muestra el recuento de la selección. El modo de concentración oculta los controles y devuelve el espacio al texto.
 - **Revisa** con el buscador o captura una instantánea antes de cambiar una escena. Al restaurar una versión anterior, Lunita conserva la versión que reemplazas.
 
 | Fichas | Dos escenas en modo oscuro |
