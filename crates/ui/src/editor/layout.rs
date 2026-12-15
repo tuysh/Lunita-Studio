@@ -1,0 +1,600 @@
+//! Viewport layout. The scrolling anchor is a character in the document, not a
+//! guessed height for every paragraph. One extra paragraph on either side is
+//! enough for arrow-key travel, even on the first frame after a large paste.
+use crate::theme;
+use gpui_kit::{
+    App, Bounds, Font, FontWeight, Hsla, Pixels, Point, ShapedLine, StrikethroughStyle, TextAlign,
+    TextRun, UnderlineStyle, Window, WrappedLine, component::ActiveTheme, fill, font, point, px,
+    size,
+};
+use lunita_application::Preferences;
+use lunita_domain::{Document, Mark, Selection};
+use std::{collections::VecDeque, ops::Range};
+
+#[derive(Clone, Copy, Default)]
+pub(super) struct Scroll {
+    pub anchor: usize,
+    pub offset: Option<Pixels>,
+    pub delta: Pixels,
+    pub reveal: bool,
+}
+
+pub(super) struct Page {
+    pub doc: Document,
+    pub selected: Selection,
+    pub marked: Option<Range<usize>>,
+    pub caption: String,
+    pub title: String,
+    pub prefs: Preferences,
+    pub scroll: Scroll,
+}
+
+struct Metrics {
+    family: &'static str,
+    font_size: Pixels,
+    line: Pixels,
+    width: Pixels,
+    left: Pixels,
+    rem: Pixels,
+    fg: Hsla,
+    marker: Hsla,
+}
+
+struct Fragment {
+    range: Range<usize>,
+    next: Option<usize>,
+    y: Pixels,
+    height: Pixels,
+    shaped: WrappedLine,
+    breaks: Vec<usize>,
+}
+
+// Bound shaping work for a book pasted as a single logical line. These are
+// display segments only: the text and export do not acquire line breaks.
+const CHUNK: usize = 1536;
+
+fn seam(doc: &Document, line: &Range<usize>, ix: usize) -> usize {
+    let raw = line.start + ix * CHUNK;
+    if ix == 0 || raw >= line.end {
+        return raw.min(line.end);
+    }
+    let left = raw - 72;
+    let text = doc.slice(left..raw);
+    if let Some(back) = text.chars().rev().position(char::is_whitespace) {
+        raw - back
+    } else {
+        doc.boundary(doc.boundary(raw, true), false)
+    }
+}
+
+fn segment(doc: &Document, at: usize) -> (Range<usize>, Option<usize>) {
+    let at = at.min(doc.len());
+    let line = doc.line_range(doc.line_at(at));
+    let mut ix = (at - line.start) / CHUNK;
+    if line.end > at && seam(doc, &line, ix + 1) <= at {
+        ix += 1;
+    }
+    if ix > 0 && line.start + ix * CHUNK == line.end {
+        ix -= 1;
+    }
+    let start = seam(doc, &line, ix);
+    let end = seam(doc, &line, ix + 1);
+    let next = if end < line.end {
+        Some(end)
+    } else if end < doc.len() {
+        Some(end + 1)
+    } else {
+        None
+    };
+    (start..end, next)
+}
+
+fn run(len: usize, face: Font, color: Hsla) -> TextRun {
+    TextRun {
+        len,
+        font: face,
+        color,
+        underline: None,
+        strikethrough: None,
+        background_color: None,
+    }
+}
+
+impl Fragment {
+    fn new(page: &Page, at: usize, m: &Metrics, window: &Window) -> Self {
+        let doc = &page.doc;
+        let (range, next) = segment(doc, at);
+        let text = doc.slice(range.clone());
+        let mut runs = Vec::new();
+        for span in doc.runs(range.clone()) {
+            let style = span.style();
+            let mut face = font(m.family);
+            if style.has(Mark::Bold) {
+                face = face.bold();
+            }
+            if style.has(Mark::Italic) {
+                face = face.italic();
+            }
+            let area = span.range();
+            let mut r = run(doc.byte(area.end) - doc.byte(area.start), face, m.fg);
+            if style.has(Mark::Underline)
+                || page
+                    .marked
+                    .as_ref()
+                    .is_some_and(|s| s.start < area.end && s.end > area.start)
+            {
+                r.underline = Some(UnderlineStyle {
+                    color: None,
+                    thickness: px(1.),
+                    wavy: false,
+                });
+            }
+            if style.has(Mark::Strike) {
+                r.strikethrough = Some(StrikethroughStyle {
+                    color: None,
+                    thickness: px(1.),
+                });
+            }
+            if style.has(Mark::Highlight) {
+                r.background_color = Some(m.marker);
+            }
+            runs.push(r);
+        }
+        let shaped = if text.is_empty() {
+            WrappedLine::default()
+        } else {
+            window
+                .text_system()
+                .shape_text(text.into(), m.font_size, &runs, Some(m.width), None)
+                .ok()
+                .and_then(|mut l| l.pop())
+                .unwrap_or_default()
+        };
+        let height = if range.is_empty() && next.is_some() {
+            m.line * 0.58
+        } else {
+            shaped.size(m.line).height
+        };
+        let mut breaks = vec![0];
+        for wrap in shaped.wrap_boundaries() {
+            breaks.push(shaped.runs()[wrap.run_ix].glyphs[wrap.glyph_ix].index);
+        }
+        Self {
+            range,
+            next,
+            y: Pixels::ZERO,
+            height,
+            shaped,
+            breaks,
+        }
+    }
+    fn end(&self) -> Pixels {
+        self.y + self.height
+    }
+    fn contains(&self, at: usize) -> bool {
+        self.range.start <= at && at <= self.range.end && self.next != Some(at)
+    }
+    fn origin(&self, m: &Metrics) -> Point<Pixels> {
+        point(m.left, self.y)
+    }
+    fn row_x(&self, index: usize, row: usize) -> Pixels {
+        let layout = &self.shaped.unwrapped_layout;
+        if self.shaped.text.is_empty() {
+            return Pixels::ZERO;
+        }
+        layout.x_for_index(index) - layout.x_for_index(self.breaks[row])
+    }
+    fn position(&self, doc: &Document, at: usize, m: &Metrics) -> Point<Pixels> {
+        let byte =
+            doc.byte(at.clamp(self.range.start, self.range.end)) - doc.byte(self.range.start);
+        let row = self
+            .breaks
+            .partition_point(|b| *b <= byte)
+            .saturating_sub(1);
+        point(m.left + self.row_x(byte, row), self.y + m.line * row)
+    }
+    fn hit(&self, pt: Point<Pixels>, m: &Metrics) -> usize {
+        if self.range.is_empty() {
+            return self.range.start;
+        }
+        let local = pt - self.origin(m);
+        let byte = self
+            .shaped
+            .closest_index_for_position(local, m.line)
+            .unwrap_or_else(|ix| ix);
+        let byte = self
+            .shaped
+            .text
+            .floor_char_boundary(byte.min(self.shaped.text.len()));
+        self.range.start + self.shaped.text[..byte].chars().count()
+    }
+    fn rectangles(&self, doc: &Document, range: &Range<usize>, m: &Metrics) -> Vec<Bounds<Pixels>> {
+        let mut rects = Vec::new();
+        if range.start >= self.next.unwrap_or(self.range.end) || range.end <= self.range.start {
+            return rects;
+        }
+        let base = doc.byte(self.range.start);
+        let from = doc.byte(range.start.max(self.range.start)) - base;
+        let to = doc.byte(range.end.min(self.range.end)) - base;
+        for (ix, &row_start) in self.breaks.iter().enumerate() {
+            let row_end = self
+                .breaks
+                .get(ix + 1)
+                .copied()
+                .unwrap_or_else(|| self.shaped.len());
+            let start = row_start.max(from);
+            let end = row_end.min(to);
+            let newline = range.end > self.range.end
+                && ix + 1 == self.breaks.len()
+                && self.next != Some(self.range.end);
+            if start < end || newline {
+                let x = self.row_x(start, ix);
+                let w = (self.row_x(end, ix) - x).max(Pixels::ZERO)
+                    + if newline {
+                        m.font_size * 0.35
+                    } else {
+                        Pixels::ZERO
+                    };
+                rects.push(Bounds::new(
+                    point(m.left + x, self.y + m.line * ix),
+                    size(w, m.line.min(self.height)),
+                ));
+            }
+        }
+        rects
+    }
+}
+
+struct Heading {
+    caption: ShapedLine,
+    title: WrappedLine,
+    ornament: ShapedLine,
+    line: Pixels,
+    height: Pixels,
+}
+
+impl Heading {
+    fn new(page: &Page, m: &Metrics, window: &Window, cx: &App) -> Self {
+        let ts = window.text_system();
+        let accent = cx.theme().primary;
+        let mut face = font(theme::UI);
+        face.weight = FontWeight::SEMIBOLD;
+        let caption = ts.shape_line(
+            page.caption.clone().into(),
+            m.rem * 0.69,
+            &[run(page.caption.len(), face, accent)],
+            None,
+        );
+        let mut title_font = font(theme::PROSE);
+        title_font.weight = FontWeight::SEMIBOLD;
+        let title_size = (m.font_size * 1.96).clamp(m.rem * 1.6, m.rem * 2.65);
+        let title = ts
+            .shape_text(
+                page.title.clone().into(),
+                title_size,
+                &[run(page.title.len(), title_font, m.fg)],
+                Some(m.width),
+                Some(3),
+            )
+            .ok()
+            .and_then(|mut lines| lines.pop())
+            .unwrap_or_default();
+        let line = title_size * 1.24;
+        let ornament = ts.shape_line(
+            "✦".into(),
+            m.rem * 0.92,
+            &[run("✦".len(), font("DejaVu Sans"), accent)],
+            None,
+        );
+        let height = m.rem * 7.65 + title.size(line).height;
+        Self {
+            caption,
+            title,
+            ornament,
+            line,
+            height,
+        }
+    }
+    fn paint(&self, y: Pixels, m: &Metrics, window: &mut Window, cx: &mut App) {
+        let rem = m.rem;
+        let x = m.left + m.width * 0.5;
+        let _ = self.caption.paint(
+            point(x - self.caption.width * 0.5, y + rem * 2.35),
+            rem * 1.15,
+            TextAlign::Left,
+            None,
+            window,
+            cx,
+        );
+        let origin = point(m.left, y + rem * 3.82);
+        let _ = self.title.paint(
+            origin,
+            self.line,
+            TextAlign::Center,
+            Some(Bounds::new(origin, size(m.width, self.line))),
+            window,
+            cx,
+        );
+        let mid = y + self.height - rem * 1.94;
+        for start in [-3.7, 1.0] {
+            window.paint_quad(fill(
+                Bounds::new(point(x + rem * start, mid), size(rem * 2.7, px(1.))),
+                cx.theme().primary.opacity(0.3),
+            ));
+        }
+        let _ = self.ornament.paint(
+            point(x - self.ornament.width * 0.5, mid - rem * 0.56),
+            rem * 1.12,
+            TextAlign::Left,
+            None,
+            window,
+            cx,
+        );
+    }
+}
+
+pub(super) struct Frame {
+    pub bounds: Bounds<Pixels>,
+    pub scroll: Scroll,
+    pub thumb: Option<Bounds<Pixels>>,
+    metrics: Metrics,
+    blocks: VecDeque<Fragment>,
+    heading: Heading,
+}
+
+impl Frame {
+    pub fn layout(page: &Page, bounds: Bounds<Pixels>, w: &Window, cx: &App) -> Self {
+        let rem = w.rem_size();
+        let font_size = rem * (page.prefs.font_size as f32 / 16.);
+        let width = (font_size * 33.8)
+            .min(bounds.size.width - rem * 4.)
+            .max(rem * 4.);
+        let m = Metrics {
+            family: theme::family(page.prefs.typeface),
+            font_size,
+            line: font_size * page.prefs.line_spacing,
+            width,
+            left: bounds.left() + (bounds.size.width - width) * 0.5,
+            rem,
+            fg: cx.theme().foreground,
+            marker: theme::marker(cx),
+        };
+        let heading = Heading::new(page, &m, w, cx);
+        let mut blocks = VecDeque::new();
+        let scroll = page.scroll;
+        let head = page.selected.head;
+        let mut anchor = scroll.anchor.min(page.doc.len());
+        let mut top = bounds.top() + scroll.offset.unwrap_or(heading.height) + scroll.delta;
+        let first_top = bounds.top() + heading.height;
+        let mut first = Fragment::new(page, anchor, &m, w);
+        if scroll.reveal {
+            // Jump to the insertion point without shaping the text between old and new positions.
+            let far = head < first.range.start || head > first.range.end.saturating_add(CHUNK * 2);
+            if far {
+                first = Fragment::new(page, head, &m, w);
+                top = bounds.top() + bounds.size.height * 0.58
+                    - first.position(&page.doc, head, &m).y;
+            }
+        }
+        first.y = top;
+        blocks.push_back(first);
+        let margin = m.line.min(bounds.size.height * 0.12);
+        for pass in 0..2 {
+            // Fill below the anchor. Stop at the first off-screen neighbor.
+            while let Some(last) = blocks.back() {
+                let Some(next) = last.next else {
+                    break;
+                };
+                if last.y > bounds.bottom() {
+                    break;
+                }
+                let mut below = Fragment::new(page, next, &m, w);
+                below.y = last.end();
+                blocks.push_back(below);
+            }
+            let last = blocks.back().unwrap();
+            let limit = bounds.bottom()
+                - if page.prefs.typewriter {
+                    bounds.size.height * 0.46
+                } else {
+                    margin
+                };
+            if last.next.is_none() && last.end() < limit {
+                let dy = limit - last.end();
+                for b in &mut blocks {
+                    b.y += dy;
+                }
+            }
+            while let Some(first) = blocks.front() {
+                if first.range.start == 0 || first.end() < bounds.top() {
+                    break;
+                }
+                let mut above = Fragment::new(page, first.range.start - 1, &m, w);
+                above.y = first.y - above.height;
+                blocks.push_front(above);
+            }
+            if blocks[0].range.start == 0 && blocks[0].y > first_top {
+                let dy = blocks[0].y - first_top;
+                for b in &mut blocks {
+                    b.y -= dy;
+                }
+            }
+            if pass != 0 || !scroll.reveal {
+                break;
+            }
+            if let Some(b) = blocks.iter().find(|b| b.contains(head)) {
+                let y = b.position(&page.doc, head, &m).y;
+                let dy = if page.prefs.typewriter {
+                    bounds.top() + bounds.size.height * 0.48 - y
+                } else if y < bounds.top() + margin {
+                    bounds.top() + margin - y
+                } else if y + m.line > bounds.bottom() - margin {
+                    bounds.bottom() - margin - m.line - y
+                } else {
+                    Pixels::ZERO
+                };
+                if dy == Pixels::ZERO {
+                    break;
+                }
+                for b in &mut blocks {
+                    b.y += dy;
+                }
+            } else {
+                let mut active = Fragment::new(page, head, &m, w);
+                active.y = bounds.top() + bounds.size.height * 0.58
+                    - active.position(&page.doc, head, &m).y;
+                blocks.clear();
+                blocks.push_back(active);
+            }
+        }
+        let visible = blocks
+            .iter()
+            .find(|b| b.end() > bounds.top())
+            .unwrap_or(&blocks[0]);
+        anchor = visible.range.start;
+        let offset = Some(visible.y - bounds.top());
+        let scroll = Scroll {
+            anchor,
+            offset,
+            ..Default::default()
+        };
+        let thumb = thumb(&blocks, bounds, &heading, &m, page.doc.len());
+        Self {
+            bounds,
+            scroll,
+            metrics: m,
+            blocks,
+            heading,
+            thumb,
+        }
+    }
+
+    pub fn paint(&self, page: &Page, focus: bool, window: &mut Window, cx: &mut App) {
+        let m = &self.metrics;
+        let first = &self.blocks[0];
+        if first.range.start == 0 && first.y > self.bounds.top() {
+            self.heading
+                .paint(first.y - self.heading.height, m, window, cx);
+        }
+        for block in &self.blocks {
+            if block.end() < self.bounds.top() || block.y > self.bounds.bottom() {
+                continue;
+            }
+            let origin = block.origin(m);
+            let _ =
+                block
+                    .shaped
+                    .paint_background(origin, m.line, TextAlign::Left, None, window, cx);
+            for rect in block.rectangles(&page.doc, &page.selected.range(), m) {
+                window.paint_quad(fill(rect, cx.theme().selection));
+            }
+            let _ = block
+                .shaped
+                .paint(origin, m.line, TextAlign::Left, None, window, cx);
+            if focus && page.selected.is_empty() && block.contains(page.selected.head) {
+                let pt = block.position(&page.doc, page.selected.head, m);
+                let height = block.height.min(m.font_size * 1.25);
+                let caret = Bounds::new(
+                    point(pt.x, pt.y + (m.line.min(block.height) - height) * 0.5),
+                    size(px(1.6), height),
+                );
+                window.paint_quad(fill(caret, cx.theme().caret));
+            }
+        }
+        if page.doc.is_empty() {
+            let hint = "Empieza a escribir…";
+            let line = window.text_system().shape_line(
+                hint.into(),
+                m.font_size,
+                &[run(
+                    hint.len(),
+                    font(m.family).italic(),
+                    cx.theme().muted_foreground,
+                )],
+                None,
+            );
+            let _ = line.paint(first.origin(m), m.line, TextAlign::Left, None, window, cx);
+        }
+        if let Some(thumb) = self.thumb {
+            window.paint_quad(
+                fill(thumb, cx.theme().muted_foreground.opacity(0.3)).corner_radii(m.rem * 0.2),
+            );
+        }
+    }
+    pub fn hit(&self, point: Point<Pixels>) -> usize {
+        let block = self
+            .blocks
+            .iter()
+            .find(|b| b.end() > point.y)
+            .unwrap_or_else(|| self.blocks.back().unwrap());
+        if point.y < block.y {
+            block.range.start
+        } else if point.y >= block.end() {
+            block.range.end
+        } else {
+            block.hit(point, &self.metrics)
+        }
+    }
+    pub fn caret(&self, doc: &Document, at: usize) -> Option<Point<Pixels>> {
+        self.blocks
+            .iter()
+            .find(|b| b.contains(at))
+            .map(|b| b.position(doc, at, &self.metrics))
+    }
+    pub fn line_height(&self) -> Pixels {
+        self.metrics.line
+    }
+    pub fn rectangles(&self, doc: &Document, range: Range<usize>) -> Vec<Bounds<Pixels>> {
+        if range.is_empty() {
+            return self
+                .caret(doc, range.start)
+                .map(|pt| Bounds::new(pt, size(px(1.), self.metrics.line)))
+                .into_iter()
+                .collect();
+        }
+        self.blocks
+            .iter()
+            .flat_map(|b| b.rectangles(doc, &range, &self.metrics))
+            .collect()
+    }
+}
+
+fn thumb(
+    blocks: &VecDeque<Fragment>,
+    bounds: Bounds<Pixels>,
+    heading: &Heading,
+    m: &Metrics,
+    len: usize,
+) -> Option<Bounds<Pixels>> {
+    let first = &blocks[0];
+    let last = blocks.back()?;
+    let from = first.y
+        - if first.range.start == 0 {
+            heading.height
+        } else {
+            Pixels::ZERO
+        };
+    let viewport = bounds.size.height;
+    let (height, progress) = if first.range.start == 0 && last.next.is_none() {
+        let full = last.end() - from + m.line;
+        if full <= viewport {
+            return None;
+        }
+        (viewport / full, (bounds.top() - from) / (full - viewport))
+    } else {
+        let span = (last.range.end - first.range.start).max(1) as f32;
+        let per_pixel = span / f32::from(last.end() - first.y).max(1.);
+        let size = f32::from(viewport) * per_pixel;
+        let start = first.range.start as f32 + f32::from(bounds.top() - first.y) * per_pixel;
+        (
+            size / len.max(1) as f32,
+            start / (len as f32 - size).max(1.),
+        )
+    };
+    let h = (viewport * height).clamp((m.rem * 2.).min(viewport), viewport);
+    let top = bounds.top() + (viewport - h) * progress.clamp(0., 1.);
+    Some(Bounds::new(
+        point(bounds.right() - m.rem * 0.55, top),
+        size(m.rem * 0.28, h),
+    ))
+}

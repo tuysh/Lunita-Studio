@@ -1,0 +1,498 @@
+//! Manuscript input, independent viewport state and native text service bridge.
+mod input;
+mod layout;
+use gpui_kit::{
+    App, ElementInputHandler, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent,
+    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Role, ScrollEvent,
+    Window, canvas, component::ActiveTheme, div, point, prelude::*, px,
+};
+use layout::{Frame, Page, Scroll};
+use lunita_application::{Preferences, Workspace};
+use lunita_domain::{Document, Draft, Id, Mark, Selection};
+use std::{collections::BTreeMap, ops::Range};
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Command {
+    Toggle(Mark),
+    Undo,
+    Redo,
+    Cut,
+    Copy,
+    Paste,
+    SelectAll,
+}
+
+pub(crate) enum Event {
+    Edited,
+    Selection,
+    Rename,
+    Focused,
+}
+
+pub(crate) struct Editor {
+    pub(crate) id: Id,
+    book: Entity<Workspace>,
+    focus: FocusHandle,
+    prefs: Preferences,
+    frame: Option<Frame>,
+    scroll: Scroll,
+    bookmarks: BTreeMap<Id, Scroll>,
+    marked: Option<Range<usize>>,
+    selecting: bool,
+    thumb_grab: Option<Pixels>,
+    desired_x: Option<Pixels>,
+    caption: String,
+    title: String,
+}
+
+impl EventEmitter<Event> for Editor {}
+
+impl Focusable for Editor {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
+
+impl Editor {
+    pub fn new(book: Entity<Workspace>, prefs: Preferences, cx: &mut Context<Self>) -> Self {
+        let id = book.read(cx).selected();
+        let mut editor = Self {
+            book,
+            id,
+            prefs,
+            focus: cx.focus_handle().tab_stop(true),
+            frame: None,
+            scroll: Scroll::default(),
+            bookmarks: BTreeMap::new(),
+            marked: None,
+            selecting: false,
+            thumb_grab: None,
+            desired_x: None,
+            caption: String::new(),
+            title: String::new(),
+        };
+        editor.heading(cx);
+        editor
+    }
+
+    fn heading(&mut self, cx: &App) {
+        let project = self.book.read(cx).project();
+        let Some(n) = project.node(self.id) else {
+            return;
+        };
+        self.title = n.title.clone();
+        let caption = if n.is_folder() {
+            "CARPETA".to_owned()
+        } else if project.root(self.id) == Some(Id::RESEARCH) {
+            "INVESTIGACIÓN".to_owned()
+        } else if project.root(self.id) == Some(Id::TRASH) {
+            "PAPELERA".to_owned()
+        } else {
+            format!(
+                "CAPÍTULO {:02}",
+                project.location(self.id).map_or(1, |l| l.index + 1)
+            )
+        };
+        self.caption = caption
+            .chars()
+            .map(|c| c.to_string())
+            .collect::<Vec<_>>()
+            .join("\u{2009}");
+    }
+
+    pub fn show(&mut self, id: Id, cx: &mut Context<Self>) {
+        if self.id != id {
+            self.bookmarks.insert(self.id, self.scroll);
+            self.id = id;
+            self.scroll = self.bookmarks.remove(&id).unwrap_or_default();
+            self.frame = None;
+            self.marked = None;
+            self.desired_x = None;
+            self.selecting = false;
+            self.thumb_grab = None;
+        }
+        self.heading(cx);
+        cx.notify();
+    }
+    pub fn configure(&mut self, p: &Preferences, cx: &mut Context<Self>) {
+        if p.font_size != self.prefs.font_size
+            || p.typeface != self.prefs.typeface
+            || p.line_spacing != self.prefs.line_spacing
+            || p.scale != self.prefs.scale
+        {
+            self.scroll.reveal = true;
+        }
+        self.prefs = p.clone();
+        cx.notify();
+    }
+    fn snapshot(&self, cx: &App) -> Option<(Document, Selection)> {
+        let draft = self.book.read(cx).draft(self.id)?;
+        Some((draft.body().clone(), draft.selection()))
+    }
+
+    fn change(
+        &mut self,
+        edit: impl FnOnce(&mut Draft),
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let changed = self.book.update(cx, |w, _| w.edit(self.id, edit));
+        self.scroll.reveal = true;
+        self.desired_x = None;
+        if changed {
+            window.notify_text_input_changed(&self.focus);
+            cx.emit(Event::Edited);
+        } else {
+            window.notify_text_selection_changed(&self.focus);
+            cx.emit(Event::Selection);
+        }
+        cx.notify();
+    }
+
+    pub fn select(&mut self, s: Selection, window: &mut Window, cx: &mut Context<Self>) {
+        self.marked = None;
+        self.change(|d| d.select(s), window, cx);
+    }
+
+    pub fn insert(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.marked = None;
+        self.change(|d| d.insert(text, false), window, cx);
+    }
+
+    pub fn command(&mut self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
+        use gpui_kit::ClipboardItem;
+        self.focus.focus(window, cx);
+        if self.book.read(cx).draft(self.id).is_none() {
+            return;
+        }
+        self.marked = None;
+        match command {
+            Command::Cut | Command::Copy => {
+                let (doc, s) = self.snapshot(cx).unwrap();
+                if !s.is_empty() {
+                    cx.write_to_clipboard(ClipboardItem::new_string(doc.slice(s.range())));
+                    if matches!(command, Command::Cut) {
+                        self.insert("", window, cx);
+                    }
+                }
+            }
+            Command::Paste => {
+                if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+                    if text.contains('\r') {
+                        self.insert(&text.replace("\r\n", "\n").replace('\r', "\n"), window, cx);
+                    } else {
+                        self.insert(&text, window, cx);
+                    }
+                }
+            }
+            Command::Undo => self.change(Draft::undo, window, cx),
+            Command::Redo => self.change(Draft::redo, window, cx),
+            Command::SelectAll => self.change(
+                |d| {
+                    d.select(Selection {
+                        anchor: 0,
+                        head: d.body().len(),
+                    })
+                },
+                window,
+                cx,
+            ),
+            Command::Toggle(mark) => self.change(|d| d.toggle(mark), window, cx),
+        }
+    }
+
+    fn navigate(
+        &mut self,
+        key: &str,
+        extend: bool,
+        ctrl: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((doc, sel)) = self.snapshot(cx) else {
+            return;
+        };
+        let mut column = None;
+        let next = match key {
+            "left" | "right" => {
+                let forward = key == "right";
+                if !extend && !sel.is_empty() {
+                    if forward {
+                        sel.range().end
+                    } else {
+                        sel.range().start
+                    }
+                } else if ctrl {
+                    doc.word_boundary(sel.head, forward)
+                } else {
+                    doc.boundary(sel.head, forward)
+                }
+            }
+            "home" if ctrl => 0,
+            "end" if ctrl => doc.len(),
+            "up" | "down" if ctrl => {
+                let row = doc.line_at(sel.head);
+                if key == "up" {
+                    doc.line_range(row.saturating_sub(1)).start
+                } else {
+                    doc.line_range(row + 1).start
+                }
+            }
+            _ => {
+                let Some(f) = self.frame.as_ref() else {
+                    return;
+                };
+                let Some(pt) = f.caret(&doc, sel.head) else {
+                    self.scroll.reveal = true;
+                    cx.notify();
+                    return;
+                };
+                let h = f.line_height();
+                let x = self.desired_x.unwrap_or(pt.x);
+                let target = match key {
+                    "up" => point(x, pt.y - h * 0.5),
+                    "down" => point(x, pt.y + h * 1.15),
+                    "pageup" => point(x, f.bounds.top() - h * 0.5),
+                    "pagedown" => point(x, f.bounds.bottom() + h * 0.5),
+                    "home" => point(f.bounds.left(), pt.y + h * 0.2),
+                    "end" => point(f.bounds.right(), pt.y + h * 0.2),
+                    _ => return,
+                };
+                if matches!(key, "up" | "down") {
+                    column = Some(x);
+                }
+                f.hit(target)
+            }
+        };
+        self.select(
+            Selection {
+                anchor: if extend { sel.anchor } else { next },
+                head: next,
+            },
+            window,
+            cx,
+        );
+        self.desired_x = column;
+    }
+
+    fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let stroke = &event.keystroke;
+        let m = stroke.modifiers;
+        if m.alt || m.platform || self.marked.is_some() {
+            return;
+        }
+        let key = stroke.key.as_str();
+        let command = if m.control {
+            match key {
+                "b" => Some(Command::Toggle(Mark::Bold)),
+                "i" => Some(Command::Toggle(Mark::Italic)),
+                "u" => Some(Command::Toggle(Mark::Underline)),
+                "a" => Some(Command::SelectAll),
+                "x" => Some(Command::Cut),
+                "c" => Some(Command::Copy),
+                "v" => Some(Command::Paste),
+                "z" if !m.shift => Some(Command::Undo),
+                "y" | "z" => Some(Command::Redo),
+                _ => None,
+            }
+        } else {
+            None
+        };
+        if let Some(cmd) = command {
+            self.command(cmd, window, cx);
+        } else {
+            match key {
+                "up" | "down" | "left" | "right" | "home" | "end" | "pageup" | "pagedown" => {
+                    self.navigate(key, m.shift, m.control, window, cx)
+                }
+                "enter" if !m.control => self.insert("\n", window, cx),
+                "backspace" | "delete" => {
+                    self.change(|d| d.erase(key == "delete", m.control), window, cx)
+                }
+                _ => return,
+            }
+        }
+        cx.stop_propagation();
+        window.prevent_default();
+    }
+
+    fn mouse_down(&mut self, e: &MouseDownEvent, w: &mut Window, cx: &mut Context<Self>) {
+        let Some((doc, sel)) = self.snapshot(cx) else {
+            return;
+        };
+        self.focus.focus(w, cx);
+        cx.emit(Event::Focused);
+        let Some(frame) = &self.frame else {
+            return;
+        };
+        if let Some(thumb) = frame.thumb
+            && e.position.x > frame.bounds.right() - w.rem_size() * 0.85
+        {
+            self.thumb_grab = Some(
+                if e.position.y >= thumb.top() && e.position.y <= thumb.bottom() {
+                    e.position.y - thumb.top()
+                } else {
+                    thumb.size.height * 0.5
+                },
+            );
+            self.scrub(e.position, doc.len(), cx);
+            return;
+        }
+        if e.click_count == 2
+            && let Some(top) = frame.caret(&doc, 0)
+            && e.position.y < top.y
+        {
+            cx.emit(Event::Rename);
+            return;
+        }
+        let at = frame.hit(e.position);
+        let selection = if e.click_count >= 2 {
+            let range = if e.click_count == 2 {
+                doc.word_at(at)
+            } else {
+                doc.line_range(doc.line_at(at))
+            };
+            Selection {
+                anchor: range.start,
+                head: range.end,
+            }
+        } else {
+            Selection {
+                anchor: if e.modifiers.shift { sel.anchor } else { at },
+                head: at,
+            }
+        };
+        self.selecting = e.click_count == 1;
+        self.select(selection, w, cx);
+        self.scroll.reveal = false;
+    }
+    fn scrub(&mut self, pt: Point<Pixels>, len: usize, cx: &mut Context<Self>) {
+        let Some(frame) = &self.frame else {
+            return;
+        };
+        let Some(thumb) = frame.thumb else {
+            return;
+        };
+        let ratio = ((pt.y - frame.bounds.top() - self.thumb_grab.unwrap_or_default())
+            / (frame.bounds.size.height - thumb.size.height).max(px(1.)))
+        .clamp(0., 1.);
+        self.scroll = if ratio <= 0. {
+            Scroll::default()
+        } else {
+            Scroll {
+                anchor: (len as f32 * ratio) as usize,
+                offset: Some(Pixels::ZERO),
+                ..Default::default()
+            }
+        };
+        cx.notify();
+    }
+    fn mouse_move(&mut self, e: &MouseMoveEvent, w: &mut Window, cx: &mut Context<Self>) {
+        if e.pressed_button != Some(MouseButton::Left) {
+            return;
+        }
+        if !self.selecting && self.thumb_grab.is_none() {
+            return;
+        }
+        let Some((doc, sel)) = self.snapshot(cx) else {
+            return;
+        };
+        if self.thumb_grab.is_some() {
+            self.scrub(e.position, doc.len(), cx);
+            return;
+        }
+        let Some(f) = &self.frame else {
+            return;
+        };
+        let outside =
+            e.position.y < f.bounds.top() + px(8.) || e.position.y > f.bounds.bottom() - px(8.);
+        let head = f.hit(e.position);
+        if head != sel.head {
+            self.select(
+                Selection {
+                    anchor: sel.anchor,
+                    head,
+                },
+                w,
+                cx,
+            );
+            self.scroll.reveal = outside;
+        }
+    }
+    fn mouse_up(&mut self, _: &MouseUpEvent, _: &mut Window, _: &mut Context<Self>) {
+        self.selecting = false;
+        self.thumb_grab = None;
+    }
+    fn scroll(&mut self, e: &ScrollEvent, w: &mut Window, cx: &mut Context<Self>) {
+        if e.modifiers.control {
+            return;
+        }
+        self.scroll.reveal = false;
+        self.scroll.delta += e.delta.pixel_delta(w.rem_size() * 1.8).y;
+        cx.notify();
+    }
+}
+
+impl Render for Editor {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let mut region = div()
+            .id("manuscript")
+            .role(Role::MultilineTextInput)
+            .aria_label(format!("Texto de {}", self.title))
+            .size_full()
+            .overflow_hidden()
+            .bg(cx.theme().background)
+            .track_focus(&self.focus)
+            .key_context("Prose")
+            .cursor_text()
+            .on_key_down(cx.listener(Self::key))
+            .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
+            .on_mouse_move(cx.listener(Self::mouse_move))
+            .on_mouse_up(MouseButton::Left, cx.listener(Self::mouse_up))
+            .on_mouse_up_out(MouseButton::Left, cx.listener(Self::mouse_up))
+            .on_scroll(cx.listener(Self::scroll));
+        if let Some((doc, selected)) = self.snapshot(cx) {
+            let page = Page {
+                doc,
+                selected,
+                marked: self.marked.clone(),
+                caption: self.caption.clone(),
+                title: self.title.clone(),
+                prefs: self.prefs.clone(),
+                scroll: self.scroll,
+            };
+            let editor = cx.entity();
+            let focus = self.focus.clone();
+            region = region.child(
+                canvas(
+                    move |bounds, w, cx| {
+                        let frame = Frame::layout(&page, bounds, w, cx);
+                        (page, frame)
+                    },
+                    move |bounds, (page, frame), w, cx| {
+                        w.handle_input(
+                            &focus,
+                            ElementInputHandler::new(bounds, editor.clone()),
+                            cx,
+                        );
+                        frame.paint(&page, focus.is_focused(w), w, cx);
+                        editor.update(cx, |this, _| {
+                            this.scroll = frame.scroll;
+                            this.frame = Some(frame);
+                        });
+                    },
+                )
+                .size_full(),
+            );
+        } else {
+            region = region
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_sm()
+                .text_color(cx.theme().muted_foreground)
+                .child("Abriendo documento…");
+        }
+        region
+    }
+}
