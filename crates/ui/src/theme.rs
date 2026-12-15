@@ -50,6 +50,7 @@ icon_assets!(
         PanelsTopLeft,
         PenLine,
         Pencil,
+        Regex,
         RotateCcwClock,
         Save,
         Sparkles,
@@ -62,6 +63,7 @@ icon_assets!(
         Trash,
         Type,
         Underline,
+        WholeWord,
         X,
     ]
 );

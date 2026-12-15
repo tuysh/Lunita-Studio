@@ -1,4 +1,4 @@
-use lunita_domain::{Document, Id, Node, Project, Selection, TreeError};
+use lunita_domain::{Document, Id, Node, Project, Query, Selection, TreeError};
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
@@ -170,6 +170,8 @@ pub struct Hit {
     pub preview: String,
     pub offset: Option<usize>,
     pub length: usize,
+    /// Byte offsets in the preview, whose context can differ from the source.
+    pub highlight: Option<std::ops::Range<usize>>,
 }
 
 /// A single open project. Implementations run on a dedicated serial worker.
@@ -183,7 +185,10 @@ pub trait Repository: Send + 'static {
     fn search(&self, query: &str) -> Result<Vec<Hit>> {
         self.search_with(query, None)
     }
-    fn search_with(&self, query: &str, pending: Option<&WriteBatch>) -> Result<Vec<Hit>>;
+    fn search_with(&self, query: &str, pending: Option<&WriteBatch>) -> Result<Vec<Hit>> {
+        self.search_query(&Query::literal(query.trim()), pending)
+    }
+    fn search_query(&self, query: &Query, pending: Option<&WriteBatch>) -> Result<Vec<Hit>>;
 }
 
 /// Ephemeral conversion result. It is never serialized into a manuscript.

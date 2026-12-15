@@ -502,6 +502,10 @@ fn plan_selection_can_replace_unloaded_text_split_and_capture_versions(cx: &mut 
         w.click("replace", cx);
         w.simulate_next_frame(cx);
         w.render_frame(cx);
+        assert_eq!(w.find_by_label("Buscar").value(), Some("llavero"));
+        assert_eq!(w.find_by_label("Sustituir por").value(), Some("bolsillo"));
+        assert!(w.find("replace-undo").visible());
+        w.press("escape", cx);
     })
     .unwrap();
     cx.run_until_parked();

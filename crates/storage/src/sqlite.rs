@@ -2,7 +2,7 @@ use super::{disk, output, wire};
 use lunita_application::{
     Failure, Header, Hit, Opened, Output, Repository, Result, Snapshot, WriteBatch,
 };
-use lunita_domain::{Details, Document, Id, Node, Project};
+use lunita_domain::{Details, Document, Id, Node, Project, Query};
 use rusqlite::{Connection, OpenFlags, config::DbConfig, params};
 use std::{
     fs::{File, OpenOptions},
@@ -430,7 +430,7 @@ impl Repository for FileStore {
     fn export(&self, path: &Path, format: Output) -> Result<()> {
         output::compile(&self.db, path, format)
     }
-    fn search_with(&self, query: &str, pending: Option<&WriteBatch>) -> Result<Vec<Hit>> {
+    fn search_query(&self, query: &Query, pending: Option<&WriteBatch>) -> Result<Vec<Hit>> {
         let (project, _) = read_tree(&self.db)?;
         let mut stmt = self
             .db

@@ -252,6 +252,41 @@ impl Editor {
         }
     }
 
+    pub(crate) fn apply_replacement(
+        &mut self,
+        edit: lunita_domain::Replacement,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if self.locked {
+            return false;
+        }
+        self.marked = None;
+        let mut accepted = false;
+        self.change(|draft| accepted = draft.apply_replacement(edit), window, cx);
+        accepted
+    }
+
+    pub(crate) fn undo_replacement(
+        &mut self,
+        revision: u64,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if self.locked
+            || !self
+                .book
+                .read(cx)
+                .draft(self.id)
+                .is_some_and(|d| d.has_undo() && d.revision() == revision)
+        {
+            return false;
+        }
+        self.marked = None;
+        self.change(Draft::undo, w, cx);
+        true
+    }
+
     pub fn command(&mut self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
         self.focus.focus(window, cx);
         if self.locked && !matches!(command, Command::SelectAll | Command::Copy) {

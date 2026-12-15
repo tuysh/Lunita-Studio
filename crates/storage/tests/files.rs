@@ -238,6 +238,29 @@ fn project_search_overlays_unsaved_edits_and_tree_moves() {
             .any(|h| h.id == id && h.offset == Some(8) && h.length == 6)
     );
     assert!(hits.iter().any(|h| h.id == next && h.offset.is_none()));
+    let sensitive = lunita_domain::Query::compile(
+        r"Pue(?:nte|rta)",
+        lunita_domain::SearchOptions {
+            case_sensitive: true,
+            whole_word: true,
+            regex: true,
+        },
+    )
+    .unwrap();
+    let matches = opened
+        .repository
+        .search_query(&sensitive, Some(&w.pending()))
+        .unwrap();
+    let hit = matches.iter().find(|h| h.id == id).unwrap();
+    assert_eq!((hit.offset, hit.length), (Some(8), 6));
+    assert_eq!(&hit.preview[hit.highlight.clone().unwrap()], "Puente");
+    assert!(!matches.iter().any(|h| h.id == next));
+    let metadata = hits.iter().find(|h| h.id == next).unwrap();
+    assert_eq!(
+        &metadata.preview[metadata.highlight.clone().unwrap()],
+        "puente"
+    );
+
     w.relocate(next, Location::end(Id::TRASH)).unwrap();
     let hits = opened
         .repository

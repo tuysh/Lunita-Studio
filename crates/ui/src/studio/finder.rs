@@ -1,24 +1,20 @@
-//! Keyboard-first document switcher and in-scene search. Every query owns
-//! a cancellable task. Only the selected item ever enters the editor.
+//! One dialog owns its search options, original matches and replacement pass.
+//! Only the current scene can be modified. Project results are navigation only.
+mod view;
 use super::{Studio, plan::Mode};
 use crate::widgets::*;
 use gpui_kit::{
-    Entity, FontWeight, HighlightStyle, KeyDownEvent, Role, ScrollStrategy, StyledText,
-    Subscription, Task, UniformListScrollHandle, WeakEntity, Window,
+    Entity, Focusable, ScrollStrategy, Subscription, Task, UniformListScrollHandle, WeakEntity,
+    Window,
     component::{
-        ActiveTheme, Disableable, Selectable, WindowExt,
-        button::{Button, ButtonVariants},
-        h_flex,
-        input::{Input, InputEvent, InputState},
-        v_flex,
+        WindowExt,
+        input::{Enter, InputEvent, InputState},
     },
-    div,
     prelude::*,
-    uniform_list,
 };
 use lunita_application::{Hit, Worker, Workspace};
-use lunita_domain::{Document, Id, Pattern, Selection};
-use std::time::Duration;
+use lunita_domain::{Id, Query, Replacement, Replacements, SearchOptions, Selection};
+use std::{sync::Arc, time::Duration};
 
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Scope {
@@ -30,7 +26,22 @@ pub(super) enum Scope {
 pub(super) struct Destination {
     id: Id,
     selection: Selection,
-    replacement: Option<String>,
+}
+
+#[derive(Clone)]
+struct Scene {
+    id: Id,
+    pass: Replacements,
+    handled: usize,
+}
+enum Results {
+    Project(Vec<Hit>),
+    Scene(Scene),
+}
+struct Undo {
+    before: Scene,
+    index: usize,
+    revision: u64,
 }
 
 struct Finder {
@@ -40,55 +51,60 @@ struct Finder {
     term: Entity<InputState>,
     replacement: Entity<InputState>,
     scope: Scope,
-    hits: Vec<Hit>,
+    options: SearchOptions,
+    results: Results,
     active: usize,
     scroll: UniformListScrollHandle,
     task: Option<Task<()>>,
     waiting: bool,
+    replacing: bool,
     issue: Option<String>,
+    undo: Option<Undo>,
     _input: Subscription,
 }
 
-fn in_scene(id: Id, text: Document, term: &str) -> Vec<Hit> {
-    let pattern = Pattern::new(term);
-    text.matches(&pattern)
-        .take(500)
-        .map(|area| {
-            let from = area.start.saturating_sub(36);
-            let mut preview = text
-                .slice(from..(area.end + 60).min(text.len()).min(from + 120))
-                .replace('\n', " ");
-            if from > 0 {
-                preview.insert(0, '…');
-            }
-            Hit {
-                id,
-                preview,
-                offset: Some(area.start),
-                length: area.len(),
-            }
-        })
-        .collect()
-}
-
 impl Finder {
-    fn switch(&mut self, scope: Scope, cx: &mut Context<Self>) {
-        self.scope = scope;
-        self.refresh(cx);
+    fn count(&self) -> usize {
+        match &self.results {
+            Results::Project(hits) => hits.len(),
+            Results::Scene(scene) => scene.pass.visible(),
+        }
+    }
+    fn hit(&self, index: usize) -> Option<Hit> {
+        match &self.results {
+            Results::Project(hits) => hits.get(index).cloned(),
+            Results::Scene(scene) => Some(Hit::in_scene(
+                scene.id,
+                scene.pass.body(),
+                scene.pass.range(index)?,
+            )),
+        }
+    }
+    fn select(&mut self, index: usize, cx: &mut Context<Self>) {
+        self.active = if index < self.count() { index } else { 0 };
+        self.scroll
+            .scroll_to_item(self.active, ScrollStrategy::Nearest);
+        cx.notify();
     }
     fn refresh(&mut self, cx: &mut Context<Self>) {
         self.active = 0;
-        self.hits.clear();
+        self.undo = None;
+        self.results = Results::Project(vec![]);
         self.issue = None;
         self.task = None;
+        self.replacing = false;
         self.scroll.scroll_to_item(0, ScrollStrategy::Top);
         let value = self.term.read(cx).value();
-        self.waiting = !value.trim().is_empty();
+        self.waiting = if self.scope == Scope::Project {
+            !value.trim().is_empty()
+        } else {
+            !value.is_empty()
+        };
         let book = self.book.read(cx);
         if !self.waiting {
             if self.scope == Scope::Project {
                 let p = book.project();
-                self.hits = [Id::MANUSCRIPT, Id::RESEARCH]
+                let hits = [Id::MANUSCRIPT, Id::RESEARCH]
                     .into_iter()
                     .flat_map(|id| p.subtree(id))
                     .filter(|id| !id.is_root())
@@ -97,6 +113,7 @@ impl Finder {
                         id,
                         offset: None,
                         length: 0,
+                        highlight: None,
                         preview: p
                             .node(id)
                             .unwrap()
@@ -107,12 +124,14 @@ impl Finder {
                             .collect(),
                     })
                     .collect();
+                self.results = Results::Project(hits);
             }
             cx.notify();
             return;
         }
         let id = book.selected();
         let scope = self.scope;
+        let options = self.options;
         let io = self.io.clone();
         let body = book.current().map(|d| d.body().clone());
         let pending = (scope == Scope::Project && book.is_dirty()).then(|| book.pending());
@@ -120,35 +139,58 @@ impl Finder {
             cx.background_executor()
                 .timer(Duration::from_millis(120))
                 .await;
-            let result = if scope == Scope::Project {
-                io.run(move |repo| repo.search_with(&value, pending.as_ref()))
-                    .await
-            } else if let Some(text) = body {
-                Ok(cx
-                    .background_spawn(async move { in_scene(id, text, &value) })
-                    .await)
-            } else {
-                // A planning selection may only have its metadata in memory.
-                io.run(move |repo| repo.load(id).map(|text| in_scene(id, text, &value)))
-                    .await
-            };
+            let result = async {
+                let query = cx
+                    .background_spawn(async move {
+                        let term = if scope == Scope::Project {
+                            value.trim()
+                        } else {
+                            value.as_ref()
+                        };
+                        Query::compile(term, options).map(Arc::new)
+                    })
+                    .await?;
+                if scope == Scope::Project {
+                    io.run(move |repo| repo.search_query(&query, pending.as_ref()))
+                        .await
+                        .map(Results::Project)
+                        .map_err(|e| e.to_string())
+                } else {
+                    let text = if let Some(body) = body {
+                        body
+                    } else {
+                        io.run(move |repo| repo.load(id))
+                            .await
+                            .map_err(|e| e.to_string())?
+                    };
+                    Ok(cx
+                        .background_spawn(async move {
+                            Results::Scene(Scene {
+                                id,
+                                pass: Replacements::new(text, query),
+                                handled: 0,
+                            })
+                        })
+                        .await)
+                }
+            }
+            .await;
             _ = this.update(cx, |s, cx| {
                 s.waiting = false;
                 match result {
-                    Ok(hits) => s.hits = hits,
-                    Err(e) => s.issue = Some(e.to_string()),
+                    Ok(results) => s.results = results,
+                    Err(e) => s.issue = Some(e),
                 }
                 cx.notify();
             });
         }));
         cx.notify();
     }
-    fn apply(&self, replace: bool, w: &mut Window, cx: &mut Context<Self>) -> bool {
-        let Some(hit) = self.hits.get(self.active).cloned() else {
+
+    fn open(&self, w: &mut Window) -> bool {
+        let Some(hit) = self.hit(self.active) else {
             return false;
         };
-        let replacement = (replace && self.scope == Scope::Replace)
-            .then(|| self.replacement.read(cx).value().to_string());
         let owner = self.studio.clone();
         let book = self.book.clone();
         w.on_next_frame(move |w, cx| {
@@ -165,7 +207,6 @@ impl Finder {
                             anchor: at,
                             head: at + hit.length,
                         },
-                        replacement,
                     });
                     s.reveal_match(w, cx);
                 }
@@ -174,231 +215,173 @@ impl Finder {
         });
         true
     }
-    fn keys(&mut self, e: &KeyDownEvent, w: &mut Window, cx: &mut Context<Self>) {
-        let k = &e.keystroke;
-        if k.modifiers.alt || k.modifiers.platform {
+}
+
+impl Finder {
+    fn locked(&self, cx: &Context<Self>) -> bool {
+        self.studio
+            .upgrade()
+            .is_none_or(|owner| owner.read(cx).editor.read(cx).locked)
+    }
+
+    fn replace(&mut self, all: bool, w: &mut Window, cx: &mut Context<Self>) {
+        if self.scope != Scope::Replace || self.replacing || self.count() == 0 || self.locked(cx) {
             return;
         }
-        match k.key.as_str() {
-            "up" => self.active = self.active.saturating_sub(1),
-            "down" => self.active = (self.active + 1).min(self.hits.len().saturating_sub(1)),
-            "enter" if k.modifiers.control && self.scope == Scope::Replace => {
-                if self.apply(true, w, cx) {
-                    w.close_dialog(cx);
+        let Results::Scene(scene) = &self.results else {
+            return;
+        };
+        let mut next = scene.clone();
+        let index = self.active;
+        let text = self.replacement.read(cx).value();
+        self.issue = None;
+        if all {
+            self.replacing = true;
+            let amount = next.pass.remaining();
+            self.task = Some(cx.spawn_in(w, async move |this, cx| {
+                let (next, result) = cx
+                    .background_spawn(async move {
+                        let result = next.pass.replace_all(&text);
+                        (next, result)
+                    })
+                    .await;
+                _ = this.update_in(cx, |s, w, cx| {
+                    s.replacing = false;
+                    match result {
+                        Ok(edit) => s.commit(next, edit, amount, w, cx),
+                        Err(e) => s.issue = Some(e.to_string()),
+                    }
+                    cx.notify();
+                });
+            }));
+            cx.notify();
+        } else {
+            match next.pass.replace_one(index, &text) {
+                Ok(edit) => self.commit(next, edit, 1, w, cx),
+                Err(e) => {
+                    self.issue = Some(e.to_string());
+                    cx.notify();
                 }
             }
-            _ => return,
         }
-        self.scroll
-            .scroll_to_item(self.active, ScrollStrategy::Nearest);
-        cx.stop_propagation();
-        cx.notify();
     }
-}
 
-impl Render for Finder {
-    fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let owner = cx.entity();
-        let t = cx.theme();
-        let mut scopes = h_flex().gap_1();
-        for (scope, label) in [
-            (Scope::Project, "Proyecto"),
-            (Scope::Scene, "Escena"),
-            (Scope::Replace, "Reemplazar"),
-        ] {
-            scopes = scopes.child(
-                Button::new(label)
-                    .ghost()
-                    .selected(self.scope == scope)
-                    .label(label)
-                    .on_click(cx.listener(move |s, _, w, cx| {
-                        s.switch(scope, cx);
-                        s.term.update(cx, |f, cx| f.focus(w, cx));
-                    })),
-            );
-        }
-        let empty = self.issue.clone().unwrap_or_else(|| {
-            if self.waiting {
-                "Buscando…".into()
-            } else if self.term.read(cx).value().is_empty() {
-                "Escribe una palabra o una frase.".into()
-            } else {
-                "Sin coincidencias".into()
-            }
-        });
-        let count = self.hits.len();
-        let status = if count == 0 {
-            String::new()
-        } else {
-            let limit = if self.scope == Scope::Project {
-                100
-            } else {
-                500
-            };
-            format!(
-                "{} / {count}{}",
-                self.active + 1,
-                if count == limit { "+" } else { "" }
-            )
+    fn commit(
+        &mut self,
+        mut next: Scene,
+        edit: Replacement,
+        amount: usize,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Results::Scene(before) = &self.results else {
+            return;
         };
-        v_flex()
-            .w_full()
-            .gap_2()
-            .capture_key_down(cx.listener(Self::keys))
-            .child(scopes)
-            .child(
-                Input::new(&self.term)
-                    .prefix(icon("search"))
-                    .aria_label("Buscar")
-                    .cleanable(true),
-            )
-            .when(self.scope == Scope::Replace, |v| {
-                v.child(
-                    h_flex()
-                        .gap_2()
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .child(Input::new(&self.replacement).aria_label("Sustituir por")),
-                        )
-                        .child(
-                            Button::new("replace")
-                                .primary()
-                                .label("Reemplazar")
-                                .tooltip("Reemplazar · Ctrl+Intro")
-                                .disabled(count == 0)
-                                .on_click(cx.listener(|s, _, w, cx| {
-                                    if s.apply(true, w, cx) {
-                                        w.close_dialog(cx)
-                                    }
-                                })),
-                        ),
-                )
+        let changed = edit.changed();
+        let revision = self
+            .studio
+            .update(cx, |s, cx| {
+                if s.book != self.book || s.editor.read(cx).locked || s.closing || s.going_home {
+                    return None;
+                }
+                let id = next.id;
+                if s.book.read(cx).selected() != id || s.editor.read(cx).id != id {
+                    return None;
+                }
+                // A selection in Cards or Outline may only have its metadata
+                // cached. Adopt exactly the body that generated this result.
+                if s.book.read(cx).current().is_none() {
+                    s.load_task = None;
+                    s.deferred = None;
+                    s.book.update(cx, |b, _| {
+                        if let Ok(Some(request)) = b.select(id) {
+                            b.loaded(request, before.pass.body().clone());
+                        }
+                    });
+                    s.editor.update(cx, |e, cx| e.show(id, cx));
+                }
+                if !s
+                    .editor
+                    .update(cx, |e, cx| e.apply_replacement(edit, w, cx))
+                {
+                    return None;
+                }
+                if s.plan.mode != Mode::Write && !s.focus_mode {
+                    s.plan.transition += 1;
+                    s.plan.mode = Mode::Write;
+                    s.force_panel = false;
+                }
+                cx.notify();
+                s.book.read(cx).current().map(|d| d.revision())
             })
-            .when(count == 0, |v| {
-                v.child(
-                    div()
-                        .p_4()
-                        .text_sm()
-                        .text_color(t.muted_foreground)
-                        .child(empty),
-                )
+            .ok()
+            .flatten();
+        let Some(revision) = revision else {
+            self.refresh(cx);
+            self.issue = Some("La escena cambió. Vuelve a revisar las coincidencias.".into());
+            cx.notify();
+            return;
+        };
+        if changed {
+            self.undo = Some(Undo {
+                before: before.clone(),
+                index: self.active,
+                revision,
+            });
+        }
+        next.handled += amount;
+        self.results = Results::Scene(next);
+        // Removing the selected match shifts its successor into the same row.
+        self.select(self.active, cx);
+        self.replacement.update(cx, |f, cx| f.focus(w, cx));
+    }
+
+    fn undo(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        if self.replacing {
+            return;
+        }
+        let Some(undo) = self.undo.take() else {
+            return;
+        };
+        let ok = self
+            .studio
+            .update(cx, |s, cx| {
+                s.book == self.book
+                    && s.editor.read(cx).id == undo.before.id
+                    && s.editor
+                        .update(cx, |e, cx| e.undo_replacement(undo.revision, w, cx))
             })
-            .when(count > 0, |v| {
-                v.child(
-                    uniform_list("results", count, move |range, _, cx| {
-                        let s = owner.read(cx);
-                        let book = s.book.read(cx);
-                        let pattern = Pattern::new(s.term.read(cx).value().trim());
-                        range
-                            .filter_map(|ix| {
-                                let hit = s.hits.get(ix)?;
-                                let node = book.project().node(hit.id)?;
-                                let weak = owner.downgrade();
-                                let active = ix == s.active;
-                                let t = cx.theme();
-                                let excerpt = if hit.preview.trim().is_empty() {
-                                    format!(
-                                        "{} · {}",
-                                        node.details.status.label(),
-                                        word_label(node.words)
-                                    )
-                                } else {
-                                    hit.preview.clone()
-                                };
-                                let mut positions: Vec<_> =
-                                    excerpt.char_indices().map(|(index, _)| index).collect();
-                                positions.push(excerpt.len());
-                                let mark = HighlightStyle {
-                                    color: Some(t.foreground),
-                                    background_color: Some(crate::theme::marker(cx)),
-                                    font_weight: Some(FontWeight::SEMIBOLD),
-                                    ..Default::default()
-                                };
-                                let highlights = pattern
-                                    .ranges(excerpt.chars())
-                                    .map(|r| (positions[r.start]..positions[r.end], mark));
-                                let excerpt =
-                                    StyledText::new(excerpt.clone()).with_highlights(highlights);
-                                Some(
-                                    h_flex()
-                                        .id(("result", ix))
-                                        .w_full()
-                                        .h_16()
-                                        .px_3()
-                                        .gap_3()
-                                        .role(Role::ListBoxOption)
-                                        .aria_selected(active)
-                                        .aria_label(node.title.clone())
-                                        .cursor_pointer()
-                                        .rounded_md()
-                                        .when(active, |e| e.bg(t.sidebar_accent))
-                                        .when(!active, |e| e.hover(|e| e.bg(t.list_hover)))
-                                        .child(
-                                            icon(if node.is_folder() {
-                                                "folder"
-                                            } else {
-                                                "file-text"
-                                            })
-                                            .text_color(t.muted_foreground),
-                                        )
-                                        .child(
-                                            v_flex()
-                                                .flex_1()
-                                                .min_w_0()
-                                                .gap_1()
-                                                .child(
-                                                    div()
-                                                        .truncate()
-                                                        .text_sm()
-                                                        .font_weight(FontWeight::MEDIUM)
-                                                        .child(node.title.clone()),
-                                                )
-                                                .child(
-                                                    div()
-                                                        .truncate()
-                                                        .text_size(tiny())
-                                                        .text_color(if active {
-                                                            t.sidebar_accent_foreground
-                                                        } else {
-                                                            t.muted_foreground
-                                                        })
-                                                        .child(excerpt),
-                                                ),
-                                        )
-                                        .when(active, |e| {
-                                            e.child(icon("corner-down-left").text_color(t.primary))
-                                        })
-                                        .on_click(move |_, w, cx| {
-                                            _ = weak.update(cx, |s, cx| {
-                                                s.active = ix;
-                                                if s.apply(false, w, cx) {
-                                                    w.close_dialog(cx);
-                                                }
-                                            });
-                                        }),
-                                )
-                            })
-                            .collect::<Vec<_>>()
-                    })
-                    .track_scroll(&self.scroll)
-                    .w_full()
-                    .h((w.viewport_size().height * 0.4)
-                        .min(w.rem_size() * (count.min(6) * 4) as f32)),
-                )
-            })
-            .child(
-                h_flex()
-                    .justify_between()
-                    .text_size(tiny())
-                    .text_color(t.muted_foreground)
-                    .child("↑ ↓  Seleccionar     Intro  Abrir     Esc  Cerrar")
-                    .child(status),
-            )
+            .unwrap_or(false);
+        if ok {
+            self.issue = None;
+            self.results = Results::Scene(undo.before);
+            self.select(undo.index, cx);
+            self.replacement.update(cx, |f, cx| f.focus(w, cx));
+        } else {
+            self.refresh(cx);
+        }
+    }
+
+    fn step(&mut self, forward: bool, cx: &mut Context<Self>) {
+        let count = self.count();
+        if count > 0 && !self.replacing {
+            let delta = if forward { 1 } else { count - 1 };
+            self.select((self.active + delta) % count, cx);
+            cx.stop_propagation();
+        }
+    }
+
+    fn enter(&mut self, e: &Enter, w: &mut Window, cx: &mut Context<Self>) {
+        if self.scope == Scope::Replace {
+            if e.secondary || self.replacement.focus_handle(cx).is_focused(w) {
+                self.replace(false, w, cx);
+            } else if !self.replacing {
+                self.replacement.update(cx, |f, cx| f.focus(w, cx));
+            }
+            cx.stop_propagation();
+        }
     }
 }
-
 impl Studio {
     pub(super) fn find(&self, scope: Scope, w: &mut Window, cx: &mut Context<Self>) {
         let b = self.book.read(cx);
@@ -431,7 +414,10 @@ impl Studio {
                 term: term.clone(),
                 replacement,
                 scope,
-                hits: vec![],
+                options: SearchOptions::default(),
+                results: Results::Project(vec![]),
+                replacing: false,
+                undo: None,
                 active: 0,
                 scroll: UniformListScrollHandle::new(),
                 task: None,
@@ -442,13 +428,32 @@ impl Studio {
             this.refresh(cx);
             this
         });
-        w.open_dialog(cx, move |d, w, _| {
-            let finder = finder.clone();
-            d.title("Buscar y abrir")
-                .centered()
-                .w((w.rem_size() * 38.).min(w.viewport_size().width * 0.94))
-                .child(finder.clone())
-                .on_ok(move |_, w, cx| finder.update(cx, |s, cx| s.apply(false, w, cx)))
+        w.open_dialog(cx, move |d, w, cx| {
+            let state = finder.read(cx);
+            let confirm = finder.clone();
+            let close = finder.clone();
+            d.title(if state.scope == Scope::Replace {
+                "Buscar y reemplazar"
+            } else {
+                "Buscar y abrir"
+            })
+            .centered()
+            .w((w.rem_size() * 43.).min(content_size(w).width * 0.94))
+            .child(finder.clone())
+            .on_ok(move |_, w, cx| {
+                confirm.update(cx, |s, _| s.scope != Scope::Replace && s.open(w))
+            })
+            .on_close(move |_, w, cx| {
+                close.update(cx, |s, cx| {
+                    s.task = None;
+                    // A first edit from Cards or Outline replaces the view that
+                    // owned focus before opening this dialog.
+                    let studio = s.studio.clone();
+                    w.defer(cx, move |w, cx| {
+                        _ = studio.update(cx, |s, cx| s.focus_content(w, cx));
+                    });
+                })
+            })
         });
         w.on_next_frame(move |w, cx| {
             term.update(cx, |f, cx| {
@@ -464,9 +469,6 @@ impl Studio {
         {
             self.editor.update(cx, |e, cx| {
                 e.select(destination.selection, w, cx);
-                if let Some(text) = destination.replacement {
-                    e.insert(&text, w, cx);
-                }
             });
         }
     }

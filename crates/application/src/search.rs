@@ -1,16 +1,15 @@
 //! A read-only project search includes unsaved changes without forcing a write.
 //! Use this on the file worker. Text outside the active cache is streamed by ID.
 use crate::{Hit, Result, WriteBatch};
-use lunita_domain::{Id, Pattern, Project};
+use lunita_domain::{Id, Project, Query};
 use std::collections::BTreeMap;
 
 pub fn search(
     stored: &Project,
-    query: &str,
+    pattern: &Query,
     pending: Option<&WriteBatch>,
     mut read: impl FnMut(Id) -> Result<String>,
 ) -> Result<Vec<Hit>> {
-    let pattern = Pattern::new(query.trim());
     if pattern.is_empty() {
         return Ok(vec![]);
     }
@@ -32,45 +31,63 @@ pub fn search(
             None => read(id)?,
         };
         if let Some(range) = pattern.find(&text) {
-            let start = range.start.saturating_sub(34);
-            let mut preview = text
-                .chars()
-                .skip(start)
-                .take(105)
-                .collect::<String>()
-                .replace('\n', " ");
-            if start != 0 {
-                preview.insert(0, '…');
-            }
-            hits.push(Hit {
-                id,
-                preview,
-                offset: Some(range.start),
-                length: range.len(),
-            });
-        } else if let Some(field) = [
+            hits.push(Hit::in_text(id, &text, range, true));
+        } else if let Some((field, range)) = [
             &node.title,
             &node.details.synopsis,
             &node.details.notes,
             &node.details.label,
         ]
         .into_iter()
-        .find(|s| pattern.find(s).is_some())
+        .find_map(|s| pattern.find(s).map(|r| (s, r)))
         {
-            hits.push(Hit {
-                id,
-                preview: field
-                    .chars()
-                    .take(105)
-                    .collect::<String>()
-                    .replace('\n', " "),
-                offset: None,
-                length: 0,
-            });
+            hits.push(Hit::in_text(id, field, range, false));
         }
         if hits.len() >= 100 {
             break;
         }
     }
     Ok(hits)
+}
+
+impl Hit {
+    pub fn in_scene(id: Id, doc: &lunita_domain::Document, range: std::ops::Range<usize>) -> Self {
+        let start = range.start.saturating_sub(32);
+        let text = doc.slice(start..(start + 112).min(doc.len()));
+        Self::excerpt(id, text, start, range, true)
+    }
+
+    fn in_text(id: Id, text: &str, range: std::ops::Range<usize>, body: bool) -> Self {
+        let start = range.start.saturating_sub(32);
+        let part = text.chars().skip(start).take(112).collect();
+        Self::excerpt(id, part, start, range, body)
+    }
+
+    fn excerpt(
+        id: Id,
+        part: String,
+        start: usize,
+        range: std::ops::Range<usize>,
+        body: bool,
+    ) -> Self {
+        let mut preview = part.replace('\n', " ");
+        if start > 0 {
+            preview.insert(0, '…');
+        }
+        let first = range.start - start + usize::from(start > 0);
+        let byte = |n| {
+            preview
+                .char_indices()
+                .nth(n)
+                .map_or(preview.len(), |(at, _)| at)
+        };
+        let highlight = Some(byte(first)..byte(first + range.len()));
+        Self {
+            id,
+            preview,
+            highlight,
+            offset: body.then_some(range.start),
+            length: if body { range.len() } else { 0 },
+        }
+    }
 }
