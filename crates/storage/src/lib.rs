@@ -4,6 +4,7 @@ mod library;
 mod output;
 mod rtf;
 mod sample;
+mod scrivener;
 mod sqlite;
 mod wire;
 

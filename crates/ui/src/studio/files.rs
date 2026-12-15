@@ -49,7 +49,7 @@ impl Operation {
             ),
             Self::Import => (
                 "Importar manuscrito",
-                "Elige texto UTF-8, RTF o un proyecto de OpenWriting. El texto y el formato básico se copiarán a otro archivo, sin adjuntos.",
+                "Usa un archivo TXT, RTF, de OpenWriting o el .scrivx de Scrivener 2 o 3. Se crea una copia con texto y formato básico. Los adjuntos quedan en el original.",
                 "Importar",
             ),
             Self::Compile => (
@@ -265,8 +265,9 @@ fn path_dialog(
             .placeholder("Ruta del proyecto")
             .default_value(clean)
     });
-    let source = (operation == Operation::Import)
-        .then(|| cx.new(|cx| InputState::new(w, cx).placeholder("Archivo .txt, .rtf o .lun")));
+    let source = (operation == Operation::Import).then(|| {
+        cx.new(|cx| InputState::new(w, cx).placeholder("Archivo .txt, .rtf, .lun o .scrivx"))
+    });
     let focus = source.clone().unwrap_or_else(|| target.clone());
     let format = cx.new(|_| Output::Html);
     let error = cx.new(|_| None::<String>);

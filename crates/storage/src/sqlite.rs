@@ -2,7 +2,7 @@ use super::{disk, output, wire};
 use lunita_application::{
     Failure, Header, Hit, Opened, Output, Repository, Result, Snapshot, WriteBatch,
 };
-use lunita_domain::{Document, Id, Project};
+use lunita_domain::{Details, Document, Id, Node, Project};
 use rusqlite::{Connection, OpenFlags, config::DbConfig, params};
 use std::{
     fs::{File, OpenOptions},
@@ -108,12 +108,39 @@ fn verify(db: &Connection) -> Result<()> {
 }
 
 pub(crate) fn create(path: &Path, batch: &WriteBatch) -> Result<()> {
+    create_using(path, |db| write(db, batch))
+}
+
+/// For external projects on disk, decode, write and drop each body in turn.
+/// Publish only when the entire conversion and validation succeeded.
+pub(crate) fn create_stream(
+    path: &Path,
+    project: &Project,
+    active: Id,
+    mut load: impl FnMut(Id, &mut Details) -> Result<Document>,
+) -> Result<()> {
+    create_using(path, |db| {
+        let tx = db.transaction().map_err(disk)?;
+        write_header(&tx, &Header::new(project, active))?;
+        for item in project.nodes() {
+            let mut node = item.clone();
+            let doc = load(item.id, &mut node.details)?;
+            node.words = doc.words();
+            node.characters = doc.len();
+            write_node(&tx, &node)?;
+            write_body(&tx, node.id, &doc)?;
+        }
+        tx.commit().map_err(disk)
+    })
+}
+
+fn create_using(path: &Path, fill: impl FnOnce(&mut Connection) -> Result<()>) -> Result<()> {
     let temp = temporary(path)?;
     {
         let mut db = connection(temp.path(), true)?;
         configure(&db)?;
         db.execute_batch(include_str!("schema.sql")).map_err(disk)?;
-        write(&mut db, batch)?;
+        fill(&mut db)?;
         verify(&db)?;
         read_tree(&db)?;
     }
@@ -201,41 +228,51 @@ pub(crate) fn read_body(db: &Connection, id: Id) -> Result<Document> {
     .map_err(|_| Failure::Corrupt)?
 }
 
-fn write(db: &mut Connection, batch: &WriteBatch) -> Result<()> {
-    let tx = db.transaction().map_err(disk)?;
-    let h = &batch.header;
-    tx.execute(
+fn write_header(db: &Connection, h: &Header) -> Result<()> {
+    db.execute(
         "INSERT INTO project VALUES (1,?1,?2,?3,?4)
         ON CONFLICT(id) DO UPDATE SET title=excluded.title,goal=excluded.goal,
             next_id=excluded.next_id,active=excluded.active",
         params![h.title, h.goal, h.next_id, h.active.get()],
     )
     .map_err(disk)?;
+    Ok(())
+}
+
+fn write_node(db: &Connection, node: &Node) -> Result<()> {
+    db.prepare_cached(
+        "INSERT INTO nodes VALUES (?1,?2)
+         ON CONFLICT(id) DO UPDATE SET metadata=excluded.metadata",
+    )
+    .map_err(disk)?
+    .execute(params![node.id.get(), wire::encode(node)?])
+    .map_err(disk)?;
+    Ok(())
+}
+
+fn write_body(db: &Connection, id: Id, doc: &Document) -> Result<()> {
+    db.prepare_cached(
+        "INSERT INTO bodies VALUES (?1,?2,?3)
+         ON CONFLICT(id) DO UPDATE SET text=excluded.text,marks=excluded.marks",
+    )
+    .map_err(disk)?
+    .execute(params![id.get(), doc.text(), wire::marks(doc)?])
+    .map_err(disk)?;
+    Ok(())
+}
+
+fn write(db: &mut Connection, batch: &WriteBatch) -> Result<()> {
+    let tx = db.transaction().map_err(disk)?;
+    write_header(&tx, &batch.header)?;
     for id in &batch.removed {
         tx.execute("DELETE FROM nodes WHERE id=?1", [id.get()])
             .map_err(disk)?;
     }
-    {
-        let mut node = tx
-            .prepare_cached(
-                "INSERT INTO nodes VALUES (?1,?2)
-            ON CONFLICT(id) DO UPDATE SET metadata=excluded.metadata",
-            )
-            .map_err(disk)?;
-        for n in &batch.nodes {
-            node.execute(params![n.id.get(), wire::encode(n)?])
-                .map_err(disk)?;
-        }
-        let mut body = tx
-            .prepare_cached(
-                "INSERT INTO bodies VALUES (?1,?2,?3)
-            ON CONFLICT(id) DO UPDATE SET text=excluded.text,marks=excluded.marks",
-            )
-            .map_err(disk)?;
-        for (id, doc) in &batch.bodies {
-            body.execute(params![id.get(), doc.text(), wire::marks(doc)?])
-                .map_err(disk)?;
-        }
+    for node in &batch.nodes {
+        write_node(&tx, node)?;
+    }
+    for (id, doc) in &batch.bodies {
+        write_body(&tx, *id, doc)?;
     }
     for capture in &batch.captures {
         tx.execute(

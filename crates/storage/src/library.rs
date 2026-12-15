@@ -216,8 +216,12 @@ impl Library for LocalLibrary {
         self.open(&path)
     }
     fn import(&self, source: &Path, destination: &Path) -> Result<Opened> {
-        let batch = import::read(source)?;
-        sqlite::create(destination, &batch)?;
+        if super::scrivener::accepts(source) {
+            super::scrivener::import(source, destination)?;
+        } else {
+            let batch = import::read(source)?;
+            sqlite::create(destination, &batch)?;
+        }
         self.open(destination)
     }
 }

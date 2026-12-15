@@ -13,6 +13,7 @@ workspace = true
 lunita-domain.workspace = true
 lunita-application.workspace = true
 rusqlite = { version = "0.44", features = ["bundled", "backup", "fallible_uint"] }
+roxmltree = "0.21.3"
 encoding_rs = "0.8.44"
 serde.workspace = true
 serde_json.workspace = true

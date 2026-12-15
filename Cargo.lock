@@ -4230,6 +4230,7 @@ dependencies = [
  "encoding_rs",
  "lunita-application",
  "lunita-domain",
+ "roxmltree",
  "rusqlite",
  "serde",
  "serde_json",
