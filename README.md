@@ -19,6 +19,7 @@ Elige **Nueva historia** y escribe un título. Decide dónde guardar el archivo 
 - **Organiza** escenas, carpetas y referencias en el árbol del proyecto. El faro se repliega cuando hace falta espacio para más filas.
 - **Planifica** con las fichas agrupadas por parte. En [Esquema](docs/img/esquema.png) puedes plegar una carpeta sin perder su recuento de palabras. La indicación **Parcial** distingue las metas que solo cubren parte del texto. Las escenas conservan el mismo orden en las tres vistas.
 - **Escribe** en una escena, recorre el libro en continuo o abre dos paneles desde [Vista](docs/img/vista.png). El pie identifica el panel activo y cuenta las palabras de la escena o de la selección. En **Concentración** los controles desaparecen al escribir y vuelven al mover el puntero.
+- **Corrige** nombres o frases con [Buscar y reemplazar](docs/guia.md#buscar-y-reemplazar). Puedes avanzar aparición por aparición o cambiarlas todas en la escena y deshacer el lote en un paso. Los filtros distinguen mayúsculas, palabras completas y expresiones regulares.
 - **Revisa** la sinopsis y las notas en el Inspector. El reloj muestra cuántas [instantáneas](docs/img/historial.png) tiene cada escena. Al [comparar dos versiones](docs/img/comparar.png) puedes saltar entre las frases añadidas y retiradas y ver cuánto varió el recuento de palabras. Al restaurar, Lunita conserva el texto que reemplazas.
 
 | Fichas | Dos escenas en modo oscuro |

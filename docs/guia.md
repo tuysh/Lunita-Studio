@@ -47,10 +47,29 @@ La vista dividida y la escritura continua se alternan. Activar una cierra la otr
 
 ![Selección de 28 palabras en una escena de 246, con recuento en el pie de la ventana](img/seleccion.png)
 
+## Buscar y reemplazar
+
+Si quieres cambiar el nombre de un personaje, abre *El faro dormido* y pulsa **Ctrl+H**. Escribe *Vera*, pasa al segundo campo con **Tab** y escribe *Irene*. El nombre de la escena aparece encima de los resultados.
+
+![Búsqueda de Vera en El faro dormido con la segunda de tres coincidencias seleccionada y el nombre Irene listo para sustituirla](img/reemplazar.png)
+
+- **Aa** distingue *Vera* de *vera*. **Palabra completa** evita que *mar* coincida dentro de *marea*. Los dos filtros se pueden combinar.
+- Elige una fila con el ratón o con **↑** y **↓**. **Reemplazar** cambia esa aparición, conserva los dos campos y selecciona la siguiente. También puedes usar **Ctrl+Intro** o pulsar **Intro** desde el segundo campo.
+- **Reemplazar todo** modifica las coincidencias pendientes de la escena activa, incluidas las que estén fuera de la lista visible. Si dejas el segundo campo vacío, las borras. Una sustitución de *mar* por *marea* deja intacto el texto recién insertado durante esa búsqueda.
+- **Deshacer** revierte el último reemplazo sin cerrar el diálogo. Después de salir con **Esc**, **Ctrl+Z** en el editor deshace todo el lote en un solo paso.
+
+Para localizar texto sin editarlo, usa **Ctrl+F** en la escena o **Ctrl+K** en el proyecto. La búsqueda de proyecto incluye títulos, sinopsis, notas y etiquetas. Muestra hasta 100 documentos y permite abrirlos. La vista de escena enseña hasta 500 coincidencias a la vez y repone filas al reemplazar.
+
+### Expresiones regulares opcionales
+
+El botón **`.*`** activa los patrones. Por defecto, los puntos, paréntesis y demás signos se buscan literalmente. Para cambiar *Vera (12)* por *Vera 12*, activa el botón, busca `Vera \((\d+)\)` y escribe `Vera $1` en el segundo campo. También puedes usar `${nombre}` para un grupo con nombre y `$$` para escribir un signo de dólar.
+
+Lunita ignora las coincidencias de longitud cero. Si el patrón es inválido o el reemplazo menciona un grupo inexistente, verás un aviso y se conservará el texto. La [sintaxis de regex de Rust](https://docs.rs/regex/latest/regex/#syntax) admite grupos y alternativas. Las búsquedas con referencias hacia atrás o condiciones de anticipación y retrospección quedan fuera de esa sintaxis.
+
 ## Ensaya un final distinto
 
 1. Abre una escena, haz clic en el reloj del Inspector o pulsa **F9**, elige **Nueva instantánea** y ponle un nombre como *Antes de cambiar el final*.
-2. Reescribe el último párrafo. Para encontrar una palabra en esta escena usa **Ctrl+F**. Para reemplazar una coincidencia usa **Ctrl+H**. **Ctrl+K** busca también en otros documentos.
+2. Reescribe el último párrafo. Por ejemplo, añade una frase que cambie el sentido de la escena.
 3. Vuelve a **F9** y elige la instantánea. A la izquierda, **Actual** resalta en verde agua lo que añadiste. A la derecha, **Instantánea** marca en color albaricoque lo que retiraste. Cada texto tiene su propio desplazamiento. En una ventana estrecha puedes alternar entre las dos pestañas.
 4. Usa las flechas del centro para ir al cambio anterior o al siguiente. Cuando hay varios, un subrayado identifica el fragmento activo. Pulsa el contador para volver a él después de desplazarte. Si ves *Actual · +10 palabras*, la escena de hoy tiene diez palabras más que la instantánea.
 5. **Cancelar** deja ambas versiones intactas. **Restaurar instantánea** sustituye la escena y conserva el texto que acabas de reemplazar como *Antes de restaurar*.
