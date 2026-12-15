@@ -1,27 +1,82 @@
 # Lunita Studio
 
-Editor de escritorio para escribir y organizar textos largos en Linux. La interfaz
-está en español y se construye en Rust con GPUI. Proyecto en desarrollo.
+Un editor de escritorio en español para planear, escribir y revisar historias en Linux. Cada proyecto es un archivo local `.lun`. Puedes trabajar sin conexión.
 
-## Compilar
+![La última marea abierta en el editor de Lunita Studio](docs/img/escritura.png)
 
-Se necesita Rust estable, las bibliotecas de desarrollo para X11, Wayland,
-xkbcommon, ALSA y Vulkan, y un controlador Vulkan para ejecutar la interfaz.
+## Primeros pasos
+
+Elige **Nueva historia** y escribe un título. Decide dónde guardar el archivo y si prefieres empezar en blanco, con una novela o con un relato de tres escenas. Puedes cambiar toda la estructura después.
+
+**Abrir historia** recupera un proyecto de Lunita. Desde **Recientes** puedes volver al punto donde dejaste el cursor. Si quieres probar la aplicación primero, abre *La última marea*. Es una historia de ejemplo que puedes editar.
+
+![Pantalla de inicio de Lunita con el atajo a la historia de ejemplo](docs/img/inicio.png)
+
+## Del esquema a la última revisión
+
+- **Organiza** las escenas en el árbol del proyecto. Las carpetas también admiten texto. Arrastra un capítulo o usa el teclado para cambiar su posición. Guarda el material de referencia en Investigación.
+- **Planifica** en Fichas y Esquema. Las dos vistas comparten la selección y el orden con el editor. En el Inspector puedes anotar la sinopsis, el estado, la etiqueta y la meta de cada escena.
+- **Escribe** con una escena a la vista, recorre varias en un texto continuo o abre un segundo panel para consultar otra parte del proyecto. El modo de concentración oculta los controles y devuelve el espacio al texto.
+- **Revisa** con el buscador o captura una instantánea antes de cambiar una escena. Al restaurar una versión anterior, Lunita conserva la versión que reemplazas.
+
+| Fichas | Dos escenas en modo oscuro |
+| --- | --- |
+| [![Fichas con título, sinopsis y estado](docs/img/fichas.png)](docs/img/fichas.png) | [![Editor dividido con dos escenas](docs/img/division.png)](docs/img/division.png) |
+
+| Quiero… | Atajo predeterminado |
+| --- | --- |
+| Abrir el ejemplo desde Inicio | Ctrl+E |
+| Crear una escena o una carpeta | Ctrl+N o Ctrl+Alt+N |
+| Cambiar entre Escribir, Fichas y Esquema | Ctrl+1, Ctrl+2 o Ctrl+3 |
+| Abrir el buscador de proyecto | Ctrl+K |
+| Buscar o reemplazar en la escena | Ctrl+F o Ctrl+H |
+| Activar la escritura continua | F5 |
+| Dividir el editor o cambiar de panel | Ctrl+Alt+D o F8 |
+| Ver el Inspector o las instantáneas | F7 o F9 |
+| Entrar en concentración | F11 |
+| Volver a Inicio | Ctrl+Mayús+W |
+| Consultar y personalizar los atajos | F1 |
+
+## Archivos y compatibilidad
+
+Esta es una versión inicial. Conserva una copia independiente de tus manuscritos. El guardado automático registra los cambios tras una pausa de medio segundo. **Guardar una copia** permite elegir otro archivo sin interrumpir la edición del original.
+
+**Importar manuscrito** crea un proyecto independiente a partir de TXT, RTF, OpenWriting o un proyecto descomprimido de Scrivener. La conversión desde Scrivener es parcial y experimental. Se ha probado con datos sintéticos. Lee los [formatos admitidos y los límites de conversión](docs/formato-lun.md) antes de importar. Los archivos adjuntos se quedan en el original.
+
+La compilación básica reúne las escenas marcadas en texto, Markdown o HTML. La maquetación de portadas y páginas y la personalización del PDF quedan para la última etapa del proyecto.
+
+## Compilar y ejecutar en Linux
+
+Se usa Rust estable con edición 2024. El mínimo declarado es 1.95 y se ha probado con 1.100.1. Hace falta una sesión gráfica X11 o Wayland, un controlador Vulkan y las bibliotecas de desarrollo de la plataforma. En Debian o Ubuntu, una base para compilar es la siguiente.
 
 ```sh
+sudo apt install build-essential pkg-config cmake clang libfontconfig1-dev \
+  libx11-dev libxcb1-dev libxcb-xkb-dev libwayland-dev libxkbcommon-dev \
+  libxkbcommon-x11-dev libasound2-dev libvulkan-dev
 cargo run --locked --release
-cargo test --locked --workspace
 ```
 
-## Arquitectura hexagonal
+Para abrir una historia directamente, ejecuta `cargo run --locked --release -- "Mi historia.lun"`. El selector de archivos utiliza el portal del escritorio. También se pueden pegar rutas completas.
 
-| Crate | Responsabilidad |
-| --- | --- |
-| `lunita-domain` | Reglas de edición, formato y estructura del manuscrito |
-| `lunita-application` | Casos de uso y puertos |
-| `lunita-storage` | Adaptadores de salida para proyectos locales |
-| `lunita-ui` | Adaptador de entrada de escritorio |
-| `lunita-studio` | Arranque, composición y ciclo de vida de la ventana |
+### Paquetes
 
-El dominio se puede probar por separado con `cargo test -p lunita-domain`.
-La interfaz y el almacenamiento se conectan en el ejecutable.
+```sh
+python3 scripts/package_linux.py
+python3 scripts/package_linux.py --deb
+```
+
+El primer comando crea un archivo portátil para la arquitectura del equipo. El segundo añade un paquete Debian con la entrada del menú y la asociación de archivos. Requiere `dpkg-dev`. Los paquetes y sus sumas SHA-256 se escriben en `dist/`. Consulta la [guía para Linux](packaging/linux/LEEME.md).
+
+## Desarrollo
+
+La [arquitectura hexagonal](docs/arquitectura.md) mantiene la edición y los casos de uso independientes de GPUI y SQLite. El ejecutable conecta los adaptadores.
+
+```sh
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --features driver --locked -- -D warnings
+cargo test --workspace --locked
+```
+
+Las [mediciones en Linux](docs/mediciones.md) incluyen memoria, CPU en reposo, escritura, navegación y pegados grandes. Se publican los datos sintéticos y las instrucciones para repetir las pruebas bajo Xvfb con renderizado por software.
+
+Las fuentes, los iconos y la ilustración de Inicio se describen en los [créditos visuales](crates/ui/assets/README.md).
