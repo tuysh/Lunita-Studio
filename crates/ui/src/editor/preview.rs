@@ -46,6 +46,7 @@ impl Preview {
 impl Render for Preview {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let page = Page {
+            read_only: true,
             doc: self.body.clone(),
             selected: Selection::caret(0),
             marked: None,

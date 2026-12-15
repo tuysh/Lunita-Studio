@@ -459,7 +459,7 @@ impl Studio {
         let style = draft.map(|d| d.style()).unwrap_or_default();
         tool("pane-format", "type", "Formato de texto")
             .small()
-            .disabled(self.editor.read(cx).locked || draft.is_none())
+            .disabled(self.editor.read(cx).read_only(cx) || draft.is_none())
             .dropdown_menu(move |mut menu, w, _| {
                 for (mark, symbol, name, _) in FORMATS {
                     let editor = editor.clone();

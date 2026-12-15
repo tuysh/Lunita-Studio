@@ -76,7 +76,7 @@ impl EntityInputHandler for Editor {
         w: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.locked {
+        if self.read_only(cx) {
             return;
         }
         let Some((doc, _)) = self.snapshot(cx) else {
@@ -110,7 +110,7 @@ impl EntityInputHandler for Editor {
         w: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.locked {
+        if self.read_only(cx) {
             return;
         }
         let Some((doc, s)) = self.snapshot(cx) else {

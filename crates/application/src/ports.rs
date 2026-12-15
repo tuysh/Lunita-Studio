@@ -154,6 +154,8 @@ pub struct WriteBatch {
     pub nodes: Vec<Node>,
     pub bodies: Vec<(Id, Document)>,
     pub removed: Vec<Id>,
+    /// Reassign pre-existing versions without reading or rewriting their dates.
+    pub recovered_trash: Option<Id>,
     pub captures: Vec<Capture>,
 }
 

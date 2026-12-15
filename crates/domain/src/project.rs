@@ -141,6 +141,8 @@ pub enum TreeError {
     Depth,
     #[error("Primero mueve el elemento a la papelera.")]
     NotInTrash,
+    #[error("Restaura el elemento para poder editarlo.")]
+    InTrash,
 }
 
 /// Aggregate metadata for a section, independent of any view's expansion state.
@@ -299,6 +301,9 @@ impl Project {
             id = parent;
         }
         Some(id)
+    }
+    pub fn in_trash(&self, id: Id) -> bool {
+        self.root(id) == Some(Id::TRASH)
     }
     pub fn ancestors(&self, id: Id) -> Vec<Id> {
         let mut ancestors = Vec::new();
@@ -485,24 +490,35 @@ impl Project {
         }
         Ok(before)
     }
-    pub fn restore(&mut self, id: Id) -> Result<Location> {
+    /// The preview and the restore operation must agree on the destination.
+    /// A child of a discarded folder can be rescued on its own.
+    pub fn restore_location(&self, id: Id) -> Result<Location> {
         if id.is_root() {
             return Err(TreeError::Root);
         }
-        if self.root(id) != Some(Id::TRASH) {
+        if !self.in_trash(id) {
             return Err(TreeError::NotInTrash);
         }
-        let dest = self.nodes[&id]
-            .original
-            .filter(|loc| self.root(loc.parent).is_some_and(|root| root != Id::TRASH))
-            .unwrap_or(Location::end(Id::MANUSCRIPT));
-        self.relocate(id, dest)
+        let mut at = id;
+        while at != Id::TRASH {
+            let node = &self.nodes[&at];
+            if let Some(loc) = node.original
+                && self.root(loc.parent).is_some_and(|root| root != Id::TRASH)
+            {
+                return Ok(loc);
+            }
+            at = node.parent.ok_or(TreeError::Missing)?;
+        }
+        Ok(Location::end(Id::MANUSCRIPT))
+    }
+    pub fn restore(&mut self, id: Id) -> Result<Location> {
+        self.relocate(id, self.restore_location(id)?)
     }
     pub fn purge(&mut self, id: Id) -> Result<Vec<Id>> {
         if id.is_root() {
             return Err(TreeError::Root);
         }
-        if self.root(id) != Some(Id::TRASH) {
+        if !self.in_trash(id) {
             return Err(TreeError::NotInTrash);
         }
         let location = self.location(id).ok_or(TreeError::Missing)?;
@@ -516,5 +532,15 @@ impl Project {
             self.nodes.remove(id);
         }
         Ok(removed)
+    }
+    /// Detach all descendants together. The system folder and any prose
+    /// written directly on it by older versions must survive this operation.
+    pub fn empty_trash(&mut self) -> Vec<Id> {
+        let removed: Vec<_> = self.subtree(Id::TRASH).into_iter().skip(1).collect();
+        self.nodes.get_mut(&Id::TRASH).unwrap().children.clear();
+        for id in &removed {
+            self.nodes.remove(id);
+        }
+        removed
     }
 }

@@ -484,3 +484,135 @@ fn an_external_lock_never_loses_changes_or_publishes_an_incomplete_copy() {
     assert_eq!(saved.body.text(), rescued.body.text());
     assert_eq!(saved.snapshot_counts[&id], 1);
 }
+
+#[test]
+fn trash_survives_reopening_and_emptying_commits_or_rolls_back_as_a_unit() {
+    let (dir, lib) = library();
+    let path = dir.path().join("Borradores.lun");
+    let mut file = lib.create(&path, "Bruma").unwrap();
+    let keep = file.active;
+    let mut book = Workspace::new(file.project, keep, file.body);
+    book.edit(keep, |d| d.insert("Intacto", false));
+    book.snapshot(keep, "Intacta").unwrap();
+    let folder = book.add(Id::MANUSCRIPT, Kind::Folder, "Acto").unwrap();
+    let scene = book.add(folder, Kind::Text, "Diario").unwrap();
+    let note = book.add(Id::RESEARCH, Kind::Text, "Viajes").unwrap();
+    for id in [folder, scene, note] {
+        book.edit(id, |d| d.insert("Borrador", false));
+        book.snapshot(id, "Descartable").unwrap();
+    }
+    book.relocate(folder, Location::end(Id::TRASH)).unwrap();
+    book.relocate(note, Location::end(Id::TRASH)).unwrap();
+    book.select(scene).unwrap();
+    file.repository.save(&book.pending()).unwrap();
+    drop(file.repository);
+
+    let mut file = lib.open(&path).unwrap();
+    assert_eq!(file.active, scene);
+    assert_eq!(file.body.text(), "Borrador");
+    let mut book =
+        Workspace::new(file.project, scene, file.body).with_snapshot_counts(file.snapshot_counts);
+    assert_eq!(book.purge_counts(Id::TRASH), (3, 3));
+    assert!(!book.is_dirty());
+    book.empty_trash().unwrap();
+    let mut invalid = book.pending();
+    invalid.bodies.push((Id::new(999), Document::default()));
+    assert!(file.repository.save(&invalid).is_err());
+    for id in [folder, scene, note] {
+        assert_eq!(file.repository.load(id).unwrap().text(), "Borrador");
+        assert_eq!(file.repository.versions(id).unwrap().len(), 1);
+    }
+    file.repository.save(&book.pending()).unwrap();
+    drop(file.repository);
+
+    let file = lib.open(&path).unwrap();
+    assert_eq!(file.active, Id::TRASH);
+    assert_eq!(file.project.subtree(Id::TRASH), [Id::TRASH]);
+    for id in [folder, scene, note] {
+        assert!(file.project.node(id).is_none());
+        assert!(file.repository.load(id).is_err());
+        assert!(file.repository.versions(id).unwrap().is_empty());
+    }
+    assert_eq!(file.repository.load(keep).unwrap().text(), "Intacto");
+    assert_eq!(file.repository.versions(keep).unwrap().len(), 1);
+    assert_eq!(file.project.words(), 1);
+}
+
+#[test]
+fn legacy_trash_prose_is_protected_and_can_be_recovered_with_its_original_history() {
+    use lunita_application::Capture;
+    use lunita_domain::Draft;
+    let (dir, lib) = library();
+    let path = dir.path().join("Anterior.lun");
+    let mut file = lib.create(&path, "Ayer").unwrap();
+    let root = Id::TRASH;
+    let mut draft = Draft::new(Document::from("Una carta"));
+    draft.select(Selection { anchor: 0, head: 3 });
+    draft.toggle(Mark::Italic);
+    let body = draft.body().clone();
+    file.project
+        .update_counts(root, body.words(), body.len())
+        .unwrap();
+    file.project.details_mut(root).unwrap().notes = "Anotación".into();
+    let mut old = Workspace::new(file.project, root, body.clone());
+    old.relocate(file.active, Location::end(root)).unwrap();
+    let mut batch = old.pending();
+    batch.bodies.push((root, body));
+    batch.captures.push(Capture {
+        item: root,
+        name: "A mano".into(),
+        body: Document::from("Antes"),
+    });
+    file.repository.save(&batch).unwrap();
+    drop(file.repository);
+
+    let mut file = lib.open(&path).unwrap();
+    let previous = file.repository.versions(root).unwrap().remove(0);
+    let mut book =
+        Workspace::new(file.project, root, file.body).with_snapshot_counts(file.snapshot_counts);
+    assert!(book.has_trash_document());
+    assert!(!book.is_dirty());
+    assert_eq!(book.purge_counts(root), (1, 0));
+    book.empty_trash().unwrap();
+    let empty = book.begin_save().unwrap();
+    file.repository.save(&empty).unwrap();
+    assert_eq!(file.repository.load(root).unwrap().text(), "Una carta");
+    let id = book.recover_trash_document().unwrap();
+    book.finish_save(empty.revision, Ok(()));
+    assert!(!book.has_trash_document());
+    assert!(book.recover_trash_document().is_err());
+    assert_eq!(book.snapshot_count(id), 1);
+    assert_eq!(book.snapshot_count(root), 0);
+    book.select(id).unwrap();
+    let mut failed = book.begin_save().unwrap();
+    failed.bodies.push((Id::new(999), Document::default()));
+    let result = file.repository.save(&failed);
+    assert!(result.is_err());
+    book.finish_save(failed.revision, result);
+    assert_eq!(file.repository.versions(root).unwrap().len(), 1);
+    assert_eq!(file.repository.load(root).unwrap().text(), "Una carta");
+    let retry = book.begin_save().unwrap();
+    file.repository.save(&retry).unwrap();
+    book.finish_save(retry.revision, Ok(()));
+    assert!(book.pending().recovered_trash.is_none());
+    drop(file.repository);
+
+    let file = lib.open(&path).unwrap();
+    assert_eq!(file.active, id);
+    assert_eq!(file.project.root(id), Some(Id::RESEARCH));
+    assert_eq!(file.project.node(id).unwrap().details.notes, "Anotación");
+    assert_eq!(file.body.text(), "Una carta");
+    assert!(file.body.style_at(0).has(Mark::Italic));
+    assert_eq!(file.project.words(), 0);
+    let history = file.repository.versions(id).unwrap();
+    assert_eq!(history.len(), 1);
+    assert_eq!(history[0].id, previous.id);
+    assert_eq!(history[0].created, previous.created);
+    assert_eq!(
+        file.repository.version(id, previous.id).unwrap().text(),
+        "Antes"
+    );
+    assert!(file.repository.versions(root).unwrap().is_empty());
+    assert!(file.repository.load(root).unwrap().is_empty());
+    assert!(file.project.node(root).unwrap().details.notes.is_empty());
+}

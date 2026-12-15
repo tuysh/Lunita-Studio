@@ -265,6 +265,7 @@ impl Sequence {
                     Placement::Before(edge)
                 };
                 let part = Page {
+                    read_only: page.read_only,
                     doc: draft.body().clone(),
                     selected: Selection::default(),
                     marked: None,

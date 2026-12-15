@@ -6,7 +6,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
 };
 
-use crate::{Capture, Header, Result, WriteBatch};
+use crate::{Capture, Failure, Header, Result, WriteBatch};
 
 const CACHE_LIMIT: usize = 8 * 1024 * 1024;
 
@@ -42,6 +42,7 @@ pub struct Workspace {
     removed: BTreeMap<Id, u64>,
     captures: Vec<(u64, Capture)>,
     snapshot_counts: BTreeMap<Id, usize>,
+    recovered_trash: Option<(u64, Id)>,
     sections: OnceCell<BTreeMap<Id, SectionTotals>>,
     scene_numbers: OnceCell<BTreeMap<Id, usize>>,
     tree_revision: u64,
@@ -74,6 +75,7 @@ impl Workspace {
             removed: BTreeMap::new(),
             captures: vec![],
             snapshot_counts: BTreeMap::new(),
+            recovered_trash: None,
             sections: OnceCell::new(),
             scene_numbers: OnceCell::new(),
             tree_revision: 0,
@@ -236,8 +238,23 @@ impl Workspace {
         self.scene_numbers.take();
         self.sections.take();
     }
+    /// Selection and copying remain available in read-only previews.
+    pub fn set_selection(&mut self, id: Id, selection: Selection) {
+        if let Some(buffer) = self.buffers.get_mut(&id) {
+            buffer.draft.select(selection);
+        }
+    }
+    fn ensure_editable(&self, id: Id) -> Result<()> {
+        if self.project.in_trash(id) {
+            return Err(TreeError::InTrash.into());
+        }
+        Ok(())
+    }
     /// Selection-only changes never schedule a write or a full recount.
     pub fn edit(&mut self, id: Id, f: impl FnOnce(&mut Draft)) -> bool {
+        if self.project.in_trash(id) {
+            return false;
+        }
         let Some(buffer) = self.buffers.get_mut(&id) else {
             return false;
         };
@@ -259,6 +276,7 @@ impl Workspace {
         true
     }
     pub fn metadata(&mut self, id: Id, f: impl FnOnce(&mut Details)) -> Result<()> {
+        self.ensure_editable(id)?;
         let details = self.project.details_mut(id)?;
         let before = details.goal;
         f(details);
@@ -279,11 +297,13 @@ impl Workspace {
         self.touch(&[]);
     }
     pub fn rename(&mut self, id: Id, value: &str) -> Result<()> {
+        self.ensure_editable(id)?;
         self.project.rename(id, value)?;
         self.touch(&[id]);
         Ok(())
     }
     pub fn add(&mut self, parent: Id, kind: Kind, title: &str) -> Result<Id> {
+        self.ensure_editable(parent)?;
         let id = self.project.add(parent, kind, title)?;
         self.tree_changed(&[parent, id]);
         self.bodies.insert(id, self.revision);
@@ -321,15 +341,26 @@ impl Workspace {
     pub fn purge(&mut self, id: Id) -> Result<Option<Load>> {
         let old = self.project.location(id).ok_or(TreeError::Root)?;
         let removed = self.project.purge(id)?;
-        self.tree_changed(&[old.parent]);
+        self.forget_removed(old.parent, removed)
+    }
+    pub fn empty_trash(&mut self) -> Result<Option<Load>> {
+        let removed = self.project.empty_trash();
+        if removed.is_empty() {
+            return Ok(None);
+        }
+        self.forget_removed(Id::TRASH, removed)
+    }
+    fn forget_removed(&mut self, parent: Id, removed: Vec<Id>) -> Result<Option<Load>> {
+        self.tree_changed(&[parent]);
         self.last_moves.clear();
+        self.captures
+            .retain(|(_, c)| self.project.node(c.item).is_some());
         for id in removed {
             self.buffers.remove(&id);
             self.bookmarks.remove(&id);
             self.pinned.remove(&id);
             self.dirty.remove(&id);
             self.bodies.remove(&id);
-            self.captures.retain(|(_, c)| c.item != id);
             self.snapshot_counts.remove(&id);
             self.removed.insert(id, self.revision);
         }
@@ -339,7 +370,70 @@ impl Workspace {
         Ok(None)
     }
 
+    /// Counts include nested folders and not-yet-committed snapshots, but
+    /// never the protected root. No document bodies need to be loaded.
+    pub fn purge_counts(&self, id: Id) -> (usize, usize) {
+        if !self.project.in_trash(id) {
+            return (0, 0);
+        }
+        let ids = self.project.subtree(id);
+        let items = &ids[usize::from(id == Id::TRASH)..];
+        let mut versions = items
+            .iter()
+            .map(|&key| self.snapshot_count(key))
+            .sum::<usize>();
+        if !self.captures.is_empty() {
+            let keys: BTreeSet<_> = items.iter().copied().collect();
+            versions += self
+                .captures
+                .iter()
+                .filter(|(_, c)| keys.contains(&c.item))
+                .count();
+        }
+        (items.len(), versions)
+    }
+
+    pub fn has_trash_document(&self) -> bool {
+        let root = self.project.node(Id::TRASH).unwrap();
+        root.characters != 0
+            || !root.details.synopsis.is_empty()
+            || !root.details.notes.is_empty()
+            || !root.details.label.is_empty()
+            || root.details.goal != 0
+            || self.snapshot_count(Id::TRASH) != 0
+    }
+
+    /// Older projects could store prose on the system folder itself.
+    /// Only an explicit recovery moves it, together with its original history.
+    pub fn recover_trash_document(&mut self) -> Result<Id> {
+        if !self.has_trash_document() {
+            return Err(Failure::Message(
+                "No hay texto anterior que recuperar.".into(),
+            ));
+        }
+        let root = Id::TRASH;
+        let body = self.draft(root).ok_or(TreeError::Missing)?.body().clone();
+        let id = self
+            .project
+            .add(Id::RESEARCH, Kind::Text, "Texto recuperado de Papelera")?;
+        let details = std::mem::take(self.project.details_mut(root)?);
+        *self.project.details_mut(id)? = details;
+        self.project.update_counts(id, body.words(), body.len())?;
+        self.project.update_counts(root, 0, 0)?;
+        self.tree_changed(&[root, Id::RESEARCH, id]);
+        self.bodies.insert(root, self.revision);
+        self.bodies.insert(id, self.revision);
+        self.cache(root, Document::default());
+        self.cache(id, body);
+        if let Some(count) = self.snapshot_counts.remove(&root) {
+            self.snapshot_counts.insert(id, count);
+            self.recovered_trash = Some((self.revision, id));
+        }
+        Ok(id)
+    }
+
     pub fn snapshot(&mut self, id: Id, name: &str) -> Result<()> {
+        self.ensure_editable(id)?;
         let body = self.draft(id).ok_or(TreeError::Missing)?.body().clone();
         self.touch(&[]);
         self.captures.push((
@@ -389,6 +483,7 @@ impl Workspace {
                 .map(|id| (*id, self.buffers[id].draft.body().clone()))
                 .collect(),
             removed: self.removed.keys().copied().collect(),
+            recovered_trash: self.recovered_trash.map(|(_, id)| id),
             captures: self.captures.iter().map(|(_, c)| c.clone()).collect(),
         }
     }
@@ -413,6 +508,9 @@ impl Workspace {
         self.dirty.retain(|_, rev| *rev > revision);
         self.bodies.retain(|_, rev| *rev > revision);
         self.removed.retain(|_, rev| *rev > revision);
+        if self.recovered_trash.is_some_and(|(rev, _)| rev <= revision) {
+            self.recovered_trash = None;
+        }
         // Count each snapshot only after commit. A failed batch is retried
         // intact, while newer snapshots may already be queued for this scene.
         self.captures.retain(|(rev, capture)| {

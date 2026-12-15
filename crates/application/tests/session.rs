@@ -171,3 +171,78 @@ fn scene_numbers_use_manuscript_order_across_folders_and_follow_moves() {
     w.undo_move().unwrap();
     assert_eq!(w.scene_number(a), Some(3));
 }
+
+#[test]
+fn trash_is_read_only_but_selection_and_restore_work() {
+    let (mut w, scene, _) = story();
+    let folder = w.add(Id::MANUSCRIPT, Kind::Folder, "Acto").unwrap();
+    w.relocate(scene, Location::end(folder)).unwrap();
+    w.edit(scene, |d| d.insert("Nieve", false));
+    w.relocate(folder, Location::end(Id::TRASH)).unwrap();
+    let root = w.select(Id::TRASH).unwrap().unwrap();
+    w.loaded(root, Document::default());
+    let revision = w.revision();
+    for id in [Id::TRASH, folder, scene] {
+        assert!(!w.edit(id, |_| panic!("the callback must not run")));
+        assert!(w.metadata(id, |_| panic!()).is_err());
+        assert!(w.rename(id, "Otro nombre").is_err());
+        assert!(w.add(id, Kind::Text, "Nuevo").is_err());
+        assert!(w.snapshot(id, "No").is_err());
+        assert!(w.restore_version(id, Document::default()).is_err());
+    }
+    w.set_selection(scene, Selection::caret(3));
+    assert_eq!(w.draft(scene).unwrap().selection().head, 3);
+    assert_eq!(w.draft(scene).unwrap().body().text(), "Nieve");
+    assert_eq!(w.revision(), revision);
+    w.restore(folder).unwrap();
+    assert!(w.edit(scene, |d| d.insert("va", false)));
+    assert_eq!(w.draft(scene).unwrap().body().text(), "Nievave");
+}
+
+#[test]
+fn empty_trash_skips_noops_and_drops_pending_and_late_state_in_one_revision() {
+    let (book, scene, other) = story();
+    let mut w = book.with_snapshot_counts([(Id::TRASH, 2), (scene, 4)].into());
+    assert!(w.empty_trash().unwrap().is_none());
+    assert!(!w.is_dirty());
+    w.edit(scene, |d| d.insert("Descartado", false));
+    w.pin(scene, true);
+    w.snapshot(scene, "A").unwrap();
+    let saving = w.begin_save().unwrap();
+    w.snapshot(scene, "B").unwrap();
+    let kept = w.add(Id::RESEARCH, Kind::Text, "Diario").unwrap();
+    w.snapshot(kept, "Mantener").unwrap();
+    let part = w.add(Id::MANUSCRIPT, Kind::Folder, "Parte").unwrap();
+    w.relocate(scene, Location::end(part)).unwrap();
+    w.relocate(part, Location::end(Id::TRASH)).unwrap();
+    w.relocate(other, Location::end(Id::TRASH)).unwrap();
+    let stale = w.select(other).unwrap().unwrap();
+    assert_eq!(w.purge_counts(Id::MANUSCRIPT), (0, 0));
+    assert_eq!(w.purge_counts(part), (2, 6));
+    assert_eq!(w.purge_counts(Id::TRASH), (3, 6));
+    let revision = w.revision();
+    let load = w.empty_trash().unwrap().unwrap();
+    assert_eq!(w.revision(), revision + 1);
+    assert!(!w.has_move());
+    assert_eq!(w.selected(), Id::TRASH);
+    assert!(!w.loaded(stale, Document::from("no")));
+    assert!(w.loaded(load, Document::default()));
+    w.load_pinned(scene, Document::from("no"));
+    assert!(w.draft(scene).is_none());
+    w.finish_save(saving.revision, Ok(()));
+    assert_eq!(w.snapshot_count(scene), 0);
+    assert_eq!(w.snapshot_count(Id::TRASH), 2);
+    assert_eq!(w.purge_counts(Id::TRASH), (0, 0));
+    let next = w.begin_save().unwrap();
+    assert_eq!(next.removed, [scene, other, part]);
+    assert_eq!(next.captures.len(), 1);
+    assert_eq!(next.captures[0].item, kept);
+    assert_eq!(next.bodies.len(), 1);
+    assert_eq!(next.bodies[0].0, kept);
+    w.finish_save(next.revision, Err(Failure::Disconnected));
+    let retry = w.begin_save().unwrap();
+    assert_eq!(retry.removed, next.removed);
+    w.finish_save(retry.revision, Ok(()));
+    assert_eq!(w.snapshot_count(kept), 1);
+    assert!(!w.is_dirty());
+}

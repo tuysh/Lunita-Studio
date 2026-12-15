@@ -230,7 +230,7 @@ impl Finder {
     fn locked(&self, cx: &Context<Self>) -> bool {
         self.studio
             .upgrade()
-            .is_none_or(|owner| owner.read(cx).editor.read(cx).locked)
+            .is_none_or(|owner| owner.read(cx).editor.read(cx).read_only(cx))
     }
 
     fn replace(&mut self, all: bool, w: &mut Window, cx: &mut Context<Self>) {
@@ -295,7 +295,11 @@ impl Finder {
         let revision = self
             .studio
             .update(cx, |s, cx| {
-                if s.book != self.book || s.editor.read(cx).locked || s.closing || s.going_home {
+                if s.book != self.book
+                    || s.editor.read(cx).read_only(cx)
+                    || s.closing
+                    || s.going_home
+                {
                     return None;
                 }
                 let id = next.id;

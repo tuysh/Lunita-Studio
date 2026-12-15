@@ -93,6 +93,10 @@ impl Editor {
         editor
     }
 
+    pub(crate) fn read_only(&self, cx: &App) -> bool {
+        self.locked || self.book.read(cx).project().in_trash(self.id)
+    }
+
     fn heading(&mut self, cx: &App) {
         let book = self.book.read(cx);
         self.heading_revision = book.tree_revision();
@@ -133,6 +137,9 @@ impl Editor {
             self.selecting = false;
             self.thumb_grab = None;
         }
+        if self.read_only(cx) {
+            self.marked = None;
+        }
         self.adopt_selection(cx);
         self.heading(cx);
         self.update_sequence(cx);
@@ -162,7 +169,7 @@ impl Editor {
         self.selection = Some(selection);
         if selection != draft.selection() {
             self.book
-                .update(cx, |b, _| b.edit(self.id, |d| d.select(selection)));
+                .update(cx, |b, _| b.set_selection(self.id, selection));
         }
     }
     pub(crate) fn follow_edit(&mut self, id: Id, change: Option<Splice>, cx: &mut Context<Self>) {
@@ -242,12 +249,23 @@ impl Editor {
 
     pub fn select(&mut self, s: Selection, window: &mut Window, cx: &mut Context<Self>) {
         self.marked = None;
-        self.change(|d| d.select(s), window, cx);
+        let Some(draft) = self.book.read(cx).draft(self.id) else {
+            return;
+        };
+        let selection = s.clamp(draft.body().len());
+        self.selection = Some(selection);
+        self.book
+            .update(cx, |b, _| b.set_selection(self.id, selection));
+        self.scroll.reveal = true;
+        self.desired_x = None;
+        window.notify_text_selection_changed(&self.focus);
+        cx.emit(Event::Selection);
+        cx.notify();
     }
 
     pub fn insert(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.marked = None;
-        if !self.locked {
+        if !self.read_only(cx) {
             self.change(|d| d.insert(text, false), window, cx);
         }
     }
@@ -258,7 +276,7 @@ impl Editor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        if self.locked {
+        if self.read_only(cx) {
             return false;
         }
         self.marked = None;
@@ -273,7 +291,7 @@ impl Editor {
         w: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        if self.locked
+        if self.read_only(cx)
             || !self
                 .book
                 .read(cx)
@@ -289,7 +307,7 @@ impl Editor {
 
     pub fn command(&mut self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
         self.focus.focus(window, cx);
-        if self.locked && !matches!(command, Command::SelectAll | Command::Copy) {
+        if self.read_only(cx) && !matches!(command, Command::SelectAll | Command::Copy) {
             return;
         }
         if self.book.read(cx).draft(self.id).is_none() {
@@ -328,12 +346,10 @@ impl Editor {
             }
             Command::Undo => self.change(Draft::undo, window, cx),
             Command::Redo => self.change(Draft::redo, window, cx),
-            Command::SelectAll => self.change(
-                |d| {
-                    d.select(Selection {
-                        anchor: 0,
-                        head: d.body().len(),
-                    })
+            Command::SelectAll => self.select(
+                Selection {
+                    anchor: 0,
+                    head: usize::MAX,
                 },
                 window,
                 cx,
@@ -457,7 +473,7 @@ impl Editor {
                     self.navigate(key, m.shift, m.control, window, cx)
                 }
                 "enter" if !m.control => self.insert("\n", window, cx),
-                "backspace" | "delete" if !self.locked => {
+                "backspace" | "delete" if !self.read_only(cx) => {
                     self.change(|d| d.erase(key == "delete", m.control), window, cx)
                 }
                 _ => return,
@@ -612,16 +628,21 @@ impl Render for Editor {
         {
             self.heading(cx);
         }
+        let locked = self.read_only(cx);
         let mut region = div()
             .id("manuscript")
-            .role(Role::MultilineTextInput)
+            .role(if locked {
+                Role::Document
+            } else {
+                Role::MultilineTextInput
+            })
             .aria_label(format!("Texto de {}", self.title))
             .size_full()
             .overflow_hidden()
             .bg(cx.theme().background)
             .track_focus(&self.focus)
             .key_context("Prose")
-            .cursor_text()
+            .when(!locked, |region| region.cursor_text())
             .on_key_down(cx.listener(Self::key))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
             .on_mouse_move(cx.listener(Self::mouse_move))
@@ -630,6 +651,7 @@ impl Render for Editor {
             .on_scroll(cx.listener(Self::scroll));
         if let Some((doc, selected)) = self.snapshot(cx) {
             let mut page = Page {
+                read_only: locked,
                 doc,
                 selected,
                 marked: self.marked.clone(),
@@ -638,7 +660,6 @@ impl Render for Editor {
                 prefs: self.prefs.clone(),
                 scroll: self.scroll,
             };
-            let locked = self.locked;
             let editor = cx.entity();
             let layout = editor.clone();
             let focus = self.focus.clone();

@@ -342,6 +342,20 @@ fn write(db: &mut Connection, batch: &WriteBatch) -> Result<()> {
     for node in &batch.nodes {
         write_node(&tx, node)?;
     }
+    if let Some(id) = batch.recovered_trash {
+        // A recovered document may itself have been discarded and purged
+        // before autosave. In that case its versions must follow it, too.
+        if batch.removed.contains(&id) {
+            tx.execute("DELETE FROM versions WHERE item=?1", [Id::TRASH.get()])
+                .map_err(write_error)?;
+        } else {
+            tx.execute(
+                "UPDATE versions SET item=?1 WHERE item=?2",
+                [id.get(), Id::TRASH.get()],
+            )
+            .map_err(write_error)?;
+        }
+    }
     for (id, doc) in &batch.bodies {
         write_body(&tx, *id, doc)?;
     }

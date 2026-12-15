@@ -435,7 +435,7 @@ impl Studio {
         let draft = self.book.read(cx).current();
         let selected =
             matches!(command,Command::Toggle(mark) if draft.is_some_and(|d|d.style().has(mark)));
-        let disabled = self.editor.read(cx).locked
+        let disabled = self.editor.read(cx).read_only(cx)
             || draft.is_none_or(|d| match command {
                 Command::Undo => !d.has_undo(),
                 Command::Redo => !d.has_redo(),

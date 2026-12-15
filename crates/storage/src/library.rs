@@ -69,6 +69,7 @@ pub(crate) fn initial(
         nodes: p.nodes().cloned().collect(),
         bodies,
         removed: vec![],
+        recovered_trash: None,
         captures: vec![],
     })
 }

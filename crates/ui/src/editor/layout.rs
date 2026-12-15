@@ -22,6 +22,7 @@ pub(super) struct Scroll {
 }
 
 pub(super) struct Page {
+    pub read_only: bool,
     pub doc: Document,
     pub selected: Selection,
     pub marked: Option<Range<usize>>,
@@ -730,7 +731,7 @@ impl Frame {
             }
         }
         if page.doc.is_empty() {
-            let hint = if highlights.is_some() {
+            let hint = if page.read_only {
                 "Sin texto"
             } else {
                 "Empieza a escribir…"

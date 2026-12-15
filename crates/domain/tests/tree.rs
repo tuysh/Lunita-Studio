@@ -174,3 +174,29 @@ fn partial_targets_include_only_the_scenes_they_cover() {
     assert!(!p.section_totals()[&part].is_partial());
     assert_eq!(p.section_totals()[&Id::RESEARCH].covered_words, 0);
 }
+
+#[test]
+fn emptying_is_recursive_preserves_the_roots_and_never_reuses_ids() {
+    let mut p = Project::new("Bruma").unwrap();
+    let keep = p.add(Id::MANUSCRIPT, Kind::Text, "Conservar").unwrap();
+    let part = p.add(Id::RESEARCH, Kind::Folder, "Notas").unwrap();
+    let sub = p.add(part, Kind::Folder, "Viajes").unwrap();
+    let rescued = p.add(sub, Kind::Text, "Billetes").unwrap();
+    let diary = p.add(sub, Kind::Text, "Diario").unwrap();
+    let second = p.add(Id::MANUSCRIPT, Kind::Text, "Anexo").unwrap();
+    p.update_counts(keep, 5, 20).unwrap();
+    p.update_counts(Id::TRASH, 2, 8).unwrap();
+    p.relocate(part, Location::end(Id::TRASH)).unwrap();
+    p.relocate(second, Location::end(Id::TRASH)).unwrap();
+    assert!(p.in_trash(rescued));
+    assert_eq!(p.restore_location(rescued).unwrap().parent, Id::RESEARCH);
+    p.restore(rescued).unwrap();
+    assert_eq!(p.empty_trash(), [part, sub, diary, second]);
+    assert!(p.empty_trash().is_empty());
+    assert_eq!(p.subtree(Id::TRASH), [Id::TRASH]);
+    assert_eq!(p.node(Id::TRASH).unwrap().words, 2);
+    assert_eq!(p.subtree(Id::RESEARCH), [Id::RESEARCH, rescued]);
+    assert_eq!(p.subtree(Id::MANUSCRIPT), [Id::MANUSCRIPT, keep]);
+    assert_eq!(p.words(), 5);
+    assert!(p.add(Id::MANUSCRIPT, Kind::Text, "Después").unwrap() > second);
+}
