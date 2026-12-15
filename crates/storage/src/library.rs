@@ -1,7 +1,7 @@
 use lunita_application::{
     Bookmark, Header, Library, Opened, Preferences, Result, Typeface, WriteBatch,
 };
-use lunita_domain::{Document, Id, Kind, Project, Selection};
+use lunita_domain::{Document, Id, Project, Selection, Template};
 use serde::{Deserialize, Serialize};
 use std::{
     env, fs,
@@ -195,9 +195,8 @@ impl Library for LocalLibrary {
         Ok(())
     }
 
-    fn create(&self, path: &Path, title: &str) -> Result<Opened> {
-        let mut p = Project::new(title)?;
-        let id = p.add(Id::MANUSCRIPT, Kind::Text, "Capítulo 1")?;
+    fn create_from(&self, path: &Path, title: &str, template: Template) -> Result<Opened> {
+        let (p, id) = template.start(title)?;
         sqlite::create(path, &initial(p, id, Default::default())?)?;
         self.open(path)
     }

@@ -197,7 +197,15 @@ pub trait Library: Send + Sync + 'static {
     fn save_preferences(&self, value: &Preferences) -> Result<()>;
     fn default_dir(&self) -> PathBuf;
     fn open(&self, path: &Path) -> Result<Opened>;
-    fn create(&self, path: &Path, title: &str) -> Result<Opened>;
+    fn create(&self, path: &Path, title: &str) -> Result<Opened> {
+        self.create_from(path, title, lunita_domain::Template::Blank)
+    }
+    fn create_from(
+        &self,
+        path: &Path,
+        title: &str,
+        template: lunita_domain::Template,
+    ) -> Result<Opened>;
     fn example(&self) -> Result<Opened>;
     fn import(&self, source: &Path, destination: &Path) -> Result<Opened>;
 }

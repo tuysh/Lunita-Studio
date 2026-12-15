@@ -267,3 +267,44 @@ fn recents_are_bounded_removable_and_do_not_open_any_manuscript() {
     assert_eq!(lib.preferences().unwrap().bookmark(&recent), None);
     assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
 }
+
+#[test]
+fn templates_open_on_the_first_editable_page_without_placeholder_text() {
+    use lunita_domain::Template;
+    let (dir, lib) = library();
+    for (i, (template, scene_count, research_count)) in [
+        (Template::Blank, 1, 0),
+        (Template::Novel, 1, 2),
+        (Template::Story, 3, 0),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let path = dir.path().join(format!("{i}.lun"));
+        let book = lib.create_from(&path, "Al otro lado", template).unwrap();
+        let project = &book.project;
+        assert_eq!(book.body.len(), 0);
+        assert_eq!(project.words(), 0);
+        assert_eq!(project.title(), "Al otro lado");
+        assert_eq!(project.root(book.active), Some(Id::MANUSCRIPT));
+        assert!(!project.node(book.active).unwrap().is_folder());
+        assert_eq!(
+            project
+                .subtree(Id::MANUSCRIPT)
+                .into_iter()
+                .filter(|&id| !project.node(id).unwrap().is_folder())
+                .count(),
+            scene_count
+        );
+        assert_eq!(
+            project.node(Id::RESEARCH).unwrap().children.len(),
+            research_count
+        );
+        drop(book);
+        assert!(matches!(
+            lib.create(&path, "Otra historia"),
+            Err(Failure::Exists)
+        ));
+        assert_eq!(lib.open(&path).unwrap().project.title(), "Al otro lado");
+    }
+}
