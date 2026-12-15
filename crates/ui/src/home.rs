@@ -173,7 +173,7 @@ impl Desktop {
             .into_any_element()
     }
 
-    fn recent(&self, ix: usize, cx: &Context<Self>) -> AnyElement {
+    fn recent(&self, ix: usize, dense: bool, row_height: f32, cx: &Context<Self>) -> AnyElement {
         let path = self.prefs.recent[ix].clone();
         let place = self.prefs.bookmark(&path);
         let title = place.map_or_else(
@@ -215,7 +215,7 @@ impl Desktop {
                     .ghost()
                     .flex_1()
                     .min_w_0()
-                    .h(rems(4.65))
+                    .h(rems(row_height))
                     .accessibility_label(format!("Continuar {title}"))
                     .tooltip(path_label)
                     .disabled(self.loading)
@@ -226,8 +226,8 @@ impl Desktop {
                             .child(
                                 div()
                                     .flex_none()
-                                    .w(rems(2.28))
-                                    .h(rems(3.15))
+                                    .w(rems(if dense { 1.75 } else { 2.28 }))
+                                    .h(rems(if dense { 2.42 } else { 3.15 }))
                                     .rounded_md()
                                     .shadow_sm()
                                     .relative()
@@ -249,12 +249,12 @@ impl Desktop {
                                 v_flex()
                                     .flex_1()
                                     .min_w_0()
-                                    .gap_1()
+                                    .gap(rems(if dense { 0.08 } else { 0.25 }))
                                     .child(
                                         div()
                                             .w_full()
                                             .truncate()
-                                            .text_base()
+                                            .text_size(rems(if dense { 0.96 } else { 1. }))
                                             .font_weight(FontWeight::MEDIUM)
                                             .child(title),
                                     )
@@ -291,11 +291,21 @@ impl Desktop {
     }
 }
 impl Desktop {
-    fn shelf(&self, compact: bool, short: bool, cx: &Context<Self>) -> AnyElement {
+    fn shelf(&self, compact: bool, height: f32, cx: &Context<Self>) -> AnyElement {
         let t = cx.theme();
-        if self.prefs.recent.is_empty() {
+        let short = height < 31.;
+        let count = self.prefs.recent.len();
+        if count == 0 {
             return self.example(compact, short, cx);
         }
+
+        // Use whole rows so the last visible project is always actionable. At large
+        // display scales the welcome page itself scrolls, avoiding nested lists.
+        let dense = count >= 4;
+        let row_height = if dense { 3.68 } else { 4.65 };
+        let reserved = if compact { 23.5 } else { 32. };
+        let rows = ((height - reserved) / row_height).floor().max(2.);
+        let scroll = !short && count as f32 > rows;
         v_flex()
             .flex_none()
             .gap_2()
@@ -306,6 +316,17 @@ impl Desktop {
                     .font_weight(FontWeight::MEDIUM)
                     .child(icon("clock").text_color(t.primary))
                     .child("Recientes")
+                    .when(dense, |v| {
+                        v.child(
+                            div()
+                                .rounded_full()
+                                .px_1p5()
+                                .text_size(tiny())
+                                .bg(t.muted)
+                                .text_color(t.muted_foreground)
+                                .child(number(count)),
+                        )
+                    })
                     .child(div().flex_1())
                     .child(
                         Button::new("example")
@@ -320,16 +341,18 @@ impl Desktop {
             .child(
                 v_flex()
                     .flex_none()
-                    .max_h(rems(if short {
-                        9.3
-                    } else if compact {
-                        10.
-                    } else {
-                        14.3
-                    }))
-                    .children((0..self.prefs.recent.len()).map(|i| self.recent(i, cx)))
-                    .overflow_y_scrollbar()
-                    .id("recents"),
+                    .children((0..count).map(|i| self.recent(i, dense, row_height, cx)))
+                    .map(|list| {
+                        if scroll {
+                            list.max_h(rems(rows * row_height))
+                                .pr_3()
+                                .overflow_y_scrollbar()
+                                .id("recents")
+                                .into_any_element()
+                        } else {
+                            list.into_any_element()
+                        }
+                    }),
             )
             .into_any_element()
     }
@@ -352,7 +375,8 @@ impl Desktop {
             0.
         };
         let side = width - art_width;
-        let compact = side < 37. || height < 35.;
+        let compact =
+            side < 37. || height < 35. || (self.form.is_none() && self.prefs.recent.len() >= 4);
         let narrow = side < 27.;
         let short = height < 31.;
         let fitted_height = vp.height.max(w.rem_size() * art_width * 1.5) * w.scale_factor();
@@ -381,7 +405,9 @@ impl Desktop {
                 .min_h_full()
                 .flex_none()
                 .justify_center()
-                .py(rems(if short {
+                .py(rems(if height < 15. {
+                    0.5
+                } else if short {
                     0.8
                 } else if compact {
                     1.25
@@ -484,7 +510,7 @@ impl Desktop {
                                 2.35
                             })),
                     )
-                    .child(self.shelf(compact, short, cx))
+                    .child(self.shelf(compact, height, cx))
                     .child(
                         h_flex()
                             .w_full()

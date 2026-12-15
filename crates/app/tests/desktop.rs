@@ -820,3 +820,43 @@ fn cards_preserve_section_breaks_and_reveal_the_active_scene_after_resize(cx: &m
         .unwrap();
     }
 }
+
+#[gpui_kit::test]
+fn a_full_recent_list_fits_the_start_page_without_opening_any_story(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let library = Arc::new(LocalLibrary::new(
+        dir.path().join("config"),
+        dir.path().join("data"),
+        dir.path().into(),
+    ));
+    let mut prefs = library.preferences().unwrap();
+    prefs.reduced_motion = true;
+    for index in 1..=8 {
+        prefs.remember(dir.path().join(format!("Historia {index}.lun")));
+    }
+    library.save_preferences(&prefs).unwrap();
+    cx.update(gpui_kit::init);
+    let window = cx.open_window(size(px(1440.), px(928.)), |w, cx: &mut Context<Root>| {
+        let desktop = Desktop::open(library, None, w, cx);
+        Root::new(desktop, w, cx)
+    });
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        let first = w.find(("recent", 0usize));
+        let last = w.find(("recent", 7usize));
+        assert_eq!(first.label(), Some("Continuar Historia 8"));
+        assert_eq!(last.label(), Some("Continuar Historia 1"));
+        assert!(first.visible() && last.visible());
+        assert!(first.bounds().top() >= w.find("example").bounds().bottom());
+        assert!(last.bounds().bottom() <= w.find("import-story").bounds().top());
+        assert!(w.find("import-story").bounds().bottom() <= w.viewport_size().height);
+        assert_eq!(w.find("example").label(), Some("Abrir ejemplo"));
+        w.click(("forget", 7usize), cx);
+        w.render_frame(cx);
+        assert!(w.try_find(("recent", 7usize)).is_none());
+        assert!(w.find(("recent", 6usize)).visible());
+    })
+    .unwrap();
+    assert!(!dir.path().join("data").exists());
+}
