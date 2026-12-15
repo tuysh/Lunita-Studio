@@ -27,7 +27,7 @@ flowchart LR
 2. `Workspace::edit` modifica un `Draft`. El texto usa un árbol de fragmentos de Ropey. La edición recalcula los inicios de palabra del tramo sustituido y su borde derecho. Los cambios de selección por sí solos no ensucian el archivo.
 3. El editor calcula las líneas del área visible y un margen. Divide los párrafos muy largos en segmentos de presentación de unos 1536 caracteres, ajustando el corte al grafema. No añade saltos al texto. El desplazamiento conserva un ancla de caracteres y un desplazamiento visual.
 4. Tras 500 ms sin otra edición, o al pedir un guardado, `begin_save` produce un lote de cambios y su revisión. Los documentos del lote comparten las partes inalteradas del árbol de texto con el editor. El proceso puede seguir escribiendo.
-5. Una cola de ocho solicitudes por proyecto ejecuta el trabajo en segundo plano, en orden. El adaptador de disco escribe los nodos y cuerpos modificados, las bajas y las instantáneas en una transacción. Hay un único guardado en curso por proyecto.
+5. Una cola de ocho solicitudes por proyecto ejecuta el trabajo en segundo plano, en orden. El adaptador de disco escribe los nodos y cuerpos modificados, las bajas y las instantáneas en una transacción. Hay un único guardado en curso por proyecto. Para textos e instantáneas de al menos 256 KiB se reserva la columna de texto y se escriben los fragmentos de Ropey con un búfer de 64 KiB dentro de esa transacción.
 6. `finish_save` confirma únicamente la revisión enviada. Las ediciones posteriores quedan pendientes. Un fallo conserva el lote en memoria para reintentar o guardar una copia. El cierre y el regreso a Inicio esperan la última revisión, incluso si el autor siguió escribiendo durante el primer guardado.
 
 ## Lectura y memoria

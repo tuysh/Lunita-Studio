@@ -10,7 +10,7 @@ Un proyecto de Lunita Studio es un archivo SQLite. La extensión es `.lun`. Se p
 | `user_version` | `1` |
 | Tipo MIME en Linux | `application/x-lunita-studio` |
 
-El [esquema SQL](../crates/storage/src/schema.sql) y la [codificación de campos](../crates/storage/src/wire.rs) son las referencias de esta versión. La apertura verifica la firma y la versión antes de leer el contenido. Una versión posterior se rechaza. OpenWriting usa otra firma y se convierte por separado.
+El [esquema SQL](../crates/storage/src/schema.sql) y la [codificación de campos](../crates/storage/src/wire.rs) son las referencias de esta versión. La apertura verifica la firma, la codificación UTF-8 de la base y la versión antes de leer el contenido. Una versión posterior se rechaza. OpenWriting usa otra firma y se convierte por separado.
 
 ## Contenido
 

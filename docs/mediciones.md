@@ -130,3 +130,18 @@ Cada proceso hace un pegado inicial y otros veinte en el mismo documento. Todos 
 | 500.000 | 44cd610 | 39,31 | 25,89 | 42,41 | 47,29 | 199,51 | 206,77 |
 
 Se verificaron 252 ciclos entre los dos ejecutables y los dos tamaños. En la segunda versión, el p50 de 50.000 palabras aumentó 2,42 ms y el de 500.000 bajó 1,72 ms. El máximo de RSS de la sesión de 500.000 palabras bajó 4,62 MiB, aunque el RSS al final subió 3,34 MiB. El último paso se conserva para poder rehacerlo. Durante estos veinte ciclos la memoria no creció en proporción al número de pegados. Esta prueba no descarta fugas en sesiones más largas.
+
+## Guardar escenas de gran tamaño
+
+La primera prueba de escritura por fragmentos aún pedía a SQLite que conservase la fila nueva completa para actualizar la anterior mediante `ON CONFLICT DO UPDATE`. Una [segunda variante](https://github.com/tuysh/Lunita-Studio/commit/4063fca) sustituye únicamente la fila de texto. Reserva el número de bytes UTF-8, abre la columna dentro de la misma transacción y la rellena en bloques de 64 KiB. Se aplica a escenas e instantáneas de al menos 256 KiB. La columna sigue siendo de tipo `TEXT` en el formato 1.
+
+Se repitieron las cinco rondas intercaladas con [44cd610](performance/save-44cd610.jsonl) y [4063fca](performance/save-4063fca.jsonl). Estas compilaciones difieren en el guardado, que empieza después de medir el tiempo hasta ver el texto. Los tiempos de verificación también incluyen el pegado y la lectura externa.
+
+| Tamaño | Δ RSS al guardar (MiB) | Pico total de RSS (MiB) | Hasta verificar (ms) |
+| --- | ---: | ---: | ---: |
+| 50.000 LF | 2,13 → 1,98 | 186,40 → 186,40 | 47,30 → 57,06 |
+| 500.000 LF | 12,49 → 9,92 | 197,93 → 193,77 | 71,62 → 84,13 |
+| 500.000 CRLF | 12,44 → 9,87 | 196,28 → 193,38 | 92,60 → 63,38 |
+| 2.000.000 LF | 44,58 → 34,30 | 229,88 → 217,55 | 224,47 → 196,88 |
+
+El ahorro de memoria adicional al guardar fue del 21 % con 500.000 palabras y del 23 % con dos millones. El tiempo hasta verificar subió en dos casos y bajó en otros dos. Se mantuvo la variante por el ahorro de memoria. Una prueba adicional fuerza un fallo al final del lote, comprueba que tanto el texto como las instantáneas anteriores sobreviven y verifica el reintento tras volver a abrir el archivo.
