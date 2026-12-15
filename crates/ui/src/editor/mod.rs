@@ -9,7 +9,7 @@ use gpui_kit::{
 };
 use layout::{Frame, Page, Scroll};
 use lunita_application::{Preferences, Workspace};
-use lunita_domain::{Document, Draft, Id, Mark, Selection};
+use lunita_domain::{Document, Draft, Id, Mark, Selection, Splice};
 pub(crate) use preview::Preview;
 use std::{collections::BTreeMap, ops::Range};
 
@@ -25,7 +25,7 @@ pub(crate) enum Command {
 }
 
 pub(crate) enum Event {
-    Edited,
+    Edited(Option<Splice>),
     Selection,
     Rename,
     Focused,
@@ -38,7 +38,9 @@ pub(crate) struct Editor {
     prefs: Preferences,
     frame: Option<Frame>,
     scroll: Scroll,
-    bookmarks: BTreeMap<Id, Scroll>,
+    selection: Option<Selection>,
+    pub(crate) locked: bool,
+    bookmarks: BTreeMap<Id, (Scroll, Option<Selection>)>,
     marked: Option<Range<usize>>,
     selecting: bool,
     thumb_grab: Option<Pixels>,
@@ -66,6 +68,8 @@ impl Editor {
             frame: None,
             scroll: Scroll::default(),
             bookmarks: BTreeMap::new(),
+            selection: None,
+            locked: false,
             marked: None,
             selecting: false,
             thumb_grab: None,
@@ -73,6 +77,7 @@ impl Editor {
             caption: String::new(),
             title: String::new(),
         };
+        editor.selection = editor.book.read(cx).draft(id).map(Draft::selection);
         editor.heading(cx);
         editor
     }
@@ -104,17 +109,59 @@ impl Editor {
 
     pub fn show(&mut self, id: Id, cx: &mut Context<Self>) {
         if self.id != id {
-            self.bookmarks.insert(self.id, self.scroll);
+            self.bookmarks
+                .insert(self.id, (self.scroll, self.selection));
             self.id = id;
-            self.scroll = self.bookmarks.remove(&id).unwrap_or_default();
+            (self.scroll, self.selection) = self.bookmarks.remove(&id).unwrap_or_default();
             self.frame = None;
             self.marked = None;
             self.desired_x = None;
             self.selecting = false;
             self.thumb_grab = None;
         }
+        self.adopt_selection(cx);
         self.heading(cx);
         cx.notify();
+    }
+    pub(crate) fn duplicate_view(&mut self, source: &Self) {
+        self.scroll = source.scroll;
+        self.selection = source.selection;
+    }
+    pub(crate) fn adopt_selection(&mut self, cx: &mut Context<Self>) {
+        let Some(draft) = self.book.read(cx).draft(self.id) else {
+            return;
+        };
+        let selection = self
+            .selection
+            .unwrap_or_else(|| draft.selection())
+            .clamp(draft.body().len());
+        self.selection = Some(selection);
+        if selection != draft.selection() {
+            self.book
+                .update(cx, |b, _| b.edit(self.id, |d| d.select(selection)));
+        }
+    }
+    pub(crate) fn follow_edit(&mut self, id: Id, change: Option<Splice>, cx: &mut Context<Self>) {
+        let map = |scroll: &mut Scroll, selection: &mut Option<Selection>| {
+            if let Some(edit) = change {
+                scroll.anchor = edit.map(scroll.anchor);
+                *selection = selection.map(|sel| edit.map_selection(sel));
+            }
+        };
+        if id == self.id {
+            map(&mut self.scroll, &mut self.selection);
+            self.marked = None;
+            cx.notify();
+        } else if let Some((scroll, selection)) = self.bookmarks.get_mut(&id) {
+            map(scroll, selection);
+        }
+    }
+    pub(crate) fn reset(&mut self, cx: &mut Context<Self>) {
+        self.scroll = Scroll::default();
+        self.selection = None;
+        self.marked = None;
+        self.frame = None;
+        self.show(self.id, cx);
     }
     pub fn configure(&mut self, p: &Preferences, cx: &mut Context<Self>) {
         if p.font_size != self.prefs.font_size
@@ -129,7 +176,12 @@ impl Editor {
     }
     fn snapshot(&self, cx: &App) -> Option<(Document, Selection)> {
         let draft = self.book.read(cx).draft(self.id)?;
-        Some((draft.body().clone(), draft.selection()))
+        Some((
+            draft.body().clone(),
+            self.selection
+                .unwrap_or_else(|| draft.selection())
+                .clamp(draft.body().len()),
+        ))
     }
 
     fn change(
@@ -138,12 +190,25 @@ impl Editor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let changed = self.book.update(cx, |w, _| w.edit(self.id, edit));
+        let changed = self.book.update(cx, |w, _| {
+            w.edit(self.id, |draft| {
+                if let Some(selection) = self.selection {
+                    draft.select(selection);
+                }
+                edit(draft);
+                self.selection = Some(draft.selection());
+            })
+        });
         self.scroll.reveal = true;
         self.desired_x = None;
         if changed {
             window.notify_text_input_changed(&self.focus);
-            cx.emit(Event::Edited);
+            let delta = self
+                .book
+                .read(cx)
+                .draft(self.id)
+                .and_then(Draft::last_splice);
+            cx.emit(Event::Edited(delta));
         } else {
             window.notify_text_selection_changed(&self.focus);
             cx.emit(Event::Selection);
@@ -158,12 +223,17 @@ impl Editor {
 
     pub fn insert(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.marked = None;
-        self.change(|d| d.insert(text, false), window, cx);
+        if !self.locked {
+            self.change(|d| d.insert(text, false), window, cx);
+        }
     }
 
     pub fn command(&mut self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
         use gpui_kit::ClipboardItem;
         self.focus.focus(window, cx);
+        if self.locked && !matches!(command, Command::SelectAll | Command::Copy) {
+            return;
+        }
         if self.book.read(cx).draft(self.id).is_none() {
             return;
         }
@@ -308,7 +378,7 @@ impl Editor {
                     self.navigate(key, m.shift, m.control, window, cx)
                 }
                 "enter" if !m.control => self.insert("\n", window, cx),
-                "backspace" | "delete" => {
+                "backspace" | "delete" if !self.locked => {
                     self.change(|d| d.erase(key == "delete", m.control), window, cx)
                 }
                 _ => return,
@@ -464,6 +534,7 @@ impl Render for Editor {
                 prefs: self.prefs.clone(),
                 scroll: self.scroll,
             };
+            let locked = self.locked;
             let editor = cx.entity();
             let focus = self.focus.clone();
             region = region.child(
@@ -473,12 +544,14 @@ impl Render for Editor {
                         (page, frame)
                     },
                     move |bounds, (page, frame), w, cx| {
-                        w.handle_input(
-                            &focus,
-                            ElementInputHandler::new(bounds, editor.clone()),
-                            cx,
-                        );
-                        frame.paint(&page, focus.is_focused(w), w, cx);
+                        if !locked {
+                            w.handle_input(
+                                &focus,
+                                ElementInputHandler::new(bounds, editor.clone()),
+                                cx,
+                            );
+                        }
+                        frame.paint(&page, !locked && focus.is_focused(w), w, cx);
                         editor.update(cx, |this, _| {
                             this.scroll = frame.scroll;
                             this.frame = Some(frame);

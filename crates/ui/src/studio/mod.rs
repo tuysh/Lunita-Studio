@@ -1,4 +1,6 @@
 mod binder;
+mod split;
+use split::Split;
 mod chrome;
 mod plan;
 use chrome::Side;
@@ -9,14 +11,13 @@ pub(crate) mod files;
 mod finder;
 mod forms;
 use crate::{
-    editor::{Command, Editor, Event},
+    editor::{Command, Editor},
     theme,
     widgets::*,
 };
 use binder::Binder;
 use files::{Files, Operation};
 use finder::Scope;
-use forms::Field;
 use gpui_kit::{
     App, Entity, Focusable, KeyBinding, Subscription, Task, Window, actions,
     component::{ActiveTheme, Disableable, Selectable, button::Button, v_flex},
@@ -54,12 +55,16 @@ actions!(
         Compile,
         QuickSearch,
         FindText,
-        ReplaceText
+        ReplaceText,
+        ToggleSplit,
+        OtherPane
     ]
 );
 
 pub(super) fn bind(cx: &mut App) {
     cx.bind_keys([
+        KeyBinding::new("ctrl-alt-d", ToggleSplit, Some("Studio")),
+        KeyBinding::new("f8", OtherPane, Some("Studio")),
         KeyBinding::new("ctrl-k", QuickSearch, Some("Studio")),
         KeyBinding::new("ctrl-f", FindText, Some("Studio")),
         KeyBinding::new("ctrl-h", ReplaceText, Some("Studio")),
@@ -112,6 +117,7 @@ pub(super) struct Studio {
     library: SharedLibrary,
     path: PathBuf,
     editor: Entity<Editor>,
+    split: Option<Split>,
     binder: Binder,
     inspector: Inspector,
     plan: Plan,
@@ -147,16 +153,7 @@ impl Studio {
         let editor = cx.new(|cx| Editor::new(book.clone(), prefs.clone(), cx));
         let binder = Binder::new(book.read(cx), cx);
         let inspector = Inspector::new(&book, false, window, cx);
-        let sub = cx.subscribe_in(&editor, window, |this, _, event, w, cx| match event {
-            Event::Edited => this.changed(w, cx),
-            Event::Rename => {
-                let id = this.book.read(cx).selected();
-                if !id.is_root() {
-                    this.prompt(Field::Rename(id), w, cx)
-                }
-            }
-            Event::Focused | Event::Selection => cx.notify(),
-        });
+        let hooks = Self::track_editor(&editor, window, cx);
         editor.focus_handle(cx).focus(window, cx);
         let mut view = Self {
             book,
@@ -170,7 +167,8 @@ impl Studio {
             library,
             path,
             prefs,
-            _subscriptions: vec![sub],
+            _subscriptions: hooks,
+            split: None,
             save_timer: None,
             closing: false,
             load_task: None,
@@ -258,6 +256,15 @@ impl Studio {
         let Ok(request) = self.book.update(cx, |b, _| b.select(id)) else {
             return;
         };
+        if self.split.as_ref().is_some_and(|p| {
+            self.book
+                .read(cx)
+                .project()
+                .node(p.other.read(cx).id)
+                .is_none()
+        }) {
+            self.stop_split(w, cx);
+        }
         self.binder.reveal(id, self.book.read(cx));
         self.sync_inspector(w, cx);
         self.editor.update(cx, |e, cx| e.show(id, cx));
@@ -272,6 +279,14 @@ impl Studio {
                 let result = io.run(move |repo| repo.load(id)).await;
                 _ = this.update_in(cx, |s, w, cx| {
                     if !s.book.read(cx).is_current(load) {
+                        if let Some(split) = &s.split
+                            && split.other.read(cx).id == id
+                            && let Ok(body) = result
+                        {
+                            s.book.update(cx, |b, _| b.load_pinned(id, body));
+                            split.other.update(cx, |e, cx| e.show(id, cx));
+                            cx.notify();
+                        }
                         return;
                     }
                     match result {
@@ -312,11 +327,7 @@ impl Studio {
         }
     }
     fn toggle_theme(&mut self, cx: &mut Context<Self>) {
-        self.prefs.dark = !self.prefs.dark;
-        theme::apply(&self.prefs, cx);
-        self.editor.update(cx, |e, cx| e.configure(&self.prefs, cx));
-        self.save_preferences(cx);
-        cx.notify();
+        self.preference(cx, |p| p.dark = !p.dark);
     }
     fn composition(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         self.focus_mode = !self.focus_mode;
@@ -335,11 +346,12 @@ impl Studio {
         let draft = self.book.read(cx).current();
         let selected =
             matches!(command,Command::Toggle(mark) if draft.is_some_and(|d|d.style().has(mark)));
-        let disabled = draft.is_none_or(|d| match command {
-            Command::Undo => !d.has_undo(),
-            Command::Redo => !d.has_redo(),
-            _ => false,
-        });
+        let disabled = self.editor.read(cx).locked
+            || draft.is_none_or(|d| match command {
+                Command::Undo => !d.has_undo(),
+                Command::Redo => !d.has_redo(),
+                _ => false,
+            });
         tool(id, id, label)
             .selected(selected)
             .disabled(disabled)
@@ -359,6 +371,8 @@ impl Render for Studio {
             .text_color(cx.theme().foreground)
             .font_family(theme::UI)
             .key_context("Studio")
+            .on_action(cx.listener(|s, _: &ToggleSplit, w, cx| s.toggle_split(w, cx)))
+            .on_action(cx.listener(|s, _: &OtherPane, w, cx| s.switch_pane(w, cx)))
             .on_action(cx.listener(|s, _: &QuickSearch, w, cx| s.find(Scope::Project, w, cx)))
             .on_action(cx.listener(|s, _: &FindText, w, cx| s.find(Scope::Scene, w, cx)))
             .on_action(cx.listener(|s, _: &ReplaceText, w, cx| s.find(Scope::Replace, w, cx)))

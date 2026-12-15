@@ -207,7 +207,12 @@ impl Studio {
                     _ = weak.update(cx, |s, cx| {
                         match s.book.update(cx, |b, _| b.restore_version(id, old.clone())) {
                             Ok(()) => {
-                                s.editor.update(cx, |e, cx| e.show(id, cx));
+                                s.editor.update(cx, |e, cx| e.reset(cx));
+                                if let Some(p) = &s.split
+                                    && p.other.read(cx).id == id
+                                {
+                                    p.other.update(cx, |e, cx| e.reset(cx));
+                                }
                                 s.save(w, cx);
                             }
                             Err(e) => s.notice = Some(e.to_string()),

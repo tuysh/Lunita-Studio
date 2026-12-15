@@ -146,3 +146,39 @@ fn composing_undo_restores_original_selection_once() {
     draft.redo();
     assert_eq!(draft.body().text(), "Vera al 海");
 }
+
+#[test]
+fn independent_cursor_tracks_typing_formatting_undo_and_redo() {
+    let mut d = Draft::new(Document::from("Un mar azul"));
+    let mut bookmark = Selection {
+        anchor: 7,
+        head: 11,
+    };
+    d.select(Selection::caret(3));
+    for ch in ["s", "ú", "p", "e", "r"] {
+        d.insert(ch, true);
+        bookmark = d.last_splice().unwrap().map_selection(bookmark);
+    }
+    assert_eq!(d.body().slice(bookmark.range()), "azul");
+    d.undo();
+    bookmark = d.last_splice().unwrap().map_selection(bookmark);
+    assert_eq!(
+        bookmark,
+        Selection {
+            anchor: 7,
+            head: 11
+        }
+    );
+    d.redo();
+    bookmark = d.last_splice().unwrap().map_selection(bookmark);
+    assert_eq!(d.body().slice(bookmark.range()), "azul");
+    d.select(Selection { anchor: 1, head: 6 });
+    d.toggle(Mark::Italic);
+    assert!(d.last_splice().is_none());
+    d.undo();
+    assert!(d.last_splice().is_none());
+    d.compose(0..2, "v", false);
+    d.compose(0..1, "Vera", true);
+    d.undo();
+    assert_eq!(d.last_splice().unwrap().map(10), 8);
+}

@@ -5,7 +5,7 @@ use gpui_kit::{
     Animation, AnimationExt as _, AnyElement, Div, Focusable, FontWeight, Window,
     component::{
         ActiveTheme, Disableable, Selectable,
-        button::{Button, ButtonCustomVariant, ButtonVariants},
+        button::{Button, ButtonVariants},
         h_flex,
         menu::{DropdownMenu, PopupMenuItem},
         v_flex,
@@ -90,6 +90,9 @@ impl Studio {
             theme::apply(&self.prefs, cx);
         }
         self.editor.update(cx, |e, cx| e.configure(&self.prefs, cx));
+        if let Some(split) = &self.split {
+            split.other.update(cx, |e, cx| e.configure(&self.prefs, cx));
+        }
         self.save_preferences(cx);
         cx.notify();
     }
@@ -109,31 +112,9 @@ impl Studio {
             .bg(t.muted);
         for (i, (mode, symbol, label)) in Mode::ALL.into_iter().enumerate() {
             let selected = mode == self.plan.mode;
-            let style = ButtonCustomVariant::new(cx)
-                .color(if selected { t.primary } else { t.transparent })
-                .foreground(if selected {
-                    t.primary_foreground
-                } else {
-                    t.muted_foreground
-                })
-                .hover(if selected {
-                    t.primary_hover
-                } else {
-                    t.list_hover
-                })
-                .hover_foreground(if selected {
-                    t.primary_foreground
-                } else {
-                    t.primary
-                })
-                .active(if selected {
-                    t.primary_active
-                } else {
-                    t.sidebar_accent
-                })
-                .shadow(false);
             let control = Button::new(("mode", i))
-                .custom(style)
+                .when(selected, |b| b.primary())
+                .when(!selected, |b| b.ghost())
                 .icon(icon(symbol))
                 .accessibility_label(label)
                 .when(labels, |b| b.label(label))
@@ -393,7 +374,18 @@ impl Studio {
             })
             .when(width > 27., |v| v.child(rule(cx)).child(self.spacing(cx)))
             .child(div().flex_1())
-            .when(width > 44., |v| v.child(div().w(rems(4.125))))
+            .when(width > 29., |v| {
+                v.child(
+                    h_flex()
+                        .justify_end()
+                        .w(rems(if width > 44. { 4.125 } else { 2. }))
+                        .child(
+                            tool("split", "columns-2", "Dividir editor · Ctrl+Alt+D")
+                                .selected(self.split.is_some())
+                                .on_click(cx.listener(|s, _, w, cx| s.toggle_split(w, cx))),
+                        ),
+                )
+            })
             .into_any_element()
     }
 
@@ -493,7 +485,7 @@ impl Studio {
             v_flex()
                 .size_full()
                 .when(!self.focus_mode, |v| v.child(self.toolbar(width, cx)))
-                .child(div().flex_1().min_h_0().child(self.editor.clone()))
+                .child(div().flex_1().min_h_0().child(self.manuscripts(width, cx)))
                 .when(!self.focus_mode, |v| {
                     v.child(self.footer(width, w.viewport_size().width / w.rem_size() <= 72., cx))
                 })

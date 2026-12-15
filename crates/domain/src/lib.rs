@@ -5,7 +5,7 @@ mod find;
 pub use find::Pattern;
 
 pub use document::{Document, InvalidSpan, Mark, Span, Style};
-pub use draft::{Draft, Selection};
+pub use draft::{Draft, Selection, Splice};
 
 mod project;
 pub use project::{Details, Id, Kind, Location, Node, Project, Status, TreeError};

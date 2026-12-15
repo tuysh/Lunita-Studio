@@ -35,8 +35,62 @@ struct State {
     pending: Option<Style>,
 }
 
+/// A replacement in character coordinates. An inactive view can follow
+/// changes without diffing or copying the document.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Splice {
+    start: usize,
+    removed: usize,
+    inserted: usize,
+}
+impl Splice {
+    fn new(range: Range<usize>, inserted: usize) -> Self {
+        Self {
+            start: range.start,
+            removed: range.len(),
+            inserted,
+        }
+    }
+    fn inverse(self) -> Self {
+        Self {
+            removed: self.inserted,
+            inserted: self.removed,
+            ..self
+        }
+    }
+    // Joined typing is contiguous. Preedit replaces the previous candidate.
+    fn then(self, next: Self) -> Self {
+        let start = self.start.min(next.start);
+        let end = self.start
+            + self.removed
+            + (next.start + next.removed).saturating_sub(self.start + self.inserted);
+        let new_end = next.start
+            + next.inserted
+            + (self.start + self.inserted).saturating_sub(next.start + next.removed);
+        Self {
+            start,
+            removed: end - start,
+            inserted: new_end - start,
+        }
+    }
+    pub fn map(self, at: usize) -> usize {
+        if at <= self.start {
+            at
+        } else {
+            self.start + self.inserted + at.saturating_sub(self.start + self.removed)
+        }
+    }
+    pub fn map_selection(self, sel: Selection) -> Selection {
+        Selection {
+            anchor: self.map(sel.anchor),
+            head: self.map(sel.head),
+        }
+    }
+}
+
 #[derive(Debug)]
 struct Step {
+    splice: Option<Splice>,
     before: State,
     cost: usize,
 }
@@ -49,6 +103,7 @@ pub struct Draft {
     redo: Vec<Step>,
     cost: usize,
     join_typing: bool,
+    last_splice: Option<Splice>,
     revision: u64,
 }
 
@@ -104,7 +159,12 @@ impl Draft {
         }
     }
 
-    fn checkpoint(&mut self, changed: usize, join: bool) {
+    pub fn last_splice(&self) -> Option<Splice> {
+        self.last_splice
+    }
+
+    fn checkpoint(&mut self, changed: usize, join: bool, splice: Option<Splice>) {
+        self.last_splice = splice;
         self.revision += 1;
         self.cost -= self.redo.iter().map(|step| step.cost).sum::<usize>();
         self.redo.clear();
@@ -112,12 +172,16 @@ impl Draft {
             && self.join_typing
             && let Some(step) = self.undo.back_mut()
         {
+            if let (Some(old), Some(new)) = (step.splice, splice) {
+                step.splice = Some(old.then(new));
+            }
             step.cost += changed;
             self.cost += changed;
         } else {
             let cost = changed + std::mem::size_of_val(self.body().spans());
             self.undo.push_back(Step {
                 before: self.current.clone(),
+                splice,
                 cost,
             });
             self.cost += cost;
@@ -143,7 +207,7 @@ impl Draft {
                 .runs(range.clone())
                 .iter()
                 .any(|s| !s.style().has(mark));
-            self.checkpoint(0, false);
+            self.checkpoint(0, false, None);
             self.current.body.format(range, mark, on);
         }
     }
@@ -160,7 +224,11 @@ impl Draft {
             && selection.is_empty()
             && text.len() <= 4
             && !text.chars().any(char::is_whitespace);
-        self.checkpoint(cost, join);
+        self.checkpoint(
+            cost,
+            join,
+            Some(Splice::new(selection.clone(), text.chars().count())),
+        );
         let end = self.current.body.replace(selection, text, style);
         self.current.selected = Selection::caret(end);
     }
@@ -177,7 +245,11 @@ impl Draft {
         let style = self.style();
         let cost = self.body().byte(range.end) - self.body().byte(range.start) + text.len();
         self.join_typing = continuing;
-        self.checkpoint(cost, continuing);
+        self.checkpoint(
+            cost,
+            continuing,
+            Some(Splice::new(range.clone(), text.chars().count())),
+        );
         self.join_typing = false;
         let end = self.current.body.replace(range, text, style);
         self.current.selected = Selection::caret(end);
@@ -197,7 +269,11 @@ impl Draft {
         if head == to {
             return;
         }
-        self.checkpoint(self.body().byte(head).abs_diff(self.body().byte(to)), false);
+        self.checkpoint(
+            self.body().byte(head).abs_diff(self.body().byte(to)),
+            false,
+            Some(Splice::new(head.min(to)..head.max(to), 0)),
+        );
         let start = head.min(to);
         self.current
             .body
@@ -207,7 +283,11 @@ impl Draft {
     }
 
     pub fn restore(&mut self, body: Document) {
-        self.checkpoint(self.body().bytes() + body.bytes(), false);
+        self.checkpoint(
+            self.body().bytes() + body.bytes(),
+            false,
+            Some(Splice::new(0..self.body().len(), body.len())),
+        );
         self.current = State {
             body,
             ..Default::default()
@@ -216,6 +296,8 @@ impl Draft {
 
     fn swap(&mut self, mut step: Step) -> Step {
         std::mem::swap(&mut self.current, &mut step.before);
+        step.splice = step.splice.map(Splice::inverse);
+        self.last_splice = step.splice;
         self.revision += 1;
         self.join_typing = false;
         step
