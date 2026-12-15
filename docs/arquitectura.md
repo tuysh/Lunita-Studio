@@ -34,13 +34,21 @@ flowchart LR
 
 Al abrir un archivo se leen la estructura del árbol, los metadatos, las notas y sinopsis y el cuerpo activo. La carga de otro cuerpo se identifica por documento y turno de selección. Una respuesta tardía nunca sustituye al documento actual. En el panel de referencia solo se admite para su propio identificador.
 
-En Fichas y Esquema se conservan las filas por revisión del árbol, raíz y vista. Cambiar la selección actualiza el Inspector con los metadatos. Cuando falta el texto, se aplaza la petición del cuerpo hasta que se necesita, por ejemplo al editar, dividir la vista o capturar una instantánea. Una selección posterior sustituye la petición pendiente.
+[Fichas](../crates/ui/src/studio/plan/cards.rs) genera filas con encabezados para grupos consecutivos del mismo padre y conserva el orden de lectura. El tablero dibuja las filas visibles y un margen. [Esquema](../crates/ui/src/studio/plan/outline.rs) mantiene su propio conjunto de carpetas plegadas. Las filas se reutilizan mientras se conserven la revisión estructural, la raíz, el modo y los pliegues. El ancho disponible decide cuántas fichas entran en una fila.
+
+El Inspector se actualiza con los metadatos de la selección. Cuando falta el texto, se aplaza la petición del cuerpo hasta que se necesita, por ejemplo al editar, dividir la vista o capturar una instantánea. Una selección posterior sustituye la petición pendiente. Al abrir el archivo, el adaptador SQLite lee los recuentos de versiones por documento usando el índice. La sesión actualiza el contador al confirmar el lote de guardado. Consultar el historial de una escena carga la lista de versiones. El texto de una instantánea se lee al compararla.
 
 El presupuesto actual de caché es de **8 MiB estimados o 64 documentos**. Se expulsan primero los borradores limpios menos recientes. La selección actual, las escenas visibles y las ediciones pendientes están protegidas y pueden exceder el presupuesto. Este presupuesto se aplica exclusivamente a la caché de borradores. El proceso completo incluye también la ventana, los tipos de letra, las bibliotecas y el controlador gráfico. Consulta [las mediciones de Linux](mediciones.md).
 
 El historial de edición se conserva mientras el borrador permanece en la caché. Se limita a 200 pasos y unos 8 MiB por borrador, con al menos el último paso, aunque sea un pegado mayor. Las instantáneas nombradas sí se conservan al cerrar el archivo.
 
 En modo dividido los paneles usan el mismo documento y mantienen selecciones independientes. Los cambios de longitud remapean las posiciones del otro panel. En escritura continua se colocan escenas contiguas en el mismo lienzo. Cada escena mantiene su identidad y su propio historial.
+
+## Estructura y recuentos
+
+- El dominio calcula los totales de cada carpeta en un recorrido de abajo arriba. Las palabras incluyen su texto propio y el de sus descendientes. Una meta explícita sustituye la suma de objetivos internos en ese nivel. La pertenencia a la compilación se evalúa al exportar.
+- `Workspace::section` conserva los totales hasta que cambia el número de palabras, una meta o la estructura. `Workspace::scene_number` enumera los documentos de texto del manuscrito en orden de lectura. Su índice solo se reconstruye si cambia el árbol. Plegar una parte o modificar una nota conserva ambos cálculos.
+- La interfaz calcula el espacio para la ilustración con el número de filas desplegadas del árbol y el alto disponible. El desplazamiento de la lista no cambia ese espacio. El formato de millares se aplica al presentar las cifras y el diálogo de metas admite los espacios de agrupación.
 
 ## Incorporar funciones
 

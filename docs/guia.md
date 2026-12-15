@@ -1,49 +1,69 @@
 # Una primera sesión con Lunita Studio
 
-Abre **La última marea** desde Inicio o pulsa **Ctrl+E**. El ejemplo se guarda en tu equipo y conserva tus cambios. Puedes probar el flujo completo sin abrir tu propio manuscrito.
+Abre **La última marea** desde Inicio o pulsa **Ctrl+E**. Si ya tienes proyectos recientes, elige **Abrir ejemplo** junto a la lista. El ejemplo se guarda en tu equipo y conserva tus cambios. Puedes probar el flujo completo sin abrir tu propio manuscrito.
 
 ## Cambia el orden de dos escenas
 
-1. Busca *El faro dormido* en el panel **Proyecto**. A la derecha, el **Inspector** reúne la sinopsis y las notas de la escena. Si está oculto, pulsa F7.
-2. Pulsa **Ctrl+2** para abrir **Fichas**. Lee la sinopsis de *La casa azul* y arrástrala a otra posición. También puedes seleccionar una escena y pulsar Ctrl+Mayús+↑ o Ctrl+Mayús+↓.
+1. Busca *El faro dormido* en el panel **Proyecto**. A la derecha, haz clic en **Sinopsis** o **Notas** para escribir en el **Inspector**. Si está oculto, pulsa F7.
+2. Pulsa **Ctrl+2** para abrir **Fichas**. Los encabezados separan las partes del libro. Lee la sinopsis de *La casa azul* y arrástrala a otra posición. También puedes seleccionar una escena y pulsar Ctrl+Mayús+↑ o Ctrl+Mayús+↓.
 3. Pulsa **Ctrl+3** para ver el resultado en el **Esquema**. Allí puedes comparar las palabras y las metas de varias escenas. Al volver con **Ctrl+1** encontrarás la escena que hayas elegido.
 4. Para deshacer el movimiento en el árbol, pulsa F6 y luego Ctrl+Z. Cuando el cursor está en el texto, Ctrl+Z deshace una edición de esa escena.
 
-![Esquema de La última marea con El faro dormido seleccionado](img/esquema.png)
+![Fichas de las ocho escenas agrupadas en tres partes](img/fichas.png)
 
-Las carpetas también admiten texto. Guarda fichas de personajes, ideas y referencias en **Investigación**. Si retiras una escena, la encontrarás en **Papelera**. Abre su menú con el botón derecho y elige **Restaurar** para recuperarla.
+## Comprueba el peso de una parte
+
+En **Esquema**, pulsa la flecha de *Parte I · La isla*. Aunque pliegues la carpeta, seguirás viendo las **583 palabras** que suman sus cinco escenas en el ejemplo original. Las flechas izquierda y derecha del teclado pliegan y despliegan una carpeta seleccionada. El botón de doble flecha de la cabecera lo hace con todas. El árbol de Proyecto conserva su propia disposición.
+
+La columna **Palabras** incluye el texto de la carpeta y de sus descendientes. **Meta** suma los objetivos de su contenido. Si escribes una meta propia para esa carpeta, Lunita usa ese valor al calcular el objetivo de la parte. Ponlo a cero para volver a sumar las metas de sus hijos. La meta general del manuscrito se define por separado al pie del árbol.
+
+![Esquema con sinopsis, palabras y metas por parte](img/esquema.png)
+
+Al desplegar más carpetas, el faro deja sitio a las filas del árbol. Vuelve a aparecer si hay espacio. Guarda fichas de personajes, ideas y referencias en **Investigación**. Si retiras una escena, la encontrarás en **Papelera**. Abre su menú con el botón derecho y elige **Restaurar** para recuperarla.
 
 ## Lee una transición y escribe sin distracciones
+
+El menú **Vista** de la barra superior reúne las opciones de lectura y los paneles. En ventanas estrechas se identifica con el icono de una ventana dividida. La barra junto al texto se reserva para navegar y dar formato.
+
+![Menú Vista con escritura continua, editor dividido, concentración y paneles](img/vista.png)
 
 Abre *El faro dormido* y pulsa **F5**. Desplázate hasta *La casa azul* para leer la transición. La estrella señala el cambio de escena. Al hacer clic en el texto de la siguiente, el Inspector pasa a mostrar sus notas. Cada escena conserva su propio historial.
 
 ![Dos escenas consecutivas separadas por una estrella](img/continuo.png)
 
-Pulsa **F11** para ocultar los controles. Con **Esc** vuelves a la disposición anterior. Si prefieres mantener la línea de escritura cerca del centro, abre **Preferencias** y activa **Máquina de escribir**. En ese menú también puedes reducir el movimiento y ampliar la interfaz.
+Pulsa **F11** para ocultar los paneles y la barra de formato. Con **Salir · F11** o **Esc** vuelves a la disposición anterior. Si prefieres mantener la línea de escritura cerca del centro, abre **Preferencias** y activa **Máquina de escribir**. En ese menú también puedes activar **Tema oscuro**, reducir el movimiento y ampliar la interfaz hasta el 200 %.
 
 ![Escritura sin paneles en el tema oscuro de Lunita](img/concentracion.png)
 
 ## Consulta una referencia mientras escribes
 
-Pulsa **Ctrl+Alt+D** para dividir el editor. Aparecerá la misma escena en dos paneles. Abre *Mapa de la isla* desde **Investigación** en uno de ellos. Su candado permite dejarlo en modo de lectura. Cambia de panel con **F8** o haciendo clic en el texto.
+Elige **Vista → Editor dividido** o pulsa **Ctrl+Alt+D**. Si el atajo oculta las ventanas en tu sistema, pulsa **F1** en Lunita para asignar otro. Aparecerá la misma escena en dos paneles. Abre *Mapa de la isla* desde **Investigación** en uno de ellos. Su candado permite dejarlo en modo de lectura. Cambia de panel con **F8** o haciendo clic en el texto.
 
 ![Dos paneles del editor en modo oscuro](img/division.png)
 
-La vista dividida y la escritura continua se alternan. Activar una cierra la otra. Si ambos paneles muestran la misma escena, comparten el texto y mantienen el cursor y el desplazamiento por separado. El recuento inferior corresponde al panel activo. Selecciona un fragmento para ver su extensión.
+La vista dividida y la escritura continua se alternan. Activar una cierra la otra. Si ambos paneles muestran la misma escena, comparten el texto y mantienen el cursor y el desplazamiento por separado. La cabecera activa está resaltada. El número de panel junto al recuento inferior coincide con el de la cabecera y, si hay espacio, aparece el nombre de la escena. Selecciona un fragmento para ver su extensión.
 
 ![Selección de 28 palabras en una escena de 246, con recuento en el pie de la ventana](img/seleccion.png)
 
 ## Ensaya un final distinto
 
-1. Abre una escena, pulsa **F9**, elige **Nueva instantánea** y ponle un nombre como *Antes de cambiar el final*.
+1. Abre una escena, haz clic en el reloj del Inspector o pulsa **F9**, elige **Nueva instantánea** y ponle un nombre como *Antes de cambiar el final*.
 2. Reescribe el último párrafo. Para encontrar una palabra en esta escena usa **Ctrl+F**. Para reemplazar una coincidencia usa **Ctrl+H**. **Ctrl+K** busca también en otros documentos.
 3. Vuelve a **F9** y elige la instantánea. El diálogo presenta a la izquierda el texto actual y a la derecha el anterior. Puedes cancelar o elegir **Restaurar instantánea**. Lunita conserva la versión desplazada como *Antes de restaurar*.
+
+El número junto al reloj indica las instantáneas guardadas de la escena actual.
+
+![Historial de El faro dormido con la primera instantánea lista para comparar](img/historial.png)
 
 ## Guarda una copia y vuelve mañana
 
 Desde el menú del proyecto elige **Guardar una copia** o pulsa **Ctrl+Mayús+S**. Usa un archivo nuevo, preferiblemente en otro disco. Las instantáneas viven dentro del mismo `.lun`, así que conviene mantener también esa copia independiente.
 
-El indicador **Guardado** confirma la última revisión. Si aparece un error, deja abierta la ventana. Puedes reintentar el guardado o escribir una copia en otra ubicación. Para volver a Inicio, pulsa la luna de la esquina superior izquierda o **Ctrl+Mayús+W**. El proyecto quedará en **Recientes**. La cruz de la lista solo retira el acceso directo.
+El indicador **Guardado** confirma la última revisión. Si aparece un error, deja abierta la ventana. Puedes reintentar el guardado o escribir una copia en otra ubicación. Para volver a Inicio, pulsa la luna de la esquina superior izquierda o **Ctrl+Mayús+W**. El proyecto quedará en **Recientes**. La cruz de cada fila solo retira el acceso directo.
+
+![Inicio con ocho proyectos recientes y el enlace Abrir ejemplo](img/recientes.png)
+
+Para cerrar la aplicación usa la **X de la ventana**, **Salir de Lunita** en el menú del proyecto o **Ctrl+Q**. Lunita espera a que se guarden los cambios pendientes. La posición de los controles de ventana depende del escritorio de Linux.
 
 ## Crea tu propia historia
 

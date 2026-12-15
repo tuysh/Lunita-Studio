@@ -2,7 +2,7 @@
 
 Un editor de escritorio en español para planear, escribir y revisar historias en Linux. Cada proyecto es un archivo local `.lun`. Puedes trabajar sin conexión.
 
-[Descargas para Linux](https://github.com/tuysh/Lunita-Studio/releases) · [Instalación](packaging/linux/LEEME.md) · [Rendimiento](docs/mediciones.md)
+[Descargas para Linux](https://github.com/tuysh/Lunita-Studio/releases/latest) · [Instalación](packaging/linux/LEEME.md) · [Rendimiento](docs/mediciones.md)
 
 ![La última marea abierta en el editor de Lunita Studio](docs/img/escritura.png)
 
@@ -10,16 +10,16 @@ Un editor de escritorio en español para planear, escribir y revisar historias e
 
 Elige **Nueva historia** y escribe un título. Decide dónde guardar el archivo y si prefieres empezar en blanco, con una novela o con un relato de tres escenas. Puedes cambiar toda la estructura después.
 
-**Abrir historia** recupera un proyecto de Lunita. Desde **Recientes** puedes volver al punto donde dejaste el cursor. Si quieres probar la aplicación primero, abre *La última marea*. Es una historia de ejemplo que puedes editar. La [guía de la primera sesión](docs/guia.md) explica cómo reordenar escenas, consultar referencias y probar otro final.
+**Abrir historia** recupera un proyecto de Lunita. Desde [**Recientes**](docs/img/recientes.png) puedes volver al punto donde dejaste el cursor en tus últimas ocho historias. Si quieres probar la aplicación primero, abre *La última marea* con Ctrl+E. Es una historia de ejemplo que puedes editar. La [guía de la primera sesión](docs/guia.md) explica cómo reordenar escenas, consultar referencias y probar otro final.
 
 ![Pantalla de inicio de Lunita con el atajo a la historia de ejemplo](docs/img/inicio.png)
 
 ## Del esquema a la última revisión
 
-- **Organiza** las escenas en el árbol del proyecto. Las carpetas también admiten texto. Arrastra un capítulo o usa el teclado para cambiar su posición. Guarda el material de referencia en Investigación.
-- **Planifica** en Fichas y Esquema. Las dos vistas comparten la selección y el orden con el editor. En el Inspector puedes anotar la sinopsis, el estado, la etiqueta y la meta de cada escena.
-- **Escribe** con una escena a la vista, recorre varias en un texto continuo o abre un segundo panel para consultar otra parte del proyecto. Al seleccionar un fragmento, el pie del editor muestra el recuento de la selección. El modo de concentración oculta los controles y devuelve el espacio al texto.
-- **Revisa** con el buscador o captura una instantánea antes de cambiar una escena. Al restaurar una versión anterior, Lunita conserva la versión que reemplazas.
+- **Organiza** escenas, carpetas y referencias en el árbol del proyecto. El faro se repliega cuando hace falta espacio para más filas.
+- **Planifica** con las fichas agrupadas por parte. En [Esquema](docs/img/esquema.png) puedes plegar una carpeta y seguir viendo las palabras y la meta del conjunto. Las escenas conservan el mismo orden en las tres vistas.
+- **Escribe** en una escena, recorre el libro en continuo o abre dos paneles desde [Vista](docs/img/vista.png). El pie identifica el panel activo y cuenta las palabras de la escena o de la selección. **Concentración** deja el texto en primer plano.
+- **Revisa** la sinopsis y las notas en el Inspector. El reloj muestra cuántas [instantáneas](docs/img/historial.png) tiene cada escena. Al recuperar una versión anterior, Lunita conserva la versión que reemplazas.
 
 | Fichas | Dos escenas en modo oscuro |
 | --- | --- |
@@ -35,13 +35,15 @@ Elige **Nueva historia** y escribe un título. Decide dónde guardar el archivo 
 | Activar la escritura continua | F5 |
 | Dividir el editor o cambiar de panel | Ctrl+Alt+D o F8 |
 | Ver el Inspector o las instantáneas | F7 o F9 |
-| Entrar en concentración | F11 |
+| Activar o desactivar concentración | F11 (Esc también permite salir) |
+| Cambiar el tema claro u oscuro | Ctrl+Mayús+L |
 | Volver a Inicio | Ctrl+Mayús+W |
+| Salir de Lunita | Ctrl+Q |
 | Consultar y personalizar los atajos | F1 |
 
 ## Archivos y compatibilidad
 
-Esta es una versión inicial. Conserva una copia independiente de tus manuscritos. El guardado automático se activa al hacer una pausa de medio segundo, al cambiar de ventana o cada diez segundos si sigues escribiendo. **Guardar una copia** permite elegir otro archivo sin interrumpir la edición del original.
+Lunita 1.1.0 abre los archivos `.lun` de la versión 1.0.0. Conserva una copia independiente de tus manuscritos. El guardado automático se activa al hacer una pausa de medio segundo, al cambiar de ventana o cada diez segundos si sigues escribiendo. **Guardar una copia** permite elegir otro archivo sin interrumpir la edición del original.
 
 **Importar manuscrito** crea un proyecto independiente a partir de TXT, RTF, OpenWriting o un proyecto descomprimido de Scrivener. La conversión desde Scrivener es parcial y experimental. Se ha probado con datos sintéticos. Lee los [formatos admitidos y los límites de conversión](docs/formato-lun.md) antes de importar. Los archivos adjuntos se quedan en el original.
 
@@ -68,8 +70,8 @@ Si falla el controlador Vulkan, usa **Abrir con OpenGL** en el menú contextual 
 
 ```sh
 python3 scripts/package_linux.py
-python3 scripts/package_linux.py --release --tag v1.0.0
-python3 scripts/verify_linux.py --tag v1.0.0 --smoke
+python3 scripts/package_linux.py --release --tag v1.1.0
+python3 scripts/verify_linux.py --tag v1.1.0 --smoke
 ```
 
 El primer comando crea un archivo `.tar.gz` para la arquitectura del equipo. El segundo crea AppImage, RPM y DEB para Linux x86-64 en `dist/` con sus sumas SHA-256. El tercero verifica los paquetes y los ejecuta en pantallas virtuales. En Ubuntu se necesitan `curl`, `dpkg-dev`, `rpm`, `cpio`, `desktop-file-utils`, `shared-mime-info` y las [dependencias de las pruebas gráficas](docs/mediciones.md). La [guía de publicación](docs/publicacion.md) explica el ensayo en GitHub Actions y la publicación automática al subir una etiqueta.
