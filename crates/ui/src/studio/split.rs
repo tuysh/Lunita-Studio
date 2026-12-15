@@ -59,6 +59,9 @@ impl Studio {
                 Event::Cross(landing) => s.cross(*landing, w, cx),
                 Event::Visible(ids) => s.visible_scenes(ids, cx),
                 Event::Edited(delta) => {
+                    if s.focus_mode && s.editor == *source {
+                        s.controls_hidden = true;
+                    }
                     if let Some(p) = &s.split {
                         let peer = if p.other == *source {
                             &s.editor

@@ -117,6 +117,7 @@ pub(super) struct Studio {
     jump: Option<finder::Destination>,
     closing: bool,
     focus_mode: bool,
+    controls_hidden: bool,
     files: Files,
     notice: Option<String>,
 }
@@ -185,6 +186,7 @@ impl Studio {
             split_on_load: false,
             jump: None,
             focus_mode: false,
+            controls_hidden: false,
             files: Files::default(),
             notice: None,
         };
@@ -276,6 +278,9 @@ impl Studio {
                     return;
                 }
                 let failed = result.is_err();
+                if failed {
+                    s.controls_hidden = false;
+                }
                 book.update(cx, |b, _| b.finish_save(revision, result));
                 if !failed && captured && s.inspector.history {
                     s.read_versions(w, cx);
@@ -410,6 +415,7 @@ impl Studio {
     }
     fn composition(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         self.focus_mode = !self.focus_mode;
+        self.controls_hidden = false;
         self.split_on_load = false;
         if self.focus_mode {
             self.load_selected(w, cx);
@@ -460,6 +466,20 @@ impl Render for Studio {
             .text_color(cx.theme().foreground)
             .font_family(theme::UI)
             .key_context("Studio")
+            .when(self.focus_mode && self.controls_hidden, |v| {
+                v.on_mouse_move(cx.listener(|s, _, _, cx| {
+                    s.controls_hidden = false;
+                    cx.notify();
+                }))
+                .capture_key_down(cx.listener(
+                    |s, event: &gpui_kit::KeyDownEvent, _, cx| {
+                        if event.keystroke.key == "tab" {
+                            s.controls_hidden = false;
+                            cx.notify();
+                        }
+                    },
+                ))
+            })
             .on_action(cx.listener(|s, _: &ShowKeys, w, cx| s.shortcuts(w, cx)))
             .on_action(cx.listener(|s, _: &ShowVersions, w, cx| s.show_versions(w, cx)))
             .on_mouse_up(

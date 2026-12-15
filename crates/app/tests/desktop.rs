@@ -954,3 +954,58 @@ fn expanding_the_tree_reclaims_the_illustration_space_without_resizing(cx: &mut 
     })
     .unwrap();
 }
+
+#[gpui_kit::test]
+fn focus_mode_fades_after_an_edit_without_moving_the_page(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let library = Arc::new(LocalLibrary::new(
+        dir.path().join("config"),
+        dir.path().join("data"),
+        dir.path().into(),
+    ));
+    let path = library.example().unwrap().path;
+    cx.update(gpui_kit::init);
+    let window = cx.open_window(size(px(1280.), px(850.)), |w, cx: &mut Context<Root>| {
+        let desktop = Desktop::open(library, Some(path), w, cx);
+        Root::new(desktop, w, cx)
+    });
+    cx.run_until_parked();
+    cx.simulate_window_decorations_change(
+        window.into(),
+        gpui_kit::Decorations::Client {
+            tiling: gpui_kit::Tiling::default(),
+        },
+    );
+    let strip = cx
+        .update_window(window.into(), |_, w, cx| {
+            w.render_frame(cx);
+            w.press("f11", cx);
+            assert!(w.find("escape").visible());
+            assert!(w.find("close").visible());
+            let strip = w.find("focus-strip").bounds();
+            w.press("right", cx);
+            assert!(w.find("escape").visible());
+            w.input("Vera", cx);
+            w.render_frame(cx);
+            strip
+        })
+        .unwrap();
+    cx.run_until_parked();
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(275));
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        assert_eq!(w.find("focus-strip").bounds(), strip);
+        assert!(w.try_find("escape").is_none());
+        assert!(w.try_find("close").is_none());
+        w.hover("focus-strip", cx);
+        w.render_frame(cx);
+        assert!(w.find("escape").visible());
+        assert!(w.find("close").visible());
+        assert_eq!(w.find("focus-strip").bounds(), strip);
+        w.press("escape", cx);
+        assert!(w.find("view").visible());
+    })
+    .unwrap();
+}

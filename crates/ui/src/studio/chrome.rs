@@ -249,22 +249,48 @@ impl Studio {
             .border_color(t.border)
             .on_close_window(cx.listener(|s, _, w, cx| s.quit(w, cx)));
         if self.focus_mode {
-            return bar
+            // Keep the page fixed while writing. At the end of the fade the
+            // buttons leave the focus and hit-test trees as well as the screen.
+            let hidden =
+                self.controls_hidden && !matches!(self.book.read(cx).state(), SaveState::Error(_));
+            let strip = div()
+                .id("focus-strip")
+                .role(Role::Group)
+                .aria_label("Concentración")
+                .test_support()
                 .h(rems(2.85))
-                .border_b_0()
-                .child(div().flex_1())
-                .child(
-                    div().mr_3().child(
-                        Button::new("escape")
-                            .outline()
-                            .icon(icon("minimize"))
-                            .label(self.exit_focus_label())
-                            .accessibility_label("Salir de concentración")
-                            .tooltip("Salir de concentración · Esc")
-                            .on_click(cx.listener(|s, _, w, cx| s.composition(w, cx))),
-                    ),
-                )
-                .into_any_element();
+                .w_full()
+                .flex_none();
+            if hidden && self.prefs.reduced_motion {
+                return strip.into_any_element();
+            }
+            let controls = bar.h(rems(2.85)).border_b_0().child(div().flex_1()).child(
+                div().mr_3().child(
+                    Button::new("escape")
+                        .outline()
+                        .icon(icon("minimize"))
+                        .label(self.exit_focus_label())
+                        .accessibility_label("Salir de concentración")
+                        .tooltip("Salir de concentración · Esc")
+                        .on_click(cx.listener(|s, _, w, cx| s.composition(w, cx))),
+                ),
+            );
+            if self.prefs.reduced_motion {
+                return strip.child(controls).into_any_element();
+            }
+            let animated = div().size_full().child(controls).with_animation(
+                if hidden { "focus-hide" } else { "focus-show" },
+                Animation::new(Duration::from_millis(if hidden { 185 } else { 120 }))
+                    .with_easing(ease_out_quint()),
+                move |v, t| {
+                    if hidden && t >= 1. {
+                        div().size_full()
+                    } else {
+                        v.opacity(if hidden { 1. - t } else { t })
+                    }
+                },
+            );
+            return strip.child(animated).into_any_element();
         }
         let content = h_flex()
             .flex_1()
