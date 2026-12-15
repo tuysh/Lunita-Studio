@@ -19,14 +19,22 @@ def smoke(executable, case, tmp):
     """Use a new private display, clipboard, HOME and project for each format."""
     env = dict(os.environ, LUNITA_PRIVATE_XVFB="1", XDG_RUNTIME_DIR=str(tmp),
                APPIMAGE_EXTRACT_AND_RUN="1")
-    sp.run(["xvfb-run", "-a", "-s", "-screen 0 1440x900x24", "python3",
+    lavapipe = next(Path("/usr/share/vulkan/icd.d").glob("lvp_icd*.json"), None)
+    if lavapipe and not env.get("VK_DRIVER_FILES"):
+        # Jammy's loader uses the older name. Avoid trying the host GPU first.
+        env.update(VK_DRIVER_FILES=str(lavapipe), VK_ICD_FILENAMES=str(lavapipe))
+    env.update(GPUI_X11_SCALE_FACTOR="1", PYTHONUNBUFFERED="1")
+    env.pop("WAYLAND_DISPLAY", None)
+    env.pop("WAYLAND_SOCKET", None)
+    print(f"Starting {executable.name} on Xvfb for {case}", flush=True)
+    sp.run(["xvfb-run", "-a", "-e", "/dev/stderr", "-s", "-screen 0 1440x900x24", "python3",
             ROOT / "scripts/measure_linux.py", executable,
             "--runs", "1", "--idle", "0", "--cases", case],
-           check=True, timeout=120, env=env, stdout=sp.DEVNULL)
+           check=True, timeout=120, env=env)
     print(f"{executable.name}: {case} OK", flush=True)
 
 
-def verify(directory, tag, graphical):
+def verify(directory, tag, graphical, reference=None):
     require(re.fullmatch(r"v\d+\.\d+\.\d+", tag), f"Expected a release tag, got {tag!r}")
     version = tag[1:]
     deb = directory / f"{NAME}_{version}_amd64.deb"
@@ -59,7 +67,9 @@ def verify(directory, tag, graphical):
         require(output(app / "AppRun", "--version", cwd=tmp) == wanted, "Broken AppRun")
         require((app / ".DirIcon").is_file(), "Missing AppImage icon")
         sp.run(["desktop-file-validate", app / f"{APP_ID}.desktop"], check=True)
-        reference = checksum(Path(os.getenv("CARGO_TARGET_DIR", ROOT / "target")) / "release" / NAME)
+        if reference is None:
+            reference = checksum(Path(os.getenv("CARGO_TARGET_DIR", ROOT / "target")) / "release" / NAME)
+        require(re.fullmatch(r"[0-9a-f]{64}", reference), "Invalid executable SHA-256")
         for base in [debroot, rpmroot, app]:
             exe = base / "usr/bin" / NAME
             require(reference == checksum(exe), f"Unexpected binary in {base.name}")
@@ -84,5 +94,6 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, default=DIST)
     parser.add_argument("--tag", required=True)
     parser.add_argument("--smoke", action="store_true", help="launch all formats on private Xvfb displays")
+    parser.add_argument("--reference-sha256", help="compiled executable hash from a separate build job")
     args = parser.parse_args()
-    verify(args.output.resolve(), args.tag, args.smoke)
+    verify(args.output.resolve(), args.tag, args.smoke, args.reference_sha256)

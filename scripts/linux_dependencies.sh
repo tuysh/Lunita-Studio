@@ -6,9 +6,15 @@ deps=(
   libx11-dev libxcb1-dev libxcb-xkb-dev libxkbcommon-dev libxkbcommon-x11-dev
   libwayland-dev libasound2-dev libvulkan-dev fonts-dejavu-core
 )
-if [[ ${1:-} == release ]]; then
-  deps+=(dpkg-dev rpm cpio desktop-file-utils shared-mime-info file
-         mesa-vulkan-drivers xvfb xauth xdotool xclip libxtst6)
-fi
+case ${1:-} in
+  release)
+    deps+=(dpkg-dev rpm rpm2cpio cpio desktop-file-utils shared-mime-info file)
+    ;;
+  smoke)
+    deps=(rpm rpm2cpio cpio desktop-file-utils shared-mime-info
+          libvulkan1 libfontconfig1 libxkbcommon-x11-0 libxcb1 fonts-dejavu-core
+          mesa-vulkan-drivers xvfb xauth xdotool xclip libxtst6)
+    ;;
+esac
 sudo apt-get update
 sudo apt-get install -y --no-install-recommends "${deps[@]}"

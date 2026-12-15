@@ -26,7 +26,7 @@ jobs:
     uses: ./.github/workflows/checks.yml
 
   linux:
-    name: Compilar, empaquetar y abrir AppImage, RPM y DEB
+    name: Compilar y comparar AppImage, RPM y DEB
     runs-on: ubuntu-22.04
     timeout-minutes: 60
     env:
@@ -36,6 +36,7 @@ jobs:
     outputs:
       tag: ${{ steps.version.outputs.tag }}
       commit: ${{ steps.version.outputs.commit }}
+      binary_sha: ${{ steps.binary.outputs.sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -61,11 +62,13 @@ jobs:
         env:
           TAG: ${{ steps.version.outputs.tag }}
         run: python3 scripts/package_linux.py --release --tag "$TAG"
-      - name: Verificar binarios, integración de escritorio y arranque con Xvfb
+      - name: Verificar ejecutables y metadatos antes de transferirlos
+        id: binary
         env:
           TAG: ${{ steps.version.outputs.tag }}
         run: |
-          python3 scripts/verify_linux.py --tag "$TAG" --smoke
+          python3 scripts/verify_linux.py --tag "$TAG"
+          echo "sha256=$(sha256sum target/release/lunita-studio | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           cp packaging/linux/RELEASE.md dist/
       - name: Guardar los tres paquetes verificados
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -76,9 +79,36 @@ jobs:
           compression-level: 0
           retention-days: 7
 
+  smoke:
+    name: Abrir los tres paquetes en ${{ matrix.os }}
+    needs: linux
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lunita-linux-x86_64
+          path: dist
+      - name: Dependencias gráficas para la prueba
+        run: bash scripts/linux_dependencies.sh smoke
+      - name: Verificar la copia recibida y probar en Xvfb con Mesa
+        env:
+          TAG: ${{ needs.linux.outputs.tag }}
+          BINARY_SHA: ${{ needs.linux.outputs.binary_sha }}
+        run: |
+          chmod +x dist/*.AppImage
+          python3 scripts/verify_linux.py --tag "$TAG" --reference-sha256 "$BINARY_SHA" --smoke
+
   release:
     name: Publicar en GitHub Releases
-    needs: [checks, linux]
+    needs: [checks, linux, smoke]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
