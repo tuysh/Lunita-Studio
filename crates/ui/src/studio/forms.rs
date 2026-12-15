@@ -1,5 +1,6 @@
 //! Small forms share the native dialog's focus scope and cancellation behavior.
 use super::Studio;
+use crate::widgets::number;
 use gpui_kit::{
     App, Window,
     component::{
@@ -38,14 +39,14 @@ impl Studio {
                 "Renombrar",
             ),
             Field::ProjectName => ("Nombre del proyecto", p.title().to_owned(), "Renombrar"),
-            Field::BookGoal => ("Meta del manuscrito", p.goal().to_string(), "Guardar"),
+            Field::BookGoal => ("Meta del manuscrito", number(p.goal() as usize), "Guardar"),
             Field::Goal(id) => (
                 if p.node(id).unwrap().is_folder() {
                     "Meta de la carpeta"
                 } else {
                     "Meta de la escena"
                 },
-                p.node(id).unwrap().details.goal.to_string(),
+                number(p.node(id).unwrap().details.goal as usize),
                 "Guardar",
             ),
             Field::Tag(id) => (

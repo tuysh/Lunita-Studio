@@ -1,7 +1,6 @@
 //! Keep the outline's folds independent of binder navigation. A folded
 //! section still reports the totals of its entire subtree.
 use super::{Studio, status_dot};
-use crate::studio::selection::word_label;
 use crate::{theme, widgets::*};
 use gpui_kit::{
     AnyElement, App, Entity, FontWeight, Role, TestSupportExt as _, Window,

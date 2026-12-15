@@ -330,7 +330,7 @@ impl Studio {
             format!(
                 "{}  ·  {}",
                 scene_count(section.scenes),
-                super::selection::word_label(section.words)
+                word_label(section.words)
             )
         } else {
             scene_count(section.scenes)

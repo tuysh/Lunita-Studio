@@ -43,6 +43,7 @@ pub struct Workspace {
     captures: Vec<(u64, Capture)>,
     snapshot_counts: BTreeMap<Id, usize>,
     sections: OnceCell<BTreeMap<Id, SectionTotals>>,
+    scene_numbers: OnceCell<BTreeMap<Id, usize>>,
     tree_revision: u64,
     revision: u64,
     durable: u64,
@@ -74,6 +75,7 @@ impl Workspace {
             captures: vec![],
             snapshot_counts: BTreeMap::new(),
             sections: OnceCell::new(),
+            scene_numbers: OnceCell::new(),
             tree_revision: 0,
             revision: 0,
             durable: 0,
@@ -98,6 +100,22 @@ impl Workspace {
         }
         self.sections
             .get_or_init(|| self.project.section_totals())
+            .get(&id)
+            .copied()
+    }
+    /// One-based manuscript order, shared by every writing pane. A move
+    /// changes numbering, while editing prose or folding a part does not.
+    pub fn scene_number(&self, id: Id) -> Option<usize> {
+        self.scene_numbers
+            .get_or_init(|| {
+                self.project
+                    .rows(Id::MANUSCRIPT, |_| true)
+                    .into_iter()
+                    .filter(|(id, _)| !self.project.node(*id).unwrap().is_folder())
+                    .enumerate()
+                    .map(|(index, (id, _))| (id, index + 1))
+                    .collect()
+            })
             .get(&id)
             .copied()
     }
@@ -215,6 +233,7 @@ impl Workspace {
     fn tree_changed(&mut self, ids: &[Id]) {
         self.touch(ids);
         self.tree_revision = self.revision;
+        self.scene_numbers.take();
         self.sections.take();
     }
     /// Selection-only changes never schedule a write or a full recount.

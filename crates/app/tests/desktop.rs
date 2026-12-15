@@ -860,3 +860,54 @@ fn a_full_recent_list_fits_the_start_page_without_opening_any_story(cx: &mut Tes
     .unwrap();
     assert!(!dir.path().join("data").exists());
 }
+
+#[gpui_kit::test]
+fn expanding_the_tree_reclaims_the_illustration_space_without_resizing(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let library = Arc::new(LocalLibrary::new(
+        dir.path().join("config"),
+        dir.path().join("data"),
+        dir.path().into(),
+    ));
+    let opened = library.example().unwrap();
+    let item = |name: &str| {
+        opened
+            .project
+            .nodes()
+            .find(|n| n.title == name)
+            .unwrap()
+            .id
+            .get()
+    };
+    let folders = [
+        item("Parte II · La deriva"),
+        item("Parte III · El regreso"),
+        item("Personajes"),
+    ];
+    let last = item("Papelera");
+    let path = opened.path.clone();
+    drop(opened);
+    cx.update(gpui_kit::init);
+    let window = cx.open_window(size(px(1440.), px(928.)), |w, cx: &mut Context<Root>| {
+        let desktop = Desktop::open(library, Some(path), w, cx);
+        Root::new(desktop, w, cx)
+    });
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        assert!(w.find("sidebar-art").visible());
+        for id in folders {
+            w.click(("expand", id), cx);
+            w.render_frame(cx);
+            assert_eq!(w.find(("tree-item", id)).expanded(), Some(true));
+        }
+        assert!(w.try_find("sidebar-art").is_none());
+        let trash = w.find(("tree-item", last));
+        assert!(trash.visible());
+        assert!(trash.bounds().bottom() <= w.find("book-goal").bounds().top());
+        w.click(("expand", folders[2]), cx);
+        w.render_frame(cx);
+        assert!(w.find("sidebar-art").visible());
+    })
+    .unwrap();
+}

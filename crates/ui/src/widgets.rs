@@ -51,6 +51,30 @@ pub fn number(n: usize) -> String {
     result
 }
 
+pub fn scene_number(ordinal: usize) -> String {
+    if ordinal < 10 {
+        format!("0{ordinal}")
+    } else {
+        number(ordinal)
+    }
+}
+
+pub fn word_label(count: usize) -> String {
+    if count == 1 {
+        "1 palabra".into()
+    } else {
+        format!("{} palabras", number(count))
+    }
+}
+
+pub fn word_progress(words: usize, goal: usize) -> String {
+    if goal == 0 {
+        word_label(words)
+    } else {
+        format!("{} de {}", number(words), word_label(goal))
+    }
+}
+
 /// Client-side shadows are outside the usable area on untiled desktops.
 pub fn content_bounds(w: &gpui_kit::Window) -> gpui_kit::Bounds<gpui_kit::Pixels> {
     let pad = gpui_kit::component::window_paddings(w);
@@ -95,7 +119,20 @@ pub fn tiny() -> gpui_kit::Rems {
 
 #[cfg(test)]
 mod tests {
-    use super::number;
+    use super::{number, scene_number, word_progress};
+
+    #[test]
+    fn manuscript_labels_share_units_and_grouping() {
+        assert_eq!(word_progress(1, 0), "1 palabra");
+        assert_eq!(word_progress(0, 1), "0 de 1 palabra");
+        assert_eq!(
+            word_progress(2301, 60000),
+            "2\u{202f}301 de 60\u{202f}000 palabras"
+        );
+        assert_eq!(scene_number(9), "09");
+        assert_eq!(scene_number(10), "10");
+        assert_eq!(scene_number(1822), "1\u{202f}822");
+    }
 
     #[test]
     fn grouping_never_splits_a_number_between_lines() {

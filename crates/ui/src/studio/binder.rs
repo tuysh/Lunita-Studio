@@ -420,7 +420,11 @@ impl Studio {
             .items_center()
             .justify_center()
             .when(!node.children.is_empty(), |el| {
-                el.cursor_pointer()
+                let action = if open { "Plegar" } else { "Desplegar" };
+                el.role(Role::Button)
+                    .aria_expanded(open)
+                    .aria_label(format!("{action} {}", node.title))
+                    .cursor_pointer()
                     .rounded_sm()
                     .hover(|d| d.bg(t.primary.opacity(0.12)))
                     .child(
@@ -435,7 +439,8 @@ impl Studio {
                         cx.stop_propagation();
                         _ = toggle.update(cx, |s, cx| s.toggle_folder(id, cx));
                     })
-            });
+            })
+            .test_support();
         let visual = h_flex()
             .id(("tree-item", id.get()))
             .role(Role::TreeItem)
@@ -534,11 +539,7 @@ impl Studio {
         let words = p.words();
         let goal = p.goal();
         let progress = words as f32 / (goal.max(1) as f32);
-        let summary = if goal > 0 {
-            format!("{} de {} palabras", number(words), number(goal as usize))
-        } else {
-            format!("{} palabras", number(words))
-        };
+        let summary = word_progress(words, goal as usize);
         v_flex()
             .h_full()
             .w_full()
@@ -593,6 +594,7 @@ impl Studio {
                 v.child(
                     v_flex()
                         .id("book-goal")
+                        .test_support()
                         .role(Role::Button)
                         .aria_label(format!("Meta del manuscrito · {summary}"))
                         .flex_none()
@@ -619,6 +621,7 @@ impl Studio {
                 v.child(
                     v_flex()
                         .id("book-goal")
+                        .test_support()
                         .flex_none()
                         .mx_3()
                         .my_2()
@@ -637,13 +640,10 @@ impl Studio {
                                 .child(icon("target").text_color(t.primary))
                                 .child("Meta del manuscrito")
                                 .child(div().flex_1())
-                                .when(goal > 0 && width > 15., |e| {
-                                    e.child(
-                                        div()
-                                            .text_color(t.primary)
-                                            .text_size(tiny())
-                                            .child(format!("{:.0} %", 100. * progress)),
-                                    )
+                                .when(goal > 0 && width > 15. && progress < 10., |e| {
+                                    e.child(div().text_color(t.primary).text_size(tiny()).child(
+                                        format!("{} %", number((100. * progress).round() as usize)),
+                                    ))
                                 }),
                         )
                         .when(goal > 0, |e| e.child(meter(progress, cx)))

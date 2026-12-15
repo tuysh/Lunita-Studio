@@ -3,7 +3,7 @@ use super::{
     Studio,
     panels::{Panels, Side},
     plan::Mode,
-    selection::{character_label, word_label},
+    selection::character_label,
 };
 use crate::{editor::Command, theme, widgets::*};
 use gpui_kit::{

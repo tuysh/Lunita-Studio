@@ -1,7 +1,7 @@
 //! Show the active pane's selection without flattening the document or
 //! recounting the same selection on every frame.
 use super::{Studio, plan::Mode};
-use crate::widgets::number;
+use crate::widgets::{number, word_label};
 use gpui_kit::{Task, prelude::*};
 use lunita_domain::Id;
 use std::{ops::Range, time::Duration};
@@ -17,14 +17,6 @@ pub(super) struct SelectionStats {
     key: Key,
     words: Option<usize>,
     _count: Option<Task<()>>,
-}
-
-pub(super) fn word_label(count: usize) -> String {
-    if count == 1 {
-        "1 palabra".into()
-    } else {
-        format!("{} palabras", number(count))
-    }
 }
 
 pub(super) fn character_label(count: usize) -> String {

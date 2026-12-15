@@ -171,7 +171,7 @@ impl Studio {
         };
         let summary = format!(
             "La versión actual se conservará en «Antes de restaurar». Cambio de {sign}{}.",
-            super::selection::word_label(diff)
+            word_label(diff)
         );
         let left = cx.new(|_| Preview::new(current, self.prefs.clone(), title.clone(), "ACTUAL"));
         let right = cx.new(|_| Preview::new(old.clone(), self.prefs.clone(), title, "INSTANTÁNEA"));
@@ -252,7 +252,7 @@ impl Studio {
                         .gap_0p5().text_sm().cursor_pointer().hover(|el|el.bg(cx.theme().list_hover))
                         .child(div().truncate().font_weight(FontWeight::MEDIUM).child(record.name.clone()))
                         .child(div().text_size(tiny()).text_color(cx.theme().muted_foreground).child(date))
-                        .child(div().text_size(tiny()).text_color(cx.theme().primary).child(format!("{} palabras · Comparar",number(record.words))))
+                        .child(div().text_size(tiny()).text_color(cx.theme().primary).child(format!("{} · Comparar",word_label(record.words))))
                         .on_click(move|_,w,cx|{_=weak.update(cx,|s,cx|s.compare(version,w,cx));}))
                 }).collect::<Vec<_>>()
             }).flex_1().min_h_0().w_full()).into_any_element()
@@ -451,7 +451,7 @@ impl Studio {
                             .text_size(tiny())
                             .text_color(t.muted_foreground)
                             .child(if goal > 0 {
-                                format!("{} de {} palabras", number(words), number(goal))
+                                word_progress(words, goal)
                             } else {
                                 "Definir una meta".into()
                             }),
@@ -461,7 +461,7 @@ impl Studio {
                             div()
                                 .text_size(tiny())
                                 .text_color(t.muted_foreground)
-                                .child("Suma de las metas interiores"),
+                                .child("Suma de las metas de esta sección"),
                         )
                     })
                     .on_click(cx.listener(move |s, _, w, cx| s.prompt(goal_field, w, cx))),

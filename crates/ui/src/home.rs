@@ -187,19 +187,7 @@ impl Desktop {
         );
         let detail = place.map_or_else(
             || "Proyecto de Lunita".to_owned(),
-            |b| {
-                if b.goal > 0 {
-                    format!(
-                        "{} de {} palabras",
-                        number(b.words),
-                        number(b.goal as usize)
-                    )
-                } else if b.words == 1 {
-                    "1 palabra".into()
-                } else {
-                    format!("{} palabras", number(b.words))
-                }
-            },
+            |b| word_progress(b.words, b.goal as usize),
         );
         let path_label = path.display().to_string();
         let remove = path.clone();

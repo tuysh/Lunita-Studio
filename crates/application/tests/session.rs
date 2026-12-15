@@ -152,3 +152,22 @@ fn section_totals_follow_edits_moves_and_undo_without_rebuilding_the_view_for_no
     assert_eq!(w.section(part).unwrap().words, 0);
     assert!(w.section(a).is_none());
 }
+
+#[test]
+fn scene_numbers_use_manuscript_order_across_folders_and_follow_moves() {
+    let (mut w, a, b) = story();
+    let part = w
+        .add(Id::MANUSCRIPT, Kind::Folder, "Primera parte")
+        .unwrap();
+    let c = w.add(part, Kind::Text, "Dentro").unwrap();
+    assert_eq!(w.scene_number(part), None);
+    assert_eq!(w.scene_number(c), Some(3));
+    w.relocate(a, Location::end(part)).unwrap();
+    assert_eq!(w.scene_number(b), Some(1));
+    assert_eq!(w.scene_number(c), Some(2));
+    assert_eq!(w.scene_number(a), Some(3));
+    w.relocate(part, Location::end(Id::RESEARCH)).unwrap();
+    assert_eq!(w.scene_number(a), None);
+    w.undo_move().unwrap();
+    assert_eq!(w.scene_number(a), Some(3));
+}

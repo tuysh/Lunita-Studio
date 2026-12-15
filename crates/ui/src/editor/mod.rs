@@ -55,6 +55,7 @@ pub(crate) struct Editor {
     desired_x: Option<Pixels>,
     caption: String,
     title: String,
+    heading_revision: u64,
 }
 
 impl EventEmitter<Event> for Editor {}
@@ -85,6 +86,7 @@ impl Editor {
             desired_x: None,
             caption: String::new(),
             title: String::new(),
+            heading_revision: 0,
         };
         editor.selection = editor.book.read(cx).draft(id).map(Draft::selection);
         editor.heading(cx);
@@ -92,7 +94,9 @@ impl Editor {
     }
 
     fn heading(&mut self, cx: &App) {
-        let project = self.book.read(cx).project();
+        let book = self.book.read(cx);
+        self.heading_revision = book.tree_revision();
+        let project = book.project();
         let Some(n) = project.node(self.id) else {
             return;
         };
@@ -103,13 +107,12 @@ impl Editor {
             "INVESTIGACIÓN".to_owned()
         } else if project.root(self.id) == Some(Id::TRASH) {
             "PAPELERA".to_owned()
-        } else if n.title.starts_with("Capítulo ") {
+        } else if n.title.starts_with("Capítulo ") || n.title.starts_with("Escena ") {
             "MANUSCRITO".to_owned()
+        } else if let Some(ordinal) = book.scene_number(self.id) {
+            format!("ESCENA {}", crate::widgets::scene_number(ordinal))
         } else {
-            format!(
-                "ESCENA {:02}",
-                project.location(self.id).map_or(1, |l| l.index + 1)
-            )
+            "MANUSCRITO".to_owned()
         };
         self.caption = caption
             .chars()
@@ -564,6 +567,16 @@ impl Editor {
 
 impl Render for Editor {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Reordering or renaming in the other pane can change this caption.
+        let book = self.book.read(cx);
+        if self.heading_revision != book.tree_revision()
+            || book
+                .project()
+                .node(self.id)
+                .is_some_and(|n| n.title != self.title)
+        {
+            self.heading(cx);
+        }
         let mut region = div()
             .id("manuscript")
             .role(Role::MultilineTextInput)

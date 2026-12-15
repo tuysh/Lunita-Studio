@@ -300,9 +300,9 @@ impl Render for Finder {
                                 let t = cx.theme();
                                 let excerpt = if hit.preview.trim().is_empty() {
                                     format!(
-                                        "{} · {} palabras",
+                                        "{} · {}",
                                         node.details.status.label(),
-                                        number(node.words)
+                                        word_label(node.words)
                                     )
                                 } else {
                                     hit.preview.clone()

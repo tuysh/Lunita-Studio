@@ -1,7 +1,7 @@
 //! A group starts on a new row, without reordering interleaved scenes or
 //! building a widget for every scene in the book.
 use super::{Plan, Studio, scene_count, status_dot};
-use crate::{studio::selection::word_label, theme, widgets::*};
+use crate::{theme, widgets::*};
 use gpui_kit::{
     AnyElement, App, Entity, FontWeight, ListAlignment, ListOffset, ListState, Pixels, Role,
     TestSupportExt as _,
@@ -302,11 +302,11 @@ impl Studio {
                     .gap_2()
                     .text_size(tiny())
                     .text_color(t.muted_foreground)
-                    .child(div().font_weight(FontWeight::MEDIUM).child(if index < 9 {
-                        format!("0{}", index + 1)
-                    } else {
-                        number(index + 1)
-                    }))
+                    .child(
+                        div()
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(scene_number(index + 1)),
+                    )
                     .child(div().flex_1())
                     .child(
                         h_flex()
