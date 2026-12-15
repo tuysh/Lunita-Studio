@@ -403,7 +403,7 @@ impl Finder {
 impl Studio {
     pub(super) fn find(&self, scope: Scope, w: &mut Window, cx: &mut Context<Self>) {
         let b = self.book.read(cx);
-        let scope = if b.selected() == Id::TRASH {
+        let scope = if super::trash::list_view(b) {
             Scope::Project
         } else if self.in_trash(cx) && scope == Scope::Replace {
             Scope::Scene

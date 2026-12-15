@@ -34,6 +34,22 @@ fn small_text_remains_legible_on_editor_surfaces_in_both_themes(cx: &mut TestApp
             let card = t.background.blend(t.primary.opacity(0.055));
             for (name, text, surface) in [
                 ("editor", t.foreground, t.background),
+                ("confirm purge", t.button_danger_foreground, t.button_danger),
+                (
+                    "confirm purge hover",
+                    t.button_danger_foreground,
+                    t.button_danger_hover,
+                ),
+                (
+                    "confirm purge pressed",
+                    t.button_danger_foreground,
+                    t.button_danger_active,
+                ),
+                (
+                    "empty trash",
+                    t.danger,
+                    t.background.blend(t.danger.opacity(0.1)),
+                ),
                 ("added passage", t.foreground, added),
                 ("removed passage", t.foreground, removed),
                 ("added key", added_ink, added),

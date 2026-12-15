@@ -373,7 +373,9 @@ impl Studio {
         self.editor.update(cx, |e, cx| e.show(id, cx));
         self.focus_content(w, cx);
         if trash {
-            if id != Id::TRASH || self.book.read(cx).has_trash_document() {
+            if !trash::list_view(self.book.read(cx))
+                || (id == Id::TRASH && self.book.read(cx).has_trash_document())
+            {
                 self.load_selected(w, cx);
             }
         } else if self.plan.mode == Mode::Write || self.focus_mode || self.inspector.history {

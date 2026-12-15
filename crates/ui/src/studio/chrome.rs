@@ -39,7 +39,7 @@ const FORMATS: [(Mark, &str, &str, &str); 5] = [
 
 impl Studio {
     pub(super) fn focus_content(&self, w: &mut Window, cx: &mut Context<Self>) {
-        if self.book.read(cx).selected() == lunita_domain::Id::TRASH {
+        if super::trash::list_view(self.book.read(cx)) {
             self.trash.focus.focus(w, cx);
         } else if self.in_trash(cx) || self.plan.mode == Mode::Write || self.focus_mode {
             self.editor.focus_handle(cx).focus(w, cx);
