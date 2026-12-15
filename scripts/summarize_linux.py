@@ -47,7 +47,7 @@ def show(path):
         groups[trial["case"]].append(trial)
 
     print(f"## {path.name}\n")
-    resources, pastes, timings, home, warm = [], [], [], [], []
+    resources, pastes, timings, home, warm, planning = [], [], [], [], [], []
     for case, trials in groups.items():
         value = reduce(trials)
         if case == "home":
@@ -67,6 +67,10 @@ def show(path):
             pastes.append([case, value("paste_ms"), value("verified_ms"),
                            value("paste_peak") if "paste_peak" in trials[0] else "—",
                            value("extra_rss"), value("after.peak")])
+        elif case.startswith(("outline-", "cards-")):
+            planning.append([case, value("switch.n"), value("switch.p50_ms"), value("switch.p95_ms"),
+                             value("plan_start.rss"), value("after_roundtrips.0.rss"),
+                             value("after_roundtrips.1.rss"), value("logical_read_mib")])
         elif case.startswith("scenes-") or case == "typing":
             switches = "switch" in trials[0]
             name = "switch" if switches else "typing"
@@ -80,6 +84,8 @@ def show(path):
     table(["Caso", "Repeticiones", "Primero (ms)", "p50 (ms)", "p95 (ms)",
            "Verificado p50 (ms)", "RSS inicial guardado (MiB)", "RSS tras deshacer (MiB)",
            "Pico (MiB)"], warm)
+    table(["Caso", "Cambios", "p50 (ms)", "p95 (ms)", "RSS inicio (MiB)",
+           "RSS vuelta 1 (MiB)", "RSS vuelta 2 (MiB)", "Lecturas lógicas (MiB)"], planning)
     table(["Caso", "Pulsaciones", "p50 (ms)", "p95 (ms)", "RSS vuelta 1 (MiB)", "RSS vuelta 2 (MiB)"], timings)
     table(["Caso", "Procesos", "Ilustración (ms)", "RSS (MiB)", "PSS (MiB)", "Editor 1 (MiB)",
            "Editor 5 (MiB)", "Inicio 5 (MiB)"], home)

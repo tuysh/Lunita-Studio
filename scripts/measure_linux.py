@@ -27,20 +27,23 @@ def manuscript(count, width):
     return "\n".join(" ".join(words[i:i + width]) for i in range(0, count, width))
 
 
-def fixture(path, count, inert_mib=0, long=False):
+def fixture(path, count, inert_mib=0, long=False, planning=False):
     # Version 1 fixture, independent from the UI and production disk adapter.
     db = sqlite3.connect(path)
     db.executescript((ROOT / "crates/storage/src/schema.sql").read_text())
     db.execute("INSERT INTO project VALUES(1,'Muestra',0,?,4)", (count + 4,))
     sample = manuscript(50_000 if long else 120, 100)
+    chapter = manuscript(50_000, 100) if planning else None
     for key in range(1, count + 4):
         folder = key <= 3
         title = ["", "Manuscrito", "Investigación", "Papelera"][key] if folder else f"Escena {key-3:04}"
-        text = "" if folder else f"{key-3:04} · {sample}"
+        body = chapter if planning and key <= 104 else sample
+        text = "" if folder else f"{key-3:04} · {body}"
+        synopsis = f"Escena {key-3:04}" if planning and not folder else ""
         if not folder and count == 1 and not long:
             text = "Original."
         node = dict(parent=None if folder else 1, children=list(range(4, count+4)) if key == 1 else [],
-                    folder=folder, title=title, original=None, status=1, label="", synopsis="", notes="",
+                    folder=folder, title=title, original=None, status=1, label="", synopsis=synopsis, notes="",
                     goal=0, compile=True, words=len(text.split()) - int(" · " in text), characters=len(text))
         db.execute("INSERT INTO nodes VALUES(?,?)", (key, json.dumps(node)))
         db.execute("INSERT INTO bodies VALUES(?,?,'[]')", (key, text))
@@ -95,7 +98,7 @@ class Display:
         if not self.handle:
             raise RuntimeError("XOpenDisplay failed")
         self.codes = {}
-        for name in ["Control_L", "v", "z", "s", "q", "a", "x", "e", "Next", "Prior", "Home", "End"]:
+        for name in ["Control_L", "v", "z", "s", "q", "a", "x", "e", "1", "2", "3", "Next", "Prior", "Home", "End"]:
             self.codes[name] = self.x.XKeysymToKeycode(self.handle, self.x.XStringToKeysym(name.encode()))
 
     def key(self, name, ctrl=True):
@@ -155,12 +158,12 @@ def locate(display, home=False):
 INK = bytes(int(i < 160) for i in range(256))
 
 
-def verify(path, expected):
+def verify(path, expected, item=4):
     deadline = NOW()+7
     db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
     try:
         while NOW()<deadline:
-            row = db.execute("SELECT text FROM bodies WHERE id=4").fetchone()
+            row = db.execute("SELECT text FROM bodies WHERE id=?", (item,)).fetchone()
             if row and row[0] == expected:
                 return
             time.sleep(.01)
@@ -217,18 +220,49 @@ def repeated_paste(display, path, pid, text):
                 last=proc_memory(pid), exact=True, undo=True)
 
 
-def travel(display, pid, count):
-    # Document numbers are part of the first line. Wait for the new body, not a toolbar change.
+def travel(display, pid, count, box=(389, 272, 75, 39)):
+    # Wait for the unique document number in the text or the inspector.
+    first = display.region(box)
     times = []
     memory = []
     for _ in range(2):
         for direction in ["Next", "Prior"]:
             for _ in range(min(count-1, 100)):
-                times.append(display.timed_key((389, 272, 75, 39), direction))
+                times.append(display.timed_key(box, direction))
                 time.sleep(.012)
         time.sleep(.25)
+        if display.region(box) != first:
+            raise AssertionError("Navigation did not return to the first document")
         memory.append(proc_memory(pid))
     return dict(switch=percentiles(times), after_roundtrips=memory)
+
+
+def logical_reads(pid):
+    # rchar counts logical reads, including page-cache hits and unrelated descriptors.
+    fields = dict(line.split(": ") for line in Path(f"/proc/{pid}/io").read_text().splitlines())
+    return int(fields["rchar"])
+
+
+def plan(display, path, pid, count, cards):
+    display.key("2" if cards else "3")
+    display.wait((280, 72, 98, 30), lambda data: data.translate(INK).count(1) > 120)
+    time.sleep(.4)
+    before = proc_memory(pid)
+    start = logical_reads(pid)
+    # The numbered synopsis sits in the inspector, outside the scrolling list.
+    samples = travel(display, pid, count, box=(1190, 158, 142, 36))
+    reads = logical_reads(pid) - start
+    # Leave planning on a different scene. Check the loaded prose itself.
+    display.timed_key((1190, 158, 142, 36), "Next")
+    display.key("1")
+    locate_body = (400, 271, 160, 39)
+    display.wait(locate_body, lambda a: max(a) > 245 and a.translate(INK).count(1) > 35)
+    time.sleep(.4)
+    display.key("Home")
+    display.key("x", False)
+    display.key("s")
+    verify(path, "x0002 · " + manuscript(50_000, 100), item=5)
+    return dict(samples, plan_start=before, logical_read_mib=round(reads / 1024**2, 2), exact=True)
 
 
 def typing(display, path):
@@ -272,9 +306,11 @@ def welcome(display, pid, start):
 def run(binary, case, display, idle, cycle):
     with tempfile.TemporaryDirectory(prefix="lunita-lab-") as home:
         folder = Path(home)
-        count = int(case.split("-")[1]) if case.startswith("scenes-") else 1
+        planning = case.startswith(("outline-", "cards-"))
+        count = int(case.split("-")[1]) if planning or case.startswith("scenes-") else 1
         path = folder/"Test.lun"
-        fixture(path, count, inert_mib=64 if case.endswith("-blob") else 0, long=case=="typing")
+        fixture(path, count, inert_mib=64 if case.endswith("-blob") else 0,
+                long=case=="typing", planning=planning)
         env = dict(os.environ, HOME=home, XDG_DATA_HOME=home, XDG_CONFIG_HOME=home)
         start = NOW()
         app = sp.Popen([binary] if case == "home" else [binary, path], env=env)
@@ -296,6 +332,8 @@ def run(binary, case, display, idle, cycle):
                     record.update(repeated_paste(display, path, app.pid, text))
                 else:
                     record.update(paste(display, path, app.pid, text, case.startswith("paste-crlf-")))
+            elif planning:
+                record.update(plan(display, path, app.pid, count, case.startswith("cards-")))
             elif case=="typing":
                 record.update(typing(display, path))
             elif case.startswith("scenes-"):
