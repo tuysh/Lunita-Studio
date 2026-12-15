@@ -77,3 +77,29 @@ fn invalid_tree_from_disk_is_refused() {
     rows[0].children.push(scene);
     assert!(Project::rebuild("Bruma", 0, p.next_id(), rows).is_err());
 }
+
+#[test]
+fn reading_order_includes_folder_text_and_stops_at_project_sections() {
+    let mut p = Project::new("Bruma").unwrap();
+    let first = p.add(Id::MANUSCRIPT, Kind::Text, "Prólogo").unwrap();
+    let part = p.add(Id::MANUSCRIPT, Kind::Folder, "I").unwrap();
+    let chapter = p.add(part, Kind::Folder, "Capítulo").unwrap();
+    let scene = p.add(chapter, Kind::Text, "Costa").unwrap();
+    let note = p.add(Id::RESEARCH, Kind::Text, "Apuntes").unwrap();
+    let last = p.add(Id::MANUSCRIPT, Kind::Text, "Epílogo").unwrap();
+    assert_eq!(p.text_neighbors(first, true).next(), Some(scene));
+    p.update_counts(part, 1, 3).unwrap();
+    assert_eq!(
+        p.text_neighbors(first, true).collect::<Vec<_>>(),
+        [part, scene, last]
+    );
+    assert_eq!(
+        p.text_neighbors(last, false).collect::<Vec<_>>(),
+        [scene, part, first]
+    );
+    assert_eq!(p.text_neighbors(note, false).next(), None);
+    assert_eq!(p.text_neighbors(last, true).next(), None);
+    p.relocate(part, Location::end(Id::TRASH)).unwrap();
+    assert_eq!(p.text_neighbors(first, true).next(), Some(last));
+    assert_eq!(p.text_neighbors(part, true).next(), Some(scene));
+}

@@ -329,23 +329,8 @@ impl Studio {
     fn adjacent(&mut self, forward: bool, w: &mut Window, cx: &mut Context<Self>) {
         let b = self.book.read(cx);
         let p = b.project();
-        let root = p.root(b.selected()).unwrap_or(Id::MANUSCRIPT);
-        let ids = p.subtree(root);
-        let ix = ids
-            .iter()
-            .position(|id| *id == b.selected())
-            .unwrap_or_default();
-        let next = if forward {
-            ids[ix + 1..]
-                .iter()
-                .find(|id| !p.node(**id).unwrap().is_folder())
-        } else {
-            ids[..ix]
-                .iter()
-                .rev()
-                .find(|id| !p.node(**id).unwrap().is_folder())
-        };
-        if let Some(&id) = next {
+        let next = p.text_neighbors(b.selected(), forward).next();
+        if let Some(id) = next {
             self.select(id, w, cx);
         }
     }

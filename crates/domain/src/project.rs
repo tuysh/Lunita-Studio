@@ -298,6 +298,41 @@ impl Project {
         Some(Location { parent, index })
     }
 
+    /// Read in manuscript order without allocating a list of the entire book.
+    /// Empty structural folders are skipped. Text in a folder precedes its children.
+    pub fn text_neighbors(&self, id: Id, forward: bool) -> impl Iterator<Item = Id> + '_ {
+        std::iter::successors(self.node(id), move |n| {
+            if forward {
+                if let Some(first) = n.children.first() {
+                    return self.node(*first);
+                }
+                let mut at = n.id;
+                while let Some(place) = self.location(at) {
+                    let parent = self.node(place.parent)?;
+                    if let Some(next) = parent.children.get(place.index + 1) {
+                        return self.node(*next);
+                    }
+                    at = place.parent;
+                }
+                None
+            } else {
+                let place = self.location(n.id)?;
+                let parent = self.node(place.parent)?;
+                if place.index == 0 {
+                    return Some(parent);
+                }
+                let mut prev = self.node(parent.children[place.index - 1])?;
+                while let Some(last) = prev.children.last() {
+                    prev = self.node(*last)?;
+                }
+                Some(prev)
+            }
+        })
+        .skip(1)
+        .filter(|node| !node.is_folder() || node.characters != 0)
+        .map(|node| node.id)
+    }
+
     /// Preorder traversal; the caller controls expansion with a predicate.
     pub fn rows(&self, root: Id, expanded: impl Fn(Id) -> bool) -> Vec<(Id, usize)> {
         let mut result = Vec::new();
