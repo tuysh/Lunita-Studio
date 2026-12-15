@@ -15,7 +15,9 @@ Abre **La última marea** desde Inicio o pulsa **Ctrl+E**. Si ya tienes proyecto
 
 En **Esquema**, pulsa la flecha de *Parte I · La isla*. Aunque pliegues la carpeta, seguirás viendo las **583 palabras** que suman sus cinco escenas en el ejemplo original. Las flechas izquierda y derecha del teclado pliegan y despliegan una carpeta seleccionada. El botón de doble flecha de la cabecera lo hace con todas. El árbol de Proyecto conserva su propia disposición.
 
-La columna **Palabras** incluye el texto de la carpeta y de sus descendientes. **Meta** suma los objetivos de su contenido. Si escribes una meta propia para esa carpeta, Lunita usa ese valor al calcular el objetivo de la parte. Ponlo a cero para volver a sumar las metas de sus hijos. La meta general del manuscrito se define por separado al pie del árbol.
+La columna **Palabras** incluye el texto de la carpeta y de sus descendientes. En **Meta**, un guion largo indica que falta un objetivo. **Suma** indica que el objetivo viene de las metas interiores. **Parcial** aparece si quedan escenas o texto de carpeta sin cubrir.
+
+Selecciona *Parte I · La isla*. Solo *El faro dormido* tiene una meta, de 450 palabras. Verás **583** en el total de la parte y **246 de 450 palabras** en el Inspector. La barra mide el avance de esa escena. Si quieres una meta para toda la parte, pulsa el lápiz y escribe la cantidad. Ese valor sustituye la suma. Ponlo a cero para volver a sumar las metas interiores. La meta del manuscrito se define por separado al pie del árbol.
 
 ![Esquema con sinopsis, palabras y metas por parte](img/esquema.png)
 
@@ -31,7 +33,7 @@ Abre *El faro dormido* y pulsa **F5**. Desplázate hasta *La casa azul* para lee
 
 ![Dos escenas consecutivas separadas por una estrella](img/continuo.png)
 
-Pulsa **F11** para ocultar los paneles y la barra de formato. Con **Salir · F11** o **Esc** vuelves a la disposición anterior. Si prefieres mantener la línea de escritura cerca del centro, abre **Preferencias** y activa **Máquina de escribir**. En ese menú también puedes activar **Tema oscuro**, reducir el movimiento y ampliar la interfaz hasta el 200 %.
+Pulsa **F11** para ocultar los paneles y la barra de formato. Al escribir se desvanecen los controles sin mover el texto. Mueve el puntero o pulsa **Tab** para volver a verlos. Con **Salir · F11**, **Esc** o **F11** vuelves a la disposición anterior. Si prefieres mantener la línea de escritura cerca del centro, abre **Preferencias** y activa **Máquina de escribir**. En ese menú también puedes activar **Tema oscuro**, reducir el movimiento y ampliar la interfaz hasta el 200 %.
 
 ![Escritura sin paneles en el tema oscuro de Lunita](img/concentracion.png)
 
@@ -41,7 +43,7 @@ Elige **Vista → Editor dividido** o pulsa **Ctrl+Alt+D**. Si el atajo oculta l
 
 ![Dos paneles del editor en modo oscuro](img/division.png)
 
-La vista dividida y la escritura continua se alternan. Activar una cierra la otra. Si ambos paneles muestran la misma escena, comparten el texto y mantienen el cursor y el desplazamiento por separado. La cabecera activa está resaltada. El número de panel junto al recuento inferior coincide con el de la cabecera y, si hay espacio, aparece el nombre de la escena. Selecciona un fragmento para ver su extensión.
+La vista dividida y la escritura continua se alternan. Activar una cierra la otra. Si ambos paneles muestran la misma escena, comparten el texto y mantienen el cursor y el desplazamiento por separado. La cabecera activa está resaltada. El número de panel junto al recuento inferior coincide con el de la cabecera y, si hay espacio, aparece el nombre de la escena. Selecciona un fragmento para ver su extensión. Si apenas hay altura para los dos paneles apilados, el botón **T** de la cabecera activa reúne las opciones de formato.
 
 ![Selección de 28 palabras en una escena de 246, con recuento en el pie de la ventana](img/seleccion.png)
 
@@ -49,17 +51,21 @@ La vista dividida y la escritura continua se alternan. Activar una cierra la otr
 
 1. Abre una escena, haz clic en el reloj del Inspector o pulsa **F9**, elige **Nueva instantánea** y ponle un nombre como *Antes de cambiar el final*.
 2. Reescribe el último párrafo. Para encontrar una palabra en esta escena usa **Ctrl+F**. Para reemplazar una coincidencia usa **Ctrl+H**. **Ctrl+K** busca también en otros documentos.
-3. Vuelve a **F9** y elige la instantánea. El diálogo presenta a la izquierda el texto actual y a la derecha el anterior. Puedes cancelar o elegir **Restaurar instantánea**. Lunita conserva la versión desplazada como *Antes de restaurar*.
+3. Vuelve a **F9** y elige la instantánea. El diálogo presenta a la izquierda el texto actual y a la derecha el anterior. Cada uno tiene su propio recuento y desplazamiento. Si la ventana es estrecha, usa **Actual** e **Instantánea** para alternar entre los dos textos. Puedes cancelar o elegir **Restaurar instantánea**. Lunita conserva la versión desplazada como *Antes de restaurar*.
 
-El número junto al reloj indica las instantáneas guardadas de la escena actual.
+El número junto al reloj indica las instantáneas guardadas de la escena actual. Las fechas se muestran en hora local. También puedes seleccionar una versión con **Tab** y abrirla con **Intro**.
 
-![Historial de El faro dormido con la primera instantánea lista para comparar](img/historial.png)
+![Historial de El faro dormido con dos instantáneas y su hora local](img/historial.png)
+
+![Comparación del texto actual de 256 palabras y la instantánea de 246 palabras](img/comparar.png)
 
 ## Guarda una copia y vuelve mañana
 
 Desde el menú del proyecto elige **Guardar una copia** o pulsa **Ctrl+Mayús+S**. Usa un archivo nuevo, preferiblemente en otro disco. Las instantáneas viven dentro del mismo `.lun`, así que conviene mantener también esa copia independiente.
 
-El indicador **Guardado** confirma la última revisión. Si aparece un error, deja abierta la ventana. Puedes reintentar el guardado o escribir una copia en otra ubicación. Para volver a Inicio, pulsa la luna de la esquina superior izquierda o **Ctrl+Mayús+W**. El proyecto quedará en **Recientes**. La cruz de cada fila solo retira el acceso directo.
+El indicador **Guardado** confirma la última revisión. Si aparece **Cambios sin guardar**, deja abierta la ventana. Puedes **Reintentar** o **Guardar copia** en una ubicación disponible con un nombre nuevo. Si también falla la copia, verás el motivo bajo el aviso original. Una copia correcta incluye las ediciones pendientes en el momento de solicitarla. Seguirás trabajando en el original.
+
+Para volver a Inicio, pulsa la luna de la esquina superior izquierda o **Ctrl+Mayús+W**. **Recientes** muestra cuándo se modificó el archivo, siempre que la ubicación esté disponible. Pulsa una fila para abrir la historia. Para quitarla de la lista, pasa el puntero por la fila o usa **Tab** hasta enfocar la **×**. El archivo permanece en el disco.
 
 ![Inicio con ocho proyectos recientes y el enlace Abrir ejemplo](img/recientes.png)
 

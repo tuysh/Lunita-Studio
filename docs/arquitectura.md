@@ -30,13 +30,17 @@ flowchart LR
 5. Una cola de ocho solicitudes por proyecto ejecuta el trabajo en segundo plano, en orden. El adaptador de disco escribe los nodos y cuerpos modificados, las bajas y las instantáneas en una transacción. Hay un único guardado en curso por proyecto. Para textos e instantáneas de al menos 256 KiB se reserva la columna de texto y se escriben los fragmentos de Ropey con un búfer de 64 KiB dentro de esa transacción.
 6. `finish_save` confirma únicamente la revisión enviada. Las ediciones posteriores quedan pendientes. Un fallo conserva el lote en memoria para reintentar o guardar una copia. El cierre y el regreso a Inicio esperan la última revisión, incluso si el autor siguió escribiendo durante el primer guardado.
 
+Al rescatar un archivo, el adaptador SQLite copia por bloques a un archivo temporal y aplica las ediciones pendientes antes de publicarlo. Si una escritura externa impide leer el original, devuelve el control al terminar la espera de SQLite. El aviso de error de la copia es independiente del estado del guardado del original.
+
 ## Lectura y memoria
 
 Al abrir un archivo se leen la estructura del árbol, los metadatos, las notas y sinopsis y el cuerpo activo. La carga de otro cuerpo se identifica por documento y turno de selección. Una respuesta tardía nunca sustituye al documento actual. En el panel de referencia solo se admite para su propio identificador.
 
 [Fichas](../crates/ui/src/studio/plan/cards.rs) genera filas con encabezados para grupos consecutivos del mismo padre y conserva el orden de lectura. El tablero dibuja las filas visibles y un margen. [Esquema](../crates/ui/src/studio/plan/outline.rs) mantiene su propio conjunto de carpetas plegadas. Las filas se reutilizan mientras se conserven la revisión estructural, la raíz, el modo y los pliegues. El ancho disponible decide cuántas fichas entran en una fila.
 
-El Inspector se actualiza con los metadatos de la selección. Cuando falta el texto, se aplaza la petición del cuerpo hasta que se necesita, por ejemplo al editar, dividir la vista o capturar una instantánea. Una selección posterior sustituye la petición pendiente. Al abrir el archivo, el adaptador SQLite lee los recuentos de versiones por documento usando el índice. La sesión actualiza el contador al confirmar el lote de guardado. Consultar el historial de una escena carga la lista de versiones. El texto de una instantánea se lee al compararla.
+El Inspector se actualiza con los metadatos de la selección. Cuando falta el texto, se aplaza la petición del cuerpo hasta que se necesita, por ejemplo al editar, dividir la vista o capturar una instantánea. Una selección posterior sustituye la petición pendiente. Al abrir el archivo, el adaptador SQLite lee los recuentos de versiones por documento usando el índice. La sesión actualiza el contador al confirmar el lote de guardado. Consultar el historial de una escena carga la lista de versiones. El texto de una instantánea se lee al compararla. Cada versión conserva su propia posición al cambiar el ancho de la ventana. Las fechas guardadas como instantes absolutos se presentan según el calendario local.
+
+Al entrar en Inicio se consulta la fecha de modificación de hasta ocho archivos mediante el puerto `Library::modified`. La consulta se ejecuta en segundo plano, sin abrir las bases de datos ni adquirir sus bloqueos. El identificador de visita descarta las respuestas de una pantalla anterior. La hora de apertura o de lectura del archivo no se usa como fecha de edición.
 
 El presupuesto actual de caché es de **8 MiB estimados o 64 documentos**. Se expulsan primero los borradores limpios menos recientes. La selección actual, las escenas visibles y las ediciones pendientes están protegidas y pueden exceder el presupuesto. Este presupuesto se aplica exclusivamente a la caché de borradores. El proceso completo incluye también la ventana, los tipos de letra, las bibliotecas y el controlador gráfico. Consulta [las mediciones de Linux](mediciones.md).
 
@@ -46,7 +50,7 @@ En modo dividido los paneles usan el mismo documento y mantienen selecciones ind
 
 ## Estructura y recuentos
 
-- El dominio calcula los totales de cada carpeta en un recorrido de abajo arriba. Las palabras incluyen su texto propio y el de sus descendientes. Una meta explícita sustituye la suma de objetivos internos en ese nivel. La pertenencia a la compilación se evalúa al exportar.
+- El dominio calcula los totales de cada carpeta en un recorrido de abajo arriba. Las palabras incluyen su texto propio y el de sus descendientes. Una meta explícita sustituye la suma de objetivos internos en ese nivel y cubre todo el subárbol. En ausencia de una meta propia, el recorrido suma también las palabras y las escenas realmente cubiertas por objetivos. Así, una escena vacía sin meta o un texto de carpeta sin cubrir dejan la suma marcada como parcial. La pertenencia a la compilación se evalúa al exportar.
 - `Workspace::section` conserva los totales hasta que cambia el número de palabras, una meta o la estructura. `Workspace::scene_number` enumera los documentos de texto del manuscrito en orden de lectura. Su índice solo se reconstruye si cambia el árbol. Plegar una parte o modificar una nota conserva ambos cálculos.
 - La interfaz calcula el espacio para la ilustración con el número de filas desplegadas del árbol y el alto disponible. El desplazamiento de la lista no cambia ese espacio. El formato de millares se aplica al presentar las cifras y el diálogo de metas admite los espacios de agrupación.
 

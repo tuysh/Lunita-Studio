@@ -10,16 +10,16 @@ Un editor de escritorio en español para planear, escribir y revisar historias e
 
 Elige **Nueva historia** y escribe un título. Decide dónde guardar el archivo y si prefieres empezar en blanco, con una novela o con un relato de tres escenas. Puedes cambiar toda la estructura después.
 
-**Abrir historia** recupera un proyecto de Lunita. Desde [**Recientes**](docs/img/recientes.png) puedes volver al punto donde dejaste el cursor en tus últimas ocho historias. Si quieres probar la aplicación primero, abre *La última marea* con Ctrl+E. Es una historia de ejemplo que puedes editar. La [guía de la primera sesión](docs/guia.md) explica cómo reordenar escenas, consultar referencias y probar otro final.
+**Abrir historia** recupera un proyecto de Lunita. [**Recientes**](docs/img/recientes.png) muestra la última modificación de hasta ocho historias y permite retomar cada una donde dejaste el cursor. Si quieres probar la aplicación primero, abre *La última marea* con Ctrl+E. Es una historia de ejemplo que puedes editar. La [guía de la primera sesión](docs/guia.md) explica cómo reordenar escenas, consultar referencias y probar otro final.
 
 ![Pantalla de inicio de Lunita con el atajo a la historia de ejemplo](docs/img/inicio.png)
 
 ## Del esquema a la última revisión
 
 - **Organiza** escenas, carpetas y referencias en el árbol del proyecto. El faro se repliega cuando hace falta espacio para más filas.
-- **Planifica** con las fichas agrupadas por parte. En [Esquema](docs/img/esquema.png) puedes plegar una carpeta y seguir viendo las palabras y la meta del conjunto. Las escenas conservan el mismo orden en las tres vistas.
-- **Escribe** en una escena, recorre el libro en continuo o abre dos paneles desde [Vista](docs/img/vista.png). El pie identifica el panel activo y cuenta las palabras de la escena o de la selección. **Concentración** deja el texto en primer plano.
-- **Revisa** la sinopsis y las notas en el Inspector. El reloj muestra cuántas [instantáneas](docs/img/historial.png) tiene cada escena. Al recuperar una versión anterior, Lunita conserva la versión que reemplazas.
+- **Planifica** con las fichas agrupadas por parte. En [Esquema](docs/img/esquema.png) puedes plegar una carpeta sin perder su recuento de palabras. La indicación **Parcial** distingue las metas que solo cubren parte del texto. Las escenas conservan el mismo orden en las tres vistas.
+- **Escribe** en una escena, recorre el libro en continuo o abre dos paneles desde [Vista](docs/img/vista.png). El pie identifica el panel activo y cuenta las palabras de la escena o de la selección. En **Concentración** los controles desaparecen al escribir y vuelven al mover el puntero.
+- **Revisa** la sinopsis y las notas en el Inspector. El reloj muestra cuántas [instantáneas](docs/img/historial.png) tiene cada escena. Puedes [comparar dos versiones](docs/img/comparar.png) antes de elegir una. Al restaurar, Lunita conserva el texto que reemplazas.
 
 | Fichas | Dos escenas en modo oscuro |
 | --- | --- |
