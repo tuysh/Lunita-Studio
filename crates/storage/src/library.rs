@@ -1,5 +1,7 @@
-use lunita_application::{Header, Library, Opened, Preferences, Result, Typeface, WriteBatch};
-use lunita_domain::{Document, Id, Kind, Project};
+use lunita_application::{
+    Bookmark, Header, Library, Opened, Preferences, Result, Typeface, WriteBatch,
+};
+use lunita_domain::{Document, Id, Kind, Project, Selection};
 use serde::{Deserialize, Serialize};
 use std::{
     env, fs,
@@ -72,7 +74,20 @@ pub(crate) fn initial(
 }
 
 #[derive(Serialize, Deserialize)]
+struct Place {
+    path: PathBuf,
+    title: String,
+    words: usize,
+    goal: u32,
+    active: u64,
+    selection: [usize; 2],
+    expanded: Vec<u64>,
+}
+
+#[derive(Serialize, Deserialize)]
 struct Settings {
+    #[serde(default)]
+    places: Vec<Place>,
     recent: Vec<PathBuf>,
     dark: bool,
     reduced_motion: bool,
@@ -99,6 +114,26 @@ impl Library for LocalLibrary {
                 serde_json::from_slice(&fs::read(file).map_err(disk)?).map_err(disk)?;
             value.recent = settings.recent;
             value.recent.truncate(8);
+            value.bookmarks = std::sync::Arc::new(
+                settings
+                    .places
+                    .into_iter()
+                    .filter(|place| value.recent.contains(&place.path))
+                    .take(8)
+                    .map(|p| Bookmark {
+                        path: p.path,
+                        title: p.title,
+                        words: p.words,
+                        goal: p.goal,
+                        active: Id::new(p.active),
+                        selection: Selection {
+                            anchor: p.selection[0],
+                            head: p.selection[1],
+                        },
+                        expanded: p.expanded.into_iter().map(Id::new).collect(),
+                    })
+                    .collect(),
+            );
             value.dark = settings.dark;
             value.reduced_motion = settings.reduced_motion;
             value.typeface = match settings.font.as_str() {
@@ -120,6 +155,19 @@ impl Library for LocalLibrary {
     fn save_preferences(&self, p: &Preferences) -> Result<()> {
         let settings = Settings {
             recent: p.recent.clone(),
+            places: p
+                .bookmarks
+                .iter()
+                .map(|b| Place {
+                    path: b.path.clone(),
+                    title: b.title.clone(),
+                    words: b.words,
+                    goal: b.goal,
+                    active: b.active.get(),
+                    selection: [b.selection.anchor, b.selection.head],
+                    expanded: b.expanded.iter().map(|id| id.get()).collect(),
+                })
+                .collect(),
             dark: p.dark,
             reduced_motion: p.reduced_motion,
             font: match p.typeface {

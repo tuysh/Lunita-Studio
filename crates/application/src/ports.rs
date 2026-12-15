@@ -1,4 +1,4 @@
-use lunita_domain::{Document, Id, Node, Project, TreeError};
+use lunita_domain::{Document, Id, Node, Project, Selection, TreeError};
 use std::{
     path::{Path, PathBuf},
     sync::Arc,
@@ -38,9 +38,22 @@ pub enum Typeface {
     Mono,
 }
 
+/// Per-device place in a manuscript. Never put a body, note or synopsis in this index.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Bookmark {
+    pub path: PathBuf,
+    pub title: String,
+    pub words: usize,
+    pub goal: u32,
+    pub active: Id,
+    pub selection: Selection,
+    pub expanded: Vec<Id>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct Preferences {
+    pub bookmarks: Arc<Vec<Bookmark>>,
     pub recent: Vec<PathBuf>,
     pub dark: bool,
     pub reduced_motion: bool,
@@ -59,6 +72,7 @@ impl Default for Preferences {
     fn default() -> Self {
         Self {
             recent: Vec::new(),
+            bookmarks: Arc::default(),
             dark: false,
             reduced_motion: false,
             typeface: Typeface::Serif,
@@ -75,10 +89,23 @@ impl Default for Preferences {
 }
 
 impl Preferences {
+    pub fn bookmark(&self, path: &Path) -> Option<&Bookmark> {
+        self.bookmarks.iter().find(|b| b.path == path)
+    }
+    pub fn forget(&mut self, path: &Path) {
+        self.recent.retain(|p| p != path);
+        Arc::make_mut(&mut self.bookmarks).retain(|b| b.path != path);
+    }
+    pub fn update_bookmark(&mut self, bookmark: Bookmark) {
+        self.forget(&bookmark.path);
+        self.remember(bookmark.path.clone());
+        Arc::make_mut(&mut self.bookmarks).push(bookmark);
+    }
     pub fn remember(&mut self, path: PathBuf) {
         self.recent.retain(|p| *p != path);
         self.recent.insert(0, path);
         self.recent.truncate(8);
+        Arc::make_mut(&mut self.bookmarks).retain(|b| self.recent.contains(&b.path));
     }
 }
 
@@ -164,7 +191,7 @@ pub struct Opened {
     pub repository: Box<dyn Repository>,
 }
 
-/// Application-wide output port. A launch with no explicit path reopens the last project.
+/// Application-wide output port for projects and local preferences.
 pub trait Library: Send + Sync + 'static {
     fn preferences(&self) -> Result<Preferences>;
     fn save_preferences(&self, value: &Preferences) -> Result<()>;

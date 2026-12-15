@@ -235,3 +235,35 @@ fn project_search_overlays_unsaved_edits_and_tree_moves() {
     assert!(!hits.iter().any(|h| h.id == next));
     assert!(w.is_dirty());
 }
+
+#[test]
+fn recents_are_bounded_removable_and_do_not_open_any_manuscript() {
+    use lunita_application::{Bookmark, Preferences};
+    let (dir, lib) = library();
+    let mut p = Preferences::default();
+    for i in 0..12 {
+        p.update_bookmark(Bookmark {
+            path: dir.path().join(format!("Isla {i}.lun")),
+            title: format!("Isla {i}"),
+            words: i * 500,
+            goal: 20000,
+            active: Id::new(100 + i as u64),
+            selection: Selection {
+                head: 20,
+                anchor: 25,
+            },
+            expanded: vec![Id::MANUSCRIPT, Id::new(99)],
+        });
+    }
+    assert_eq!(p.recent.len(), 8);
+    assert_eq!(p.bookmarks.len(), 8);
+    lib.save_preferences(&p).unwrap();
+    let mut reopened = lib.preferences().unwrap();
+    assert_eq!(p, reopened);
+    let recent = reopened.recent[0].clone();
+    assert_eq!(reopened.bookmark(&recent).unwrap().title, "Isla 11");
+    reopened.forget(&recent);
+    lib.save_preferences(&reopened).unwrap();
+    assert_eq!(lib.preferences().unwrap().bookmark(&recent), None);
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+}
