@@ -6,6 +6,7 @@ No measurements are taken from a real desktop or a user's manuscripts.
 """
 import argparse
 import ctypes as c
+from contextlib import ExitStack
 import json
 import math
 import os
@@ -168,14 +169,15 @@ def verify(path, expected):
         db.close()
 
 
-def paste(display, path, pid, width, count):
+def paste(display, path, pid, width, count, crlf=False):
     text = manuscript(count, width)
     if count == 50_000:
         assert len(text)==264_530
     clipboard = sp.Popen(["xclip", "-quiet", "-selection", "clipboard"], stdin=sp.PIPE,
                          stdout=sp.DEVNULL, stderr=sp.DEVNULL)
     try:
-        clipboard.stdin.write(text.encode())
+        source = text.replace("\n", "\r\n") if crlf else text
+        clipboard.stdin.write(source.encode())
         clipboard.stdin.close()
         time.sleep(.15)
         box = (380, 444, 635, 78)
@@ -186,6 +188,7 @@ def paste(display, path, pid, width, count):
         display.key("v")
         display.wait(box, lambda data: data.translate(INK).count(1)>90, seconds=30)
         visible = NOW()
+        presented = proc_memory(pid)
         display.key("s")
         verify(path, text+"Original.")
         saved = NOW()
@@ -195,7 +198,9 @@ def paste(display, path, pid, width, count):
         display.key("s")
         verify(path, "Original.")
         return dict(paste_ms=round((visible-start)*1000, 2), verified_ms=round((saved-start)*1000, 2),
-                    before=before, after=after, extra_rss=round(after["rss"]-before["rss"], 2),
+                    before=before, after=after, presented=presented,
+                    paste_peak=round(presented["peak"]-before["peak"], 2),
+                    extra_rss=round(after["rss"]-before["rss"], 2),
                     exact=True, undo=True)
     finally:
         if clipboard.poll() is None:
@@ -274,8 +279,8 @@ def run(binary, case, display, idle, cycle):
                 time.sleep(.7)
                 record["settled"] = proc_memory(app.pid)
             if case.startswith("paste-"):
-                width, total = map(int, case.split("-")[1:])
-                record.update(paste(display, path, app.pid, width, total))
+                width, total = map(int, case.split("-")[-2:])
+                record.update(paste(display, path, app.pid, width, total, case.startswith("paste-crlf-")))
             elif case=="typing":
                 record.update(typing(display, path))
             elif case.startswith("scenes-"):
@@ -301,6 +306,8 @@ def run(binary, case, display, idle, cycle):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("executable", type=Path)
+    parser.add_argument("--compare", type=Path, help="alternate with a second release binary")
+    parser.add_argument("--comparison-output", type=Path, help="new JSONL file for the second binary")
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--idle", type=int, default=30)
     parser.add_argument("--cases", nargs="+", default=[
@@ -310,10 +317,20 @@ def main():
     args = parser.parse_args()
     if not os.getenv("LUNITA_PRIVATE_XVFB"):
         parser.error("Use a private 1440x900 Xvfb and set LUNITA_PRIVATE_XVFB=1")
+    if bool(args.compare) != bool(args.comparison_output):
+        parser.error("Use --compare and --comparison-output together")
     display = Display()
-    for i in range(args.runs):
-        for case in args.cases:
-            print(json.dumps(run(args.executable.resolve(), case, display, args.idle, i+1)), flush=True)
+    with ExitStack() as stack:
+        targets = [(args.executable.resolve(), None)]
+        if args.compare:
+            other = stack.enter_context(args.comparison_output.open("x", encoding="utf-8"))
+            targets.append((args.compare.resolve(), other))
+        for i in range(args.runs):
+            for case in args.cases:
+                for binary, dest in targets:
+                    result = run(binary, case, display, args.idle, i+1)
+                    print(json.dumps(result), file=dest, flush=True)
+            targets.reverse()
 
 
 if __name__ == "__main__":

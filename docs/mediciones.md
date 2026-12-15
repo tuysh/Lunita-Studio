@@ -28,6 +28,7 @@ cargo run --release --locked -p lunita-domain --example latency
 ```
 
 Este ensayo separa la inserción y la escritura en memoria del trabajo del sistema gráfico, el portapapeles y el almacenamiento. Muestra los percentiles 50 y 95 de las muestras individuales.
+
 ## Inicio y consumo de la ilustración
 
 ```sh
@@ -49,3 +50,48 @@ Se compararon dos compilaciones release en la misma máquina Linux x86-64, con X
 | RSS al volver a Inicio por quinta vez | 228,35 MiB | 204,25 MiB |
 
 La mejora de memoria resultó más consistente que la de tiempo. La mediana de la quinta apertura del ejemplo fue de 26,72 ms y 61,67 ms respectivamente. Hay variabilidad entre visitas, con muestras de decenas de milisegundos. No se deduce una mejora general de latencia. La visita directa a un archivo salta Inicio y se mide por separado.
+
+## Coste de las nuevas vistas
+
+Se compararon dos ejecutables `release` de Lunita Studio en la misma sesión Linux x86-64 con Xvfb 1440 × 900, Mesa lavapipe, un límite de cuatro núcleos de CPU y el mismo generador de muestras. Se inició un proceso por caso tres veces. Los valores son medianas. Para los percentiles se calcula primero el p50 o p95 de cada proceso y después la mediana de los tres resultados.
+
+La compilación [39f85f3](https://github.com/tuysh/Lunita-Studio/commit/39f85f3) ya permitía escribir y guardar. La [9ffe4f7](https://github.com/tuysh/Lunita-Studio/commit/9ffe4f7) añadió Inicio, búsqueda, modo dividido, escritura continua, atajos configurables e importación. Las pruebas de navegación abren un proyecto por ruta, con los dos paneles laterales visibles y un único editor. Las vistas adicionales se miden por separado cuando se activan.
+
+| Métrica con 1.000 escenas | [39f85f3](performance/studio-39f85f3.jsonl) | [9ffe4f7](performance/studio-9ffe4f7.jsonl) |
+| --- | ---: | ---: |
+| Primer texto visible | 1.271 ms | 1.202 ms |
+| RSS estabilizado | 185,52 MiB | 187,81 MiB |
+| PSS estabilizado | 175,47 MiB | 177,77 MiB |
+| CPU en reposo durante 30 s, un núcleo | 0,467 % | 0,333 % |
+| RSS tras 200 cambios | 185,62 MiB | 187,93 MiB |
+| RSS tras 400 cambios | 185,62 MiB | 187,93 MiB |
+| Cambio de escena, p50 | 19,83 ms | 19,89 ms |
+| Cambio de escena, p95 | 27,62 ms | 29,81 ms |
+
+Con 10 escenas el segundo ejecutable usó 182,29 MiB de RSS. Con 1.000 y 64 MiB de datos adicionales sin abrir usó 185,30 MiB. En Inicio usó 183,50 MiB, al entrar por primera vez al ejemplo 190,86 MiB y en la quinta visita al ejemplo 194,75 MiB. El quinto regreso a Inicio marcó 202,51 MiB. El proceso conserva cachés y recursos gráficos entre visitas.
+
+| Tiempo hasta observar el texto | 39f85f3 | 9ffe4f7 |
+| --- | ---: | ---: |
+| Escribir en una escena de 50.000 palabras, p50 | 13,67 ms | 14,01 ms |
+| Escribir en una escena de 50.000 palabras, p95 | 20,67 ms | 30,77 ms |
+| Pegar 50.000 palabras, párrafos de 12 | 32,80 ms | 42,46 ms |
+| Pegar 50.000 palabras, párrafos de 100 | 23,86 ms | 46,59 ms |
+| Pegar 50.000 palabras en un párrafo | 32,84 ms | 23,93 ms |
+| Pegar 500.000 palabras, párrafos de 12 | 54,08 ms | 72,55 ms |
+
+La segunda compilación usó unos 2,3 MiB más al abrir 1.000 escenas. Se observaron regresiones en varias latencias y mucha variación entre procesos. Hubo otras tareas de desarrollo en la máquina durante parte del ensayo. Esta serie orienta dónde investigar. Las comparaciones específicas de pegado usan ejecuciones intercaladas y una medición adicional de memoria antes de guardar.
+
+## Comparar dos compilaciones
+
+El siguiente ejemplo alterna los ejecutables invirtiendo su orden en cada vuelta. Usa nombres de salida nuevos. Las dos rutas de ejecutable deben señalar compilaciones locales. La variante `paste-crlf` usa saltos de línea de Windows. Se comprueba el resultado normalizado y su reversión.
+
+```sh
+LUNITA_PRIVATE_XVFB=1 xvfb-run -a -s '-screen 0 1440x900x24' \
+  python3 scripts/measure_linux.py /ruta/base/lunita-studio \
+  --compare /ruta/cambio/lunita-studio --comparison-output cambio.jsonl \
+  --runs 5 --idle 0 --cases paste-12-50000 paste-12-500000 \
+  paste-crlf-12-500000 paste-12-2000000 > base.jsonl
+python3 scripts/summarize_linux.py base.jsonl cambio.jsonl
+```
+
+`paste_peak` es el incremento del máximo de RSS del proceso entre el instante previo al pegado y el primer texto visible. Si el arranque ya produjo un máximo superior, el incremento puede ser cero. `extra_rss` es la diferencia de memoria residente entre la situación inicial y medio segundo después de guardar. El tiempo hasta verificar la persistencia incluye la lectura adicional de `/proc` y la comprobación externa de SQLite.
