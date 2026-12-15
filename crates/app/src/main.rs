@@ -1,14 +1,19 @@
 //! Process lifecycle and composition root.
-use gpui_kit::{Bounds, WindowBounds, WindowOptions, prelude::*, px, size};
+use gpui_kit::{Bounds, WindowBounds, WindowOptions, px, size};
 use lunita_storage::LocalLibrary;
 use lunita_ui::{Desktop, theme};
 use std::{path::PathBuf, sync::Arc};
 
+#[cfg(target_os = "linux")]
+mod graphics;
+
 fn main() {
-    let mut args = std::env::args_os().skip(1);
+    let mut args = std::env::args_os().skip(1).peekable();
+    #[cfg(target_os = "linux")]
+    let opengl = args.next_if(|arg| arg == "--opengl").is_some();
     let path = args.next().map(PathBuf::from);
     if args.next().is_some() {
-        eprintln!("Abre un proyecto por ventana. Uso: lunita-studio [proyecto.lun]");
+        eprintln!("Abre un proyecto por ventana. Uso: lunita-studio [--opengl] [proyecto.lun]");
         std::process::exit(2);
     }
     if path
@@ -23,10 +28,14 @@ fn main() {
         .is_some_and(|p| p.as_os_str() == "--help" || p.as_os_str() == "-h")
     {
         println!(
-            "Lunita Studio {}\nUso: lunita-studio [proyecto.lun]\nSin argumentos se muestra Inicio.\n  -V, --version    Muestra la versión\n  -h, --help       Muestra esta ayuda",
+            "Lunita Studio {}\nUso: lunita-studio [--opengl] [proyecto.lun]\nSin argumentos se muestra Inicio.\n      --opengl     Usa OpenGL si falla el controlador Vulkan en Linux\n  -V, --version    Muestra la versión\n  -h, --help       Muestra esta ayuda",
             env!("CARGO_PKG_VERSION")
         );
         return;
+    }
+    #[cfg(target_os = "linux")]
+    if opengl {
+        graphics::use_opengl(path.as_deref());
     }
     let library = Arc::new(LocalLibrary::discover());
     gpui_kit::application()
@@ -50,9 +59,17 @@ fn main() {
                 ))),
                 ..Default::default()
             };
-            gpui_kit::open_window(options, cx, move |w, cx| {
+            let window = gpui_kit::open_window(options, cx, move |w, cx| {
+                #[cfg(target_os = "linux")]
+                graphics::check_adapter(w, path.as_deref());
                 Desktop::open(library, path, w, cx)
+            });
+            cx.spawn(async move |_| {
+                if let Err(error) = window.await {
+                    eprintln!("Lunita no pudo abrir la ventana. Revisa la sesión de escritorio o prueba con --opengl.\n{error:#}");
+                    std::process::exit(1);
+                }
             })
-            .detach_and_log_err(cx);
+            .detach();
         });
 }
