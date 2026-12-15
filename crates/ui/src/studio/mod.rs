@@ -5,6 +5,7 @@ use chrome::Side;
 use plan::{Mode, Plan};
 mod inspector;
 use inspector::Inspector;
+pub(crate) mod files;
 mod forms;
 use crate::{
     editor::{Command, Editor, Event},
@@ -12,15 +13,14 @@ use crate::{
     widgets::*,
 };
 use binder::Binder;
+use files::{Files, Operation};
 use forms::Field;
 use gpui_kit::{
     App, Entity, Focusable, KeyBinding, Subscription, Task, Window, actions,
-    component::{ActiveTheme, Disableable, Selectable, button::Button, h_flex, v_flex},
+    component::{ActiveTheme, Disableable, Selectable, button::Button, v_flex},
     prelude::*,
 };
-use lunita_application::{
-    Opened, Preferences, Result, SaveState, SharedLibrary, Worker, Workspace,
-};
+use lunita_application::{Opened, Preferences, Result, SharedLibrary, Worker, Workspace};
 use lunita_domain::Id;
 use std::{path::PathBuf, time::Duration};
 
@@ -44,12 +44,22 @@ actions!(
         ZoomIn,
         ZoomOut,
         ZoomReset,
-        EndFocus
+        EndFocus,
+        OpenProject,
+        NewProject,
+        ImportBook,
+        SaveCopy,
+        Compile
     ]
 );
 
 pub(super) fn bind(cx: &mut App) {
     cx.bind_keys([
+        KeyBinding::new("ctrl-o", OpenProject, Some("Studio")),
+        KeyBinding::new("ctrl-shift-n", NewProject, Some("Studio")),
+        KeyBinding::new("ctrl-shift-o", ImportBook, Some("Studio")),
+        KeyBinding::new("ctrl-shift-s", SaveCopy, Some("Studio")),
+        KeyBinding::new("ctrl-shift-e", Compile, Some("Studio")),
         KeyBinding::new("ctrl-1", Write, Some("Studio")),
         KeyBinding::new("ctrl-2", Cards, Some("Studio")),
         KeyBinding::new("ctrl-3", Outline, Some("Studio")),
@@ -105,6 +115,7 @@ pub(super) struct Studio {
     load_task: Option<Task<()>>,
     closing: bool,
     focus_mode: bool,
+    files: Files,
     notice: Option<String>,
 }
 
@@ -155,6 +166,7 @@ impl Studio {
             closing: false,
             load_task: None,
             focus_mode: false,
+            files: Files::default(),
             notice: None,
         };
         view.save_preferences(cx);
@@ -200,7 +212,9 @@ impl Studio {
                 if !failed && captured && s.inspector.history {
                     s.read_versions(w, cx);
                 }
-                if failed {
+                if s.files.active {
+                    s.advance_files(failed, w, cx);
+                } else if failed {
                     s.closing = false;
                 } else if s.closing {
                     if book.read(cx).is_dirty() {
@@ -218,6 +232,11 @@ impl Studio {
         cx.notify();
     }
     pub(super) fn should_close(&mut self, w: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.files.active {
+            self.notice = Some("Espera a que se complete la operación antes de cerrar.".into());
+            cx.notify();
+            return false;
+        }
         if !self.book.read(cx).is_dirty() {
             return true;
         }
@@ -322,16 +341,23 @@ impl Render for Studio {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let panels = self.panels(w);
         self.plan.resize(panels.center, self.book.read(cx));
-        let error = match self.book.read(cx).state() {
-            SaveState::Error(err) => Some(err.to_string()),
-            _ => self.notice.clone(),
-        };
         v_flex()
             .size_full()
             .bg(cx.theme().background)
             .text_color(cx.theme().foreground)
             .font_family(theme::UI)
             .key_context("Studio")
+            .on_action(
+                cx.listener(|s, _: &OpenProject, w, cx| s.file_dialog(Operation::Open, w, cx)),
+            )
+            .on_action(cx.listener(|s, _: &NewProject, w, cx| s.file_dialog(Operation::New, w, cx)))
+            .on_action(
+                cx.listener(|s, _: &ImportBook, w, cx| s.file_dialog(Operation::Import, w, cx)),
+            )
+            .on_action(cx.listener(|s, _: &SaveCopy, w, cx| s.file_dialog(Operation::Copy, w, cx)))
+            .on_action(
+                cx.listener(|s, _: &Compile, w, cx| s.file_dialog(Operation::Compile, w, cx)),
+            )
             .on_action(
                 cx.listener(|s, _: &NewScene, w, cx| s.add_here(lunita_domain::Kind::Text, w, cx)),
             )
@@ -377,17 +403,7 @@ impl Render for Studio {
             .on_action(cx.listener(|s, _: &PreviousScene, w, cx| s.adjacent(false, w, cx)))
             .on_action(cx.listener(|s, _: &ToggleTheme, _, cx| s.toggle_theme(cx)))
             .on_action(cx.listener(|s, _: &FocusMode, w, cx| s.composition(w, cx)))
-            .when_some(error, |v, msg| {
-                v.child(
-                    h_flex()
-                        .px_4()
-                        .gap_4()
-                        .text_sm()
-                        .text_color(cx.theme().danger)
-                        .child(msg)
-                        .child(self.save_status(cx)),
-                )
-            })
+            .when_some(self.banner(cx), |v, b| v.child(b))
             .when(!self.focus_mode, |v| v.child(self.top(w, panels, cx)))
             .child(self.content(w, panels, cx))
     }

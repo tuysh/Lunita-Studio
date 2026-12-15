@@ -1,5 +1,5 @@
 //! Keep editing tools close to the page and project controls above all views.
-use super::{Studio, forms::Field, plan::Mode};
+use super::{Studio, plan::Mode};
 use crate::{editor::Command, theme, widgets::*};
 use gpui_kit::{
     Animation, AnimationExt as _, AnyElement, Div, Focusable, FontWeight, Window,
@@ -185,41 +185,6 @@ impl Studio {
             .into_any_element()
     }
 
-    fn project_menu(&self, space: f32, cx: &Context<Self>) -> AnyElement {
-        let owner = cx.weak_entity();
-        let title = self.book.read(cx).project().title().to_owned();
-        Button::new("project-menu")
-            .ghost()
-            .accessibility_label("Menú del proyecto")
-            .child(
-                h_flex()
-                    .gap_2()
-                    .text_sm()
-                    .font_weight(FontWeight::MEDIUM)
-                    .when(space > 46., |v| {
-                        v.child(
-                            div()
-                                .max_w(rems((space * 0.2).min(18.)))
-                                .truncate()
-                                .child(title),
-                        )
-                    })
-                    .child(icon(if space > 46. { "chevron-down" } else { "menu" }).size_3p5()),
-            )
-            .dropdown_menu(move |m, _, _| {
-                let field = |name, symbol, action| {
-                    let owner = owner.clone();
-                    PopupMenuItem::new(name)
-                        .icon(icon(symbol))
-                        .on_click(move |_, w, cx| {
-                            _ = owner.update(cx, |s, cx| s.prompt(action, w, cx));
-                        })
-                };
-                m.item(field("Nombre del proyecto", "pencil", Field::ProjectName))
-                    .item(field("Meta del manuscrito", "target", Field::BookGoal))
-            })
-            .into_any_element()
-    }
     pub(super) fn top(&self, w: &Window, panels: Panels, cx: &Context<Self>) -> AnyElement {
         let space = w.viewport_size().width / w.rem_size();
         let t = cx.theme();
@@ -427,6 +392,7 @@ impl Studio {
 
     pub(super) fn save_status(&self, cx: &Context<Self>) -> Button {
         let (symbol, label) = match self.book.read(cx).state() {
+            SaveState::Saved if self.files.active => ("clock", "Procesando…"),
             SaveState::Saved => ("check-check", "Guardado"),
             SaveState::Modified => ("pencil", "Modificado"),
             SaveState::Saving => ("save", "Guardando…"),

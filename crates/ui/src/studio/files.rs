@@ -1,0 +1,590 @@
+//! File commands use a typed path as well as the desktop portal. Keep the
+//! current window editable while the application port prepares another book.
+use super::{Session, Studio, forms::Field};
+use crate::widgets::*;
+use gpui_kit::{
+    AnyElement, App, Entity, FontWeight, PathPromptOptions, Window,
+    component::{
+        ActiveTheme, Selectable, WindowExt,
+        button::{Button, ButtonVariants},
+        dialog::{DialogAction, DialogClose, DialogFooter},
+        h_flex,
+        input::{Input, InputState},
+        menu::{DropdownMenu, PopupMenu, PopupMenuItem},
+        v_flex,
+    },
+    div,
+    prelude::*,
+    rems,
+};
+use lunita_application::{Failure, Output, Result, SaveState};
+use std::{
+    path::{Path, PathBuf},
+    rc::Rc,
+    sync::Arc,
+};
+
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Operation {
+    Open,
+    New,
+    Import,
+    Copy,
+    Compile,
+}
+impl Operation {
+    fn labels(self) -> (&'static str, &'static str, &'static str) {
+        match self {
+            Self::New => (
+                "Nuevo proyecto",
+                "El nombre del archivo será el título inicial. Podrás cambiarlo cuando quieras.",
+                "Crear proyecto",
+            ),
+            Self::Open => (
+                "Abrir proyecto",
+                "Selecciona un proyecto de Lunita Studio (.lun).",
+                "Abrir",
+            ),
+            Self::Copy => (
+                "Guardar una copia",
+                "Se conservarán el texto, las notas y las instantáneas. Seguirás editando el original.",
+                "Guardar copia",
+            ),
+            Self::Import => (
+                "Importar manuscrito",
+                "Elige texto UTF-8 o un proyecto de OpenWriting. Se creará un archivo independiente, sin adjuntos.",
+                "Importar",
+            ),
+            Self::Compile => (
+                "Compilar manuscrito",
+                "Se incluirán los documentos marcados del manuscrito, en orden. Las notas y la investigación quedan fuera.",
+                "Compilar",
+            ),
+        }
+    }
+}
+pub(crate) struct Request {
+    pub(crate) path: PathBuf,
+    pub(crate) operation: Operation,
+    source: Option<PathBuf>,
+    format: Output,
+}
+impl Request {
+    fn open(path: PathBuf) -> Self {
+        Self {
+            operation: Operation::Open,
+            path,
+            source: None,
+            format: Output::Plain,
+        }
+    }
+    pub(crate) fn open_session(self, lib: lunita_application::SharedLibrary) -> Result<Session> {
+        let file = match self.operation {
+            Operation::Open => lib.open(&self.path)?,
+            Operation::New => {
+                let title = self
+                    .path
+                    .file_stem()
+                    .and_then(|s| s.to_str())
+                    .ok_or(Failure::Foreign)?;
+                lib.create(&self.path, title)?
+            }
+            Operation::Import => {
+                lib.import(self.source.as_deref().ok_or(Failure::Foreign)?, &self.path)?
+            }
+            Operation::Copy | Operation::Compile => return Err(Failure::Foreign),
+        };
+        Session::from_file(file)
+    }
+}
+
+#[derive(Default)]
+pub(super) struct Files {
+    pub(super) active: bool,
+    queued: Option<Request>,
+    ready: Option<Box<Session>>,
+}
+fn extension(format: Output) -> &'static str {
+    match format {
+        Output::Markdown => "md",
+        Output::Html => "html",
+        Output::Plain => "txt",
+    }
+}
+fn resolve(dir: &Path, value: &str) -> Result<PathBuf> {
+    let value = value.trim();
+    if value.is_empty() || value.ends_with('/') || Path::new(value).file_name().is_none() {
+        return Err(Failure::Message(
+            "Indica el nombre y la ubicación del archivo.".into(),
+        ));
+    }
+    Ok(dir.join(value))
+}
+fn add_extension(mut path: PathBuf, ext: &str) -> PathBuf {
+    if !path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case(ext))
+    {
+        path.as_mut_os_string().push(format!(".{ext}"));
+    }
+    path
+}
+
+fn path_field(
+    name: &'static str,
+    state: &Entity<InputState>,
+    read: bool,
+    dir: &Path,
+    error: &Entity<Option<String>>,
+    cx: &App,
+) -> AnyElement {
+    let field = state.clone();
+    let dir = dir.to_path_buf();
+    let error = error.clone();
+    v_flex().gap_1p5().child(div().text_sm().font_weight(FontWeight::MEDIUM).child(name))
+        .child(h_flex().gap_2()
+            .child(div().flex_1().min_w_0().child(Input::new(state).aria_label(name)))
+            .child(tool(("browse",state.entity_id().as_u64()),"folder-open","Examinar archivos")
+                .on_click(move|_,w,cx|{
+                    let field=field.clone();
+                    let error=error.clone();
+                    let target=dir.join(field.read(cx).value().as_ref());
+                    let source=read.then(||cx.prompt_for_paths(PathPromptOptions{
+                        files:true,directories:false,multiple:false,prompt:Some("Abrir".into())
+                    }));
+                    let destination=(!read).then(||cx.prompt_for_new_path(target.parent().unwrap_or(&dir),target.file_name().and_then(|s|s.to_str())));
+                    w.spawn(cx,async move |cx|{
+                        let path=if let Some(source)=source{
+                            source.await.map(|r|r.map(|paths|paths.and_then(|list|list.into_iter().next())))
+                        }else{destination.unwrap().await};
+                        _=cx.update(|w,cx|{
+                            match path {
+                                Ok(Ok(Some(path)))=>field.update(cx,|f,cx|{
+                                    f.set_value(path.display().to_string(),w,cx);
+                                    f.focus(w,cx);
+                                }),
+                                Ok(Ok(None))=>return,
+                                _=>error.update(cx,|msg,_|*msg=Some("El selector del sistema no está disponible. Puedes escribir o pegar la ruta.".into())),
+                            }
+                            w.refresh();
+                        });
+                    }).detach();
+                })))
+        .child(div().text_size(tiny()).text_color(cx.theme().muted_foreground)
+            .child(if read{"Ruta del archivo"}else{"Se añadirá la extensión si hace falta."}))
+        .into_any_element()
+}
+
+pub(crate) fn dialog(
+    operation: Operation,
+    dir: PathBuf,
+    title: String,
+    w: &mut Window,
+    cx: &mut App,
+    submit: impl Fn(Request, &mut Window, &mut App) -> Result<()> + 'static,
+) {
+    let (heading, helper, ok) = operation.labels();
+    let initial = match operation {
+        Operation::New => "Sin título.lun".into(),
+        Operation::Open => String::new(),
+        Operation::Import => "Importado.lun".into(),
+        Operation::Copy => format!("{title} - copia.lun"),
+        Operation::Compile => format!("{title}.html"),
+    };
+    let clean = initial.replace(['/', '\n', '\r'], "-");
+    let target = cx.new(|cx| {
+        InputState::new(w, cx)
+            .placeholder("Ruta del proyecto")
+            .default_value(clean)
+    });
+    let source = (operation == Operation::Import)
+        .then(|| cx.new(|cx| InputState::new(w, cx).placeholder("Archivo .txt o .lun")));
+    let focus = source.clone().unwrap_or_else(|| target.clone());
+    let format = cx.new(|_| Output::Html);
+    let error = cx.new(|_| None::<String>);
+    let submit = Rc::new(submit);
+    w.open_dialog(cx, move |d, w, cx| {
+        let state = target.clone();
+        let original = source.clone();
+        let folder = dir.clone();
+        let issue = error.clone();
+        let send = Rc::clone(&submit);
+        let chosen = *format.read(cx);
+        d.title(heading)
+            .centered()
+            .w((w.rem_size() * 35.).min(w.viewport_size().width * 0.94))
+            .child(
+                v_flex()
+                    .gap_3()
+                    .child(
+                        div()
+                            .text_sm()
+                            .text_color(cx.theme().muted_foreground)
+                            .child(helper),
+                    )
+                    .when_some(source.as_ref(), |col, s| {
+                        col.child(path_field("Original", s, true, &dir, &error, cx))
+                    })
+                    .when(operation == Operation::Compile, |col| {
+                        let mut row = h_flex().gap_2();
+                        for (kind, label) in [
+                            (Output::Html, "HTML"),
+                            (Output::Markdown, "Markdown"),
+                            (Output::Plain, "Texto"),
+                        ] {
+                            let format = format.clone();
+                            let state = target.clone();
+                            row = row.child(
+                                Button::new(label)
+                                    .ghost()
+                                    .label(label)
+                                    .selected(chosen == kind)
+                                    .on_click(move |_, w, cx| {
+                                        format.update(cx, |fmt, _| *fmt = kind);
+                                        state.update(cx, |input, cx| {
+                                            let mut path = PathBuf::from(input.value().as_ref());
+                                            path.set_extension(extension(kind));
+                                            input.set_value(path.display().to_string(), w, cx);
+                                        });
+                                        w.refresh();
+                                    }),
+                            );
+                        }
+                        col.child(row)
+                    })
+                    .child(path_field(
+                        if operation == Operation::Open {
+                            "Proyecto"
+                        } else {
+                            "Guardar en"
+                        },
+                        &target,
+                        operation == Operation::Open,
+                        &dir,
+                        &error,
+                        cx,
+                    ))
+                    .child(
+                        div()
+                            .text_size(tiny())
+                            .text_color(cx.theme().muted_foreground)
+                            .truncate()
+                            .child(format!("Carpeta predeterminada · {}", dir.display())),
+                    )
+                    .when_some(error.read(cx).clone(), |d, msg| {
+                        d.child(div().text_sm().text_color(cx.theme().danger).child(msg))
+                    }),
+            )
+            .footer(
+                DialogFooter::new()
+                    .child(DialogClose::new().trigger(|b| b.outline().label("Cancelar")))
+                    .child(DialogAction::new().child(Button::new("submit").primary().label(ok))),
+            )
+            .on_ok(move |_, w, cx| {
+                let mut run = || -> Result<()> {
+                    let mut path = resolve(&folder, &state.read(cx).value())?;
+                    if operation != Operation::Open {
+                        path = add_extension(
+                            path,
+                            if operation == Operation::Compile {
+                                extension(chosen)
+                            } else {
+                                "lun"
+                            },
+                        );
+                    }
+                    let source = original
+                        .as_ref()
+                        .map(|s| resolve(&folder, &s.read(cx).value()))
+                        .transpose()?;
+                    send(
+                        Request {
+                            operation,
+                            path,
+                            source,
+                            format: chosen,
+                        },
+                        w,
+                        cx,
+                    )
+                };
+                match run() {
+                    Ok(()) => true,
+                    Err(err) => {
+                        issue.update(cx, |error, _| *error = Some(err.to_string()));
+                        w.refresh();
+                        false
+                    }
+                }
+            })
+    });
+    w.on_next_frame(move |w, cx| {
+        focus.update(cx, |f, cx| {
+            f.focus(w, cx);
+            f.select_all(w, cx);
+        })
+    });
+}
+
+impl Studio {
+    pub(super) fn file_dialog(&self, operation: Operation, w: &mut Window, cx: &mut Context<Self>) {
+        let owner = cx.weak_entity();
+        let dir = self.library.default_dir();
+        let title = self.book.read(cx).project().title().to_owned();
+        dialog(operation, dir, title, w, cx, move |req, w, cx| {
+            owner
+                .update(cx, |s, cx| s.submit(req, w, cx))
+                .map_err(|_| Failure::Disconnected)?
+        });
+    }
+    fn submit(&mut self, request: Request, w: &mut Window, cx: &mut Context<Self>) -> Result<()> {
+        if self.files.active || self.closing {
+            return Err(Failure::Message("Ya hay una operación en curso.".into()));
+        }
+        if request.operation == Operation::Open && request.path == self.path {
+            return Ok(());
+        }
+        self.notice = None;
+        self.files.active = true;
+        self.files.queued = Some(request);
+        self.advance_files(false, w, cx);
+        Ok(())
+    }
+
+    // If a save is in flight, wait for it before taking a copy. This prevents
+    // snapshot rows appearing twice. A copy remains available after disk errors.
+    pub(super) fn advance_files(&mut self, failed: bool, w: &mut Window, cx: &mut Context<Self>) {
+        let b = self.book.read(cx);
+        let copy = self
+            .files
+            .queued
+            .as_ref()
+            .is_some_and(|q| q.operation == Operation::Copy);
+        if failed && !copy {
+            self.files = Files::default();
+            return;
+        }
+        if matches!(b.state(), SaveState::Saving) {
+            return;
+        }
+        if b.is_dirty() && !copy {
+            self.save(w, cx);
+            return;
+        }
+        if let Some(ready) = self.files.ready.take() {
+            *self = Self::new(Arc::clone(&self.library), *ready, self.prefs.clone(), w, cx);
+            cx.notify();
+            return;
+        }
+        let Some(req) = self.files.queued.take() else {
+            return;
+        };
+        let library = Arc::clone(&self.library);
+        let book = self.book.clone();
+        let io = self.io.clone();
+        let pending = copy.then(|| b.pending());
+        let op = req.operation;
+        let path = req.path.display().to_string();
+        cx.spawn_in(w, async move |this, cx| {
+            let result = match op {
+                Operation::Copy => io
+                    .run(move |repo| repo.copy(&req.path, &pending.unwrap()))
+                    .await
+                    .map(|()| None),
+                Operation::Compile => io
+                    .run(move |repo| repo.export(&req.path, req.format))
+                    .await
+                    .map(|()| None),
+                _ => {
+                    cx.background_spawn(async move {
+                        req.open_session(library).map(|s| Some(Box::new(s)))
+                    })
+                    .await
+                }
+            };
+            _ = this.update_in(cx, |s, w, cx| {
+                if s.book != book {
+                    return;
+                }
+                match result {
+                    Ok(Some(ready)) => {
+                        s.files.ready = Some(ready);
+                        s.advance_files(false, w, cx);
+                    }
+                    Ok(None) => {
+                        s.files.active = false;
+                        let action = if copy {
+                            "Copia guardada"
+                        } else {
+                            "Manuscrito compilado"
+                        };
+                        w.push_notification(
+                            gpui_kit::component::notification::Notification::success(path)
+                                .title(action),
+                            cx,
+                        );
+                    }
+                    Err(err) => {
+                        s.files.active = false;
+                        s.notice = Some(err.to_string());
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    pub(super) fn project_menu(&self, space: f32, cx: &Context<Self>) -> AnyElement {
+        let owner = cx.weak_entity();
+        let title = self.book.read(cx).project().title().to_owned();
+        let recent = self
+            .prefs
+            .recent
+            .iter()
+            .filter(|p| **p != self.path)
+            .cloned()
+            .collect::<Vec<_>>();
+        Button::new("project-menu")
+            .ghost()
+            .accessibility_label("Menú del proyecto")
+            .child(
+                h_flex()
+                    .gap_2()
+                    .text_sm()
+                    .font_weight(FontWeight::MEDIUM)
+                    .when(space > 46., |v| {
+                        v.child(
+                            div()
+                                .max_w(rems((space * 0.2).min(18.)))
+                                .truncate()
+                                .child(title),
+                        )
+                    })
+                    .child(icon(if space > 46. { "chevron-down" } else { "menu" }).size_3p5()),
+            )
+            .dropdown_menu(move |mut m: PopupMenu, w, cx| {
+                let field = |name, symbol, action| {
+                    let owner = owner.clone();
+                    PopupMenuItem::new(name)
+                        .icon(icon(symbol))
+                        .on_click(move |_, w, cx| {
+                            _ = owner.update(cx, |s, cx| s.prompt(action, w, cx));
+                        })
+                };
+                let op = |name, symbol, operation| {
+                    let owner = owner.clone();
+                    PopupMenuItem::new(name)
+                        .icon(icon(symbol))
+                        .on_click(move |_, w, cx| {
+                            _ = owner.update(cx, |s, cx| s.file_dialog(operation, w, cx));
+                        })
+                };
+                m = m
+                    .item(op("Nuevo proyecto…", "book-plus", Operation::New))
+                    .item(op("Abrir proyecto…", "folder-open", Operation::Open));
+                if !recent.is_empty() {
+                    let owner = owner.clone();
+                    let recent = recent.clone();
+                    m = m.submenu("Recientes", w, cx, move |mut menu, _, _| {
+                        for path in &recent {
+                            let owner = owner.clone();
+                            let path = path.clone();
+                            let label = path
+                                .file_name()
+                                .unwrap_or_default()
+                                .to_string_lossy()
+                                .into_owned();
+                            menu =
+                                menu.item(PopupMenuItem::new(label).on_click(move |_, w, cx| {
+                                    _ = owner.update(cx, |s, cx| {
+                                        if let Err(e) = s.submit(Request::open(path.clone()), w, cx)
+                                        {
+                                            s.notice = Some(e.to_string());
+                                            cx.notify();
+                                        }
+                                    });
+                                }));
+                        }
+                        menu
+                    });
+                }
+                m.separator()
+                    .item(field("Nombre del proyecto", "pencil", Field::ProjectName))
+                    .item(field("Meta del manuscrito", "target", Field::BookGoal))
+                    .separator()
+                    .item(op("Importar manuscrito…", "file-input", Operation::Import))
+                    .item(op("Guardar una copia…", "copy", Operation::Copy))
+                    .item(op("Compilar manuscrito…", "book-up", Operation::Compile))
+            })
+            .into_any_element()
+    }
+
+    pub(super) fn banner(&self, cx: &Context<Self>) -> Option<AnyElement> {
+        let saving_error = matches!(self.book.read(cx).state(), SaveState::Error(_));
+        let (msg, color) = match self.book.read(cx).state() {
+            SaveState::Error(e) => (format!("No se pudo guardar. {e}"), cx.theme().danger),
+            _ if self.notice.is_some() => (self.notice.clone().unwrap(), cx.theme().danger),
+            _ => return None,
+        };
+        Some(
+            h_flex()
+                .w_full()
+                .px_4()
+                .gap_2()
+                .py_1()
+                .flex_none()
+                .bg(color.opacity(0.08))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .text_sm()
+                        .text_color(color)
+                        .line_clamp(3)
+                        .child(msg),
+                )
+                .when(saving_error, |row| {
+                    row.child(self.save_status(cx)).child(
+                        Button::new("rescue")
+                            .outline()
+                            .label("Guardar copia")
+                            .on_click(
+                                cx.listener(|s, _, w, cx| s.file_dialog(Operation::Copy, w, cx)),
+                            ),
+                    )
+                })
+                .when(!saving_error && !self.files.active, |row| {
+                    row.child(tool("dismiss", "x", "Cerrar aviso").on_click(cx.listener(
+                        |s, _, _, cx| {
+                            s.notice = None;
+                            cx.notify();
+                        },
+                    )))
+                })
+                .into_any_element(),
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn file_names_keep_dots_and_prevent_wrong_project_suffixes() {
+        assert_eq!(
+            add_extension(PathBuf::from("Parte 2.1"), "lun"),
+            PathBuf::from("Parte 2.1.lun")
+        );
+        assert_eq!(
+            add_extension(PathBuf::from("Libro.LUN"), "lun"),
+            PathBuf::from("Libro.LUN")
+        );
+        assert!(resolve(Path::new("/tmp"), "   ").is_err());
+        assert_eq!(
+            resolve(Path::new("/tmp"), "Vera.lun").unwrap(),
+            Path::new("/tmp/Vera.lun")
+        );
+    }
+}

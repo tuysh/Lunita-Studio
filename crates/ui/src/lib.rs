@@ -6,13 +6,25 @@ mod widgets;
 
 use gpui_kit::{
     App, Entity, Window,
-    component::{ActiveTheme, button::Button, v_flex},
+    component::{
+        ActiveTheme,
+        button::{Button, ButtonVariants},
+        h_flex, v_flex,
+    },
     img,
     prelude::*,
 };
 use lunita_application::SharedLibrary;
 use std::path::PathBuf;
-use studio::Studio;
+use studio::{
+    Studio,
+    files::{self, Operation, Request},
+};
+enum Launch {
+    Initial(Option<PathBuf>),
+    Example,
+    Explicit(Request),
+}
 
 pub struct Desktop {
     library: SharedLibrary,
@@ -36,7 +48,7 @@ impl Desktop {
                 studio: None,
                 error: None,
             };
-            desktop.launch(path, false, window, cx);
+            desktop.launch(Launch::Initial(path), window, cx);
             desktop
         });
         let handle = root.downgrade();
@@ -54,23 +66,38 @@ impl Desktop {
         root
     }
 
-    fn launch(
-        &mut self,
-        path: Option<PathBuf>,
-        example: bool,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    fn choose(&self, op: Operation, w: &mut Window, cx: &mut Context<Self>) {
+        let owner = cx.weak_entity();
+        files::dialog(
+            op,
+            self.library.default_dir(),
+            String::new(),
+            w,
+            cx,
+            move |req, w, cx| {
+                _ = owner.update(cx, |desktop, cx| {
+                    desktop.launch(Launch::Explicit(req), w, cx)
+                });
+                Ok(())
+            },
+        );
+    }
+
+    fn launch(&mut self, launch: Launch, window: &mut Window, cx: &mut Context<Self>) {
         self.error = None;
         let library = std::sync::Arc::clone(&self.library);
         let start = cx.background_spawn(async move {
             let prefs = library.preferences().unwrap_or_default();
-            let source = path.or_else(|| prefs.recent.first().cloned());
-            let project = match source {
-                Some(path) if !example => library.open(&path),
-                _ => library.example(),
+            let session = match launch {
+                Launch::Initial(path) => match path.or_else(|| prefs.recent.first().cloned()) {
+                    Some(path) => library.open(&path),
+                    None => library.example(),
+                }
+                .and_then(studio::Session::from_file),
+                Launch::Example => library.example().and_then(studio::Session::from_file),
+                Launch::Explicit(request) => request.open_session(library),
             };
-            (prefs, project.and_then(studio::Session::from_file))
+            (prefs, session)
         });
         cx.spawn_in(window, async move |this, cx| {
             let (prefs, session) = start.await;
@@ -109,9 +136,35 @@ impl Render for Desktop {
             .when_some(self.error.clone(), |view, msg| {
                 view.child(gpui_kit::div().max_w_96().text_sm().child(msg))
                     .child(
+                        h_flex()
+                            .gap_2()
+                            .child(
+                                Button::new("open")
+                                    .primary()
+                                    .label("Abrir proyecto")
+                                    .on_click(
+                                        cx.listener(|s, _, w, cx| s.choose(Operation::Open, w, cx)),
+                                    ),
+                            )
+                            .child(
+                                Button::new("new")
+                                    .outline()
+                                    .label("Crear proyecto")
+                                    .on_click(
+                                        cx.listener(|s, _, w, cx| s.choose(Operation::New, w, cx)),
+                                    ),
+                            )
+                            .child(Button::new("import").outline().label("Importar").on_click(
+                                cx.listener(|s, _, w, cx| s.choose(Operation::Import, w, cx)),
+                            )),
+                    )
+                    .child(
                         Button::new("open-example")
+                            .ghost()
                             .label("Abrir proyecto de ejemplo")
-                            .on_click(cx.listener(|this, _, w, cx| this.launch(None, true, w, cx))),
+                            .on_click(
+                                cx.listener(|this, _, w, cx| this.launch(Launch::Example, w, cx)),
+                            ),
                     )
             })
             .into_any_element()
