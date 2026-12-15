@@ -2,8 +2,9 @@ mod binder;
 mod split;
 use split::Split;
 mod chrome;
+mod panels;
 mod plan;
-use chrome::Side;
+use panels::Side;
 use plan::{Mode, Plan};
 mod inspector;
 use inspector::Inspector;
@@ -76,7 +77,7 @@ pub(super) fn bind(cx: &mut App) {
         KeyBinding::new("ctrl-1", Write, Some("Studio")),
         KeyBinding::new("ctrl-2", Cards, Some("Studio")),
         KeyBinding::new("ctrl-3", Outline, Some("Studio")),
-        KeyBinding::new("ctrl-shift-i", ToggleInspector, Some("Studio")),
+        KeyBinding::new("f7", ToggleInspector, Some("Studio")),
         KeyBinding::new("ctrl-=", ZoomIn, Some("Studio")),
         KeyBinding::new("ctrl-+", ZoomIn, Some("Studio")),
         KeyBinding::new("ctrl--", ZoomOut, Some("Studio")),
@@ -123,6 +124,7 @@ pub(super) struct Studio {
     plan: Plan,
     priority: Side,
     force_panel: bool,
+    resizing: bool,
     prefs: Preferences,
     _subscriptions: Vec<Subscription>,
     save_timer: Option<Task<()>>,
@@ -163,6 +165,7 @@ impl Studio {
             plan: Plan::new(cx),
             priority: Side::Left,
             force_panel: false,
+            resizing: false,
             io,
             library,
             path,
@@ -371,6 +374,14 @@ impl Render for Studio {
             .text_color(cx.theme().foreground)
             .font_family(theme::UI)
             .key_context("Studio")
+            .on_mouse_up(
+                gpui_kit::MouseButton::Left,
+                cx.listener(|s, _, _, cx| s.finish_resize(cx)),
+            )
+            .on_mouse_up_out(
+                gpui_kit::MouseButton::Left,
+                cx.listener(|s, _, _, cx| s.finish_resize(cx)),
+            )
             .on_action(cx.listener(|s, _: &ToggleSplit, w, cx| s.toggle_split(w, cx)))
             .on_action(cx.listener(|s, _: &OtherPane, w, cx| s.switch_pane(w, cx)))
             .on_action(cx.listener(|s, _: &QuickSearch, w, cx| s.find(Scope::Project, w, cx)))
@@ -408,7 +419,9 @@ impl Render for Studio {
                 cx.listener(|s, _: &ZoomReset, _, cx| s.preference(cx, |p| p.font_size = 19)),
             )
             .on_action(cx.listener(|s, _: &EndFocus, w, cx| {
-                if s.focus_mode {
+                if s.panels(w).drawer.is_some() {
+                    s.dismiss_drawer(w, cx);
+                } else if s.focus_mode {
                     s.composition(w, cx);
                 } else {
                     cx.propagate();

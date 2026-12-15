@@ -2,8 +2,8 @@
 use super::{Studio, forms::Field};
 use crate::{theme, widgets::*};
 use gpui_kit::{
-    AnyElement, App, Entity, FocusHandle, Focusable, FontWeight, KeyDownEvent, Role,
-    ScrollStrategy, UniformListScrollHandle, Window,
+    AnyElement, App, Entity, FocusHandle, FontWeight, KeyDownEvent, Role, ScrollStrategy,
+    UniformListScrollHandle, Window,
     component::{
         ActiveTheme, h_flex,
         menu::{ContextMenuExt, PopupMenu, PopupMenuItem},
@@ -236,7 +236,7 @@ impl Studio {
                 }
                 "right" if !row.children.is_empty() => Some(ix + 1),
                 "enter" => {
-                    self.editor.focus_handle(cx).focus(w, cx);
+                    self.dismiss_drawer(w, cx);
                     None
                 }
                 "f2" if !id.is_root() => {
@@ -450,7 +450,9 @@ impl Studio {
             .on_click(move |event, w, cx| {
                 _ = pick.update(cx, |s, cx| {
                     s.select(id, w, cx);
-                    if event.click_count() == 1 {
+                    if s.panels(w).drawer.is_some() {
+                        s.dismiss_drawer(w, cx);
+                    } else if event.click_count() == 1 {
                         s.binder.focus.focus(w, cx);
                     }
                 });
@@ -501,7 +503,7 @@ impl Studio {
         };
         v_flex()
             .h_full()
-            .w(rems(width))
+            .w_full()
             .flex_none()
             .bg(t.sidebar)
             .border_r_1()
@@ -571,7 +573,7 @@ impl Studio {
                                 .child(icon("target").text_color(t.primary))
                                 .child("Meta del manuscrito")
                                 .child(div().flex_1())
-                                .when(goal > 0, |e| {
+                                .when(goal > 0 && width > 15., |e| {
                                     e.child(
                                         div()
                                             .text_color(t.primary)

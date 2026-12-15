@@ -277,7 +277,16 @@ impl Fragment {
     }
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum HeadingStyle {
+    Full,
+    Compact,
+    Title,
+    None,
+}
+
 struct Heading {
+    style: HeadingStyle,
     caption: ShapedLine,
     title: WrappedLine,
     ornament: ShapedLine,
@@ -286,7 +295,7 @@ struct Heading {
 }
 
 impl Heading {
-    fn new(page: &Page, m: &Metrics, window: &Window, cx: &App) -> Self {
+    fn new(page: &Page, m: &Metrics, room: f32, window: &Window, cx: &App) -> Self {
         let ts = window.text_system();
         let accent = cx.theme().primary;
         let mut face = font(theme::UI);
@@ -299,14 +308,27 @@ impl Heading {
         );
         let mut title_font = font(theme::PROSE);
         title_font.weight = FontWeight::SEMIBOLD;
-        let title_size = (m.font_size * 1.96).clamp(m.rem * 1.6, m.rem * 2.65);
+        let (style, title_size, rows, padding) = if room >= 18. {
+            (
+                HeadingStyle::Full,
+                (m.font_size * 1.96).clamp(m.rem * 1.6, m.rem * 2.65),
+                3,
+                7.65,
+            )
+        } else if room >= 12. {
+            (HeadingStyle::Compact, m.rem * 1.65, 2, 3.45)
+        } else if room >= 6.5 {
+            (HeadingStyle::Title, m.rem * 1.32, 1, 1.4)
+        } else {
+            (HeadingStyle::None, m.rem, 1, 0.)
+        };
         let title = ts
             .shape_text(
                 page.title.clone().into(),
                 title_size,
                 &[run(page.title.len(), title_font, m.fg)],
                 Some(m.width),
-                Some(3),
+                Some(rows),
             )
             .ok()
             .and_then(|mut lines| lines.pop())
@@ -318,8 +340,13 @@ impl Heading {
             &[run("✦".len(), font("DejaVu Sans"), accent)],
             None,
         );
-        let height = m.rem * 7.65 + title.size(line).height;
+        let height = if style == HeadingStyle::None {
+            Pixels::ZERO
+        } else {
+            m.rem * padding + title.size(line).height
+        };
         Self {
+            style,
             caption,
             title,
             ornament,
@@ -330,15 +357,32 @@ impl Heading {
     fn paint(&self, y: Pixels, m: &Metrics, window: &mut Window, cx: &mut App) {
         let rem = m.rem;
         let x = m.left + m.width * 0.5;
-        let _ = self.caption.paint(
-            point(x - self.caption.width * 0.5, y + rem * 2.35),
-            rem * 1.15,
-            TextAlign::Left,
-            None,
-            window,
-            cx,
+        let full = self.style == HeadingStyle::Full;
+        if self.style == HeadingStyle::None {
+            return;
+        }
+        if self.style != HeadingStyle::Title {
+            let _ = self.caption.paint(
+                point(
+                    x - self.caption.width * 0.5,
+                    y + rem * if full { 2.35 } else { 0.78 },
+                ),
+                rem * 1.15,
+                TextAlign::Left,
+                None,
+                window,
+                cx,
+            );
+        }
+        let origin = point(
+            m.left,
+            y + rem
+                * match self.style {
+                    HeadingStyle::Full => 3.82,
+                    HeadingStyle::Compact => 2.1,
+                    _ => 0.62,
+                },
         );
-        let origin = point(m.left, y + rem * 3.82);
         let _ = self.title.paint(
             origin,
             self.line,
@@ -347,6 +391,9 @@ impl Heading {
             window,
             cx,
         );
+        if !full {
+            return;
+        }
         let mid = y + self.height - rem * 1.94;
         for start in [-3.7, 1.0] {
             window.paint_quad(fill(
@@ -379,7 +426,15 @@ impl Frame {
         let rem = w.rem_size();
         let font_size = rem * (page.prefs.font_size as f32 / 16.);
         let width = (font_size * 33.8)
-            .min(bounds.size.width - rem * 4.)
+            .min(
+                bounds.size.width
+                    - rem
+                        * if bounds.size.width / rem > 30. {
+                            4.
+                        } else {
+                            2.45
+                        },
+            )
             .max(rem * 4.);
         let m = Metrics {
             family: theme::family(page.prefs.typeface),
@@ -391,7 +446,7 @@ impl Frame {
             fg: cx.theme().foreground,
             marker: theme::marker(cx),
         };
-        let heading = Heading::new(page, &m, w, cx);
+        let heading = Heading::new(page, &m, bounds.size.height / rem, w, cx);
         let mut blocks = VecDeque::new();
         let scroll = page.scroll;
         let head = page.selected.head;
@@ -491,7 +546,8 @@ impl Frame {
             .find(|b| b.end() > bounds.top())
             .unwrap_or(&blocks[0]);
         anchor = visible.range.start;
-        let offset = Some(visible.y - bounds.top());
+        let offset = (anchor != 0 || (visible.y - first_top).abs() > px(0.1))
+            .then_some(visible.y - bounds.top());
         let scroll = Scroll {
             anchor,
             offset,

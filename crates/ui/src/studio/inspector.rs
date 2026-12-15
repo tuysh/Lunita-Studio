@@ -435,7 +435,7 @@ impl Studio {
         v_flex()
             .h_full()
             .flex_none()
-            .w(rems(self.prefs.right_width))
+            .w_full()
             .bg(t.sidebar.opacity(0.63))
             .border_l_1()
             .border_color(t.border)

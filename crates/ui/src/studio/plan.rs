@@ -99,6 +99,7 @@ impl Studio {
             self.plan.transition += 1;
         }
         self.focus_mode = false;
+        self.force_panel = false;
         self.plan.mode = mode;
         if mode == Mode::Write {
             self.editor.focus_handle(cx).focus(w, cx);

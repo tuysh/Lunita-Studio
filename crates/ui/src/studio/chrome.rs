@@ -1,5 +1,9 @@
 //! Keep editing tools close to the page and project controls above all views.
-use super::{Studio, plan::Mode};
+use super::{
+    Studio,
+    panels::{Panels, Side},
+    plan::Mode,
+};
 use crate::{editor::Command, theme, widgets::*};
 use gpui_kit::{
     Animation, AnimationExt as _, AnyElement, Div, Focusable, FontWeight, Window,
@@ -18,60 +22,7 @@ use lunita_application::{Preferences, SaveState, Typeface};
 use lunita_domain::Mark;
 use std::time::Duration;
 
-#[derive(Default, Clone, Copy, PartialEq)]
-pub(super) enum Side {
-    #[default]
-    Left,
-    Right,
-}
-#[derive(Default, Clone, Copy)]
-pub(super) struct Panels {
-    pub(super) left: bool,
-    pub(super) right: bool,
-    pub(super) center: f32,
-}
 impl Studio {
-    pub(super) fn panels(&self, w: &Window) -> Panels {
-        let available = w.viewport_size().width / w.rem_size();
-        let p = &self.prefs;
-        let mut left = p.binder && !self.focus_mode;
-        let mut right = p.inspector && !self.focus_mode;
-        if available < 34. + p.left_width + p.right_width && left && right {
-            left = self.priority == Side::Left;
-            right = !left;
-        }
-        if !self.force_panel {
-            left &= available >= p.left_width + 30.;
-            right &= available >= p.right_width + 30.;
-        }
-        let center = available
-            - if left { p.left_width } else { 0. }
-            - if right { p.right_width } else { 0. };
-        Panels {
-            left,
-            right,
-            center,
-        }
-    }
-    pub(super) fn toggle_panel(&mut self, side: Side, w: &mut Window, cx: &mut Context<Self>) {
-        let panels = self.panels(w);
-        self.priority = side;
-        self.focus_mode = false;
-        self.force_panel = match side {
-            Side::Left => {
-                self.prefs.binder = !panels.left;
-                !panels.left
-            }
-            Side::Right => {
-                self.prefs.inspector = !panels.right;
-                !panels.right
-            }
-        };
-        self.plan.transition += 1;
-        self.save_preferences(cx);
-        self.focus_content(w, cx);
-        cx.notify();
-    }
     pub(super) fn focus_content(&self, w: &mut Window, cx: &mut Context<Self>) {
         if self.plan.mode == Mode::Write || self.focus_mode {
             self.editor.focus_handle(cx).focus(w, cx);
@@ -170,9 +121,10 @@ impl Studio {
         let space = w.viewport_size().width / w.rem_size();
         let t = cx.theme();
         let compact = space < 64.;
+        let short = w.viewport_size().height / w.rem_size() < 22.;
         h_flex()
             .w_full()
-            .h(rems(3.65))
+            .h(rems(if short { 2.55 } else { 3.65 }))
             .px(rems(if compact { 0.55 } else { 1.1 }))
             .flex_none()
             .border_b_1()
@@ -235,7 +187,7 @@ impl Studio {
                             .on_click(cx.listener(|s, _, w, cx| s.toggle_panel(Side::Left, w, cx))),
                     )
                     .child(
-                        tool("inspector", "panel-right", "Inspector · Ctrl+Mayús+I")
+                        tool("inspector", "panel-right", "Inspector · F7")
                             .selected(panels.right)
                             .on_click(
                                 cx.listener(|s, _, w, cx| s.toggle_panel(Side::Right, w, cx)),
@@ -316,11 +268,11 @@ impl Studio {
             })
             .into_any_element()
     }
-    fn toolbar(&self, width: f32, cx: &Context<Self>) -> AnyElement {
+    fn toolbar(&self, width: f32, short: bool, cx: &Context<Self>) -> AnyElement {
         h_flex()
             .w_full()
             .flex_none()
-            .h_12()
+            .h(rems(if short { 2.45 } else { 3. }))
             .px_3()
             .gap_0p5()
             .border_b_1()
@@ -480,13 +432,16 @@ impl Studio {
     }
     pub(super) fn content(&self, w: &Window, panels: Panels, cx: &Context<Self>) -> AnyElement {
         let width = panels.center;
+        let short = w.viewport_size().height / w.rem_size() < 22.;
         let writing = self.plan.mode == Mode::Write || self.focus_mode;
         let surface = if writing {
             v_flex()
                 .size_full()
-                .when(!self.focus_mode, |v| v.child(self.toolbar(width, cx)))
-                .child(div().flex_1().min_h_0().child(self.manuscripts(width, cx)))
                 .when(!self.focus_mode, |v| {
+                    v.child(self.toolbar(width, short, cx))
+                })
+                .child(div().flex_1().min_h_0().child(self.manuscripts(width, cx)))
+                .when(!self.focus_mode && !(short && self.split.is_some()), |v| {
                     v.child(self.footer(width, w.viewport_size().width / w.rem_size() <= 72., cx))
                 })
                 .when(self.focus_mode, |v| {
@@ -505,7 +460,10 @@ impl Studio {
             .items_stretch()
             .flex_1()
             .min_h_0()
-            .when(panels.left, |r| r.child(self.tree(w, cx)))
+            .relative()
+            .when(panels.left && panels.drawer.is_none(), |r| {
+                r.child(self.dock(Side::Left, w, cx))
+            })
             .child(
                 self.entering(
                     div()
@@ -517,7 +475,10 @@ impl Studio {
                         .child(surface),
                 ),
             )
-            .when(panels.right, |r| r.child(self.panel(cx)))
+            .when(panels.right && panels.drawer.is_none(), |r| {
+                r.child(self.dock(Side::Right, w, cx))
+            })
+            .when_some(panels.drawer, |r, side| r.child(self.drawer(side, w, cx)))
             .into_any_element()
     }
 }
