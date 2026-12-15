@@ -95,3 +95,18 @@ python3 scripts/summarize_linux.py base.jsonl cambio.jsonl
 ```
 
 `paste_peak` es el incremento del máximo de RSS del proceso entre el instante previo al pegado y el primer texto visible. Si el arranque ya produjo un máximo superior, el incremento puede ser cero. `extra_rss` es la diferencia de memoria residente entre la situación inicial y medio segundo después de guardar. El tiempo hasta verificar la persistencia incluye la lectura adicional de `/proc` y la comprobación externa de SQLite.
+
+## Coste de pegar desde otra aplicación
+
+Se alternaron [9ffe4f7](performance/clipboard-9ffe4f7.jsonl) y [44cd610](performance/clipboard-44cd610.jsonl). El segundo ejecutable reutiliza la cadena recibida del portapapeles. Cuando encuentra saltos de línea de Windows, los normaliza sobre esa misma cadena. En las cinco vueltas con proyectos nuevos se verificó el contenido guardado y el resultado de deshacer en cada caso.
+
+| Palabras y salto | Δ pico al pegar, antes y después (MiB) | Δ RSS al guardar, antes y después (MiB) | Tiempo visible, antes y después (ms) |
+| --- | ---: | ---: | ---: |
+| 50.000 LF | 0,75 → 0,75 | 2,18 → 2,18 | 50,24 → 67,87 |
+| 500.000 LF | 7,50 → 4,86 | 12,44 → 12,43 | 50,91 → 33,54 |
+| 500.000 CRLF | 9,27 → 5,05 | 16,31 → 12,43 | 38,16 → 41,03 |
+| 2.000.000 LF | 23,84 → 20,67 | 44,59 → 44,58 | 95,23 → 83,11 |
+
+Los valores son medianas. Se redujo el pico de memoria en los pegados grandes. La latencia del primer pegado varió mucho. Con 50.000 palabras la primera versión tardó entre 22,68 y 143,13 ms, y la segunda entre 23,66 y 87,80 ms. Cinco inicios por versión son insuficientes para concluir que haya una mejora o regresión de velocidad general.
+
+La escritura en disco sigue siendo relevante en el caso extremo de dos millones de palabras en una sola escena. Se probó reservar una columna de texto y escribir fragmentos de 64 KiB en la misma transacción de SQLite. La diferencia de RSS al guardar pasó de 44,58 a 44,64 MiB en cinco ejecuciones intercaladas. Se descartó esa variante por su complejidad y se conservó una [prueba de integridad](../crates/storage/tests/files.rs) con texto Unicode largo, formato, edición e instantáneas.

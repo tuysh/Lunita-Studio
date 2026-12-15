@@ -326,3 +326,45 @@ fn importing_rtf_creates_a_separate_editable_file_and_leaves_the_original() {
         Err(Failure::Exists)
     ));
 }
+
+#[test]
+fn large_utf8_edits_and_snapshots_are_published_as_complete_text() {
+    let (dir, lib) = library();
+    let path = dir.path().join("Verano.lun");
+    let mut project = lib.create(&path, "Verano").unwrap();
+    let id = project.active;
+    let mut workspace = Workspace::new(project.project, id, project.body);
+    let original = "Inés 🧑🏻‍🚀\n胡同\u{0}a\u{301}… ".repeat(25_000);
+    workspace.edit(id, |d| {
+        d.insert(&original, false);
+        d.select(Selection { anchor: 0, head: 4 });
+        d.toggle(Mark::Italic);
+    });
+    workspace.snapshot(id, "Original").unwrap();
+    let save = workspace.begin_save().unwrap();
+    project.repository.save(&save).unwrap();
+    workspace.finish_save(save.revision, Ok(()));
+    workspace.edit(id, |d| d.insert("Vera", false));
+    project
+        .repository
+        .save(&workspace.begin_save().unwrap())
+        .unwrap();
+    drop(project.repository);
+    let reopened = lib.open(&path).unwrap();
+    assert_eq!(reopened.body.text(), original.replacen("Inés", "Vera", 1));
+    let version = reopened.repository.versions(id).unwrap().remove(0);
+    let doc = reopened.repository.version(id, version.id).unwrap();
+    assert_eq!(doc.text(), original);
+    assert!(doc.style_at(1).has(Mark::Italic));
+    drop(reopened);
+    let db = Connection::open(&path).unwrap();
+    let bad_rows: usize = db.query_row(
+        "SELECT count(*) FROM (SELECT text FROM bodies UNION ALL SELECT text FROM versions) WHERE typeof(text) != 'text'",
+        [], |r| r.get(0)
+    ).unwrap();
+    assert_eq!(bad_rows, 0);
+    let integrity: String = db
+        .query_row("PRAGMA integrity_check", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(integrity, "ok");
+}
