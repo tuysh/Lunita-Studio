@@ -1,30 +1,32 @@
-Lunita Studio es un editor de escritorio en español para escribir y organizar historias en Linux. Cada historia es un archivo local `.lun`. Puedes empezar con **Nueva historia**, abrir una existente o explorar el ejemplo editable *La última marea*.
+Lunita Studio 1.1.0 da más espacio a las escenas y permite revisar el peso de cada parte del libro. Puedes abrir directamente las historias `.lun` de la versión 1.0.0.
 
-### Descargas para Linux de 64 bits (x86-64)
+### Novedades
 
-Elige un solo paquete según tu distribución.
+- **Ventana e Inicio.** Minimiza, maximiza o cierra desde la barra de la ventana. Al cerrar con cambios pendientes, Lunita espera a que se guarden. Inicio dedica el espacio a tus ocho historias recientes y deja el ejemplo en **Abrir ejemplo**.
+- **Proyecto.** Al desplegar carpetas, el faro se retira si le quita espacio al árbol. El objetivo del manuscrito se compacta en ventanas bajas.
+- **Fichas y Esquema.** Las fichas conservan las secciones del libro. En el esquema puedes plegar una parte y seguir viendo su total de palabras y su meta. Si fijas una meta para la carpeta, tiene prioridad sobre la suma de las metas de sus hijos.
+- **Editor.** El menú **Vista** reúne la escritura continua, la división y la concentración. En la vista dividida, el número del panel activo se repite junto al recuento. En concentración, **Salir · F11** queda a la vista.
+- **Inspector.** Sinopsis y Notas tienen campos editables. El reloj indica cuántas instantáneas tiene la escena. Pulsa **F9** para crear una, compararla o recuperarla.
+- **Lectura.** Mejor contraste en el tema oscuro, etiquetas neutras y numeración de escenas coherente entre el editor y las fichas. El tema se cambia en **Preferencias** o con **Ctrl+Mayús+L**.
 
-| Formato | Cómo usarlo |
+[Ver capturas y guía de uso](https://github.com/tuysh/Lunita-Studio/blob/v1.1.0/docs/guia.md) · [Mediciones de Linux](https://github.com/tuysh/Lunita-Studio/blob/v1.1.0/docs/mediciones.md)
+
+### Descargas para Linux x86-64
+
+Elige un paquete. Los tres contienen el mismo ejecutable.
+
+| Formato | Instalación o uso |
 | --- | --- |
 | AppImage | Dale permiso de ejecución y ábrelo. Si FUSE no está disponible, ejecútalo con `--appimage-extract-and-run`. |
-| DEB | Para Ubuntu o Debian. Abre el archivo en el instalador de software o instala la ruta local con `sudo apt install ./archivo.deb`. |
-| RPM | Para Fedora y distribuciones compatibles. Abre el paquete o instala la ruta local con `sudo dnf install ./archivo.rpm`. |
+| DEB | En Ubuntu o Debian, abre el archivo en el instalador de software o ejecuta `sudo apt install ./lunita-studio_1.1.0_amd64.deb`. |
+| RPM | En Fedora y distribuciones compatibles, ejecuta `sudo dnf install ./lunita-studio-1.1.0-1.x86_64.rpm`. |
 
 Se necesita una sesión X11 o Wayland, glibc 2.35 o posterior y un controlador Vulkan u OpenGL compatible. Si la ventana aparece en negro, elige **Abrir con OpenGL** en el menú contextual del lanzador o añade `--opengl` al comando de inicio.
 
-`SHA256SUMS` contiene las huellas de las tres descargas. Para comprobar la que elegiste, descarga también ese archivo y ejecuta `sha256sum --ignore-missing --check SHA256SUMS` en la misma carpeta.
+Para comprobar tu descarga, guarda también `SHA256SUMS` en la misma carpeta y ejecuta `sha256sum --ignore-missing --check SHA256SUMS`.
 
-### Dentro de Lunita
+### Antes de importar
 
-- Trabaja con un árbol de escenas, fichas, esquema, notas, sinopsis, etiquetas y metas de escritura.
-- Pulsa F5 para recorrer el manuscrito en continuo, Ctrl+Alt+D para dividir el editor o F11 para concentrarte. F1 abre los atajos.
-- Guarda instantáneas con F9 y recupera una versión anterior sin perder la que estabas escribiendo.
-- El autoguardado se activa después de una pausa, durante la escritura prolongada y al cambiar de ventana.
+Conserva una copia independiente. La importación de Scrivener es parcial y experimental. Usa el archivo `.scrivx` dentro de su carpeta y revisa el resultado. Los adjuntos permanecen en el original. También puedes importar TXT, RTF y proyectos de OpenWriting. Consulta los [formatos y límites](https://github.com/tuysh/Lunita-Studio/blob/v1.1.0/docs/formato-lun.md).
 
-### Antes de traer un manuscrito
-
-Conserva una copia independiente. La importación de Scrivener es parcial y experimental, con pruebas sobre proyectos sintéticos. Usa el archivo `.scrivx` dentro de su carpeta y revisa el resultado. Los adjuntos permanecen en el original. También puedes importar TXT, RTF y proyectos de OpenWriting.
-
-Puedes reunir el manuscrito en texto, Markdown o HTML. El diseño de portadas y páginas y la personalización de PDF quedan pendientes.
-
-[Guía de uso](https://github.com/tuysh/Lunita-Studio#primeros-pasos) · [Formatos y límites](https://github.com/tuysh/Lunita-Studio/blob/main/docs/formato-lun.md) · [Mediciones](https://github.com/tuysh/Lunita-Studio/blob/main/docs/mediciones.md)
+La compilación reúne el manuscrito en texto, Markdown o HTML. El diseño de portadas y páginas y la personalización de PDF quedan pendientes.

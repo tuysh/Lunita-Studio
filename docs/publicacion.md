@@ -12,11 +12,11 @@ En un ensayo se compila y se comprueban los paquetes. La publicación se activa 
 
 1. Actualiza el campo `version` de `[workspace.package]` en [Cargo.toml](../Cargo.toml). Regenera [Cargo.lock](../Cargo.lock) con `cargo metadata --format-version 1 > /dev/null`. Revisa que los cinco paquetes de Lunita compartan la nueva versión.
 2. Revisa las [notas](../packaging/linux/RELEASE.md) y los ejemplos de instalación, guarda los cambios en Git y sube el commit a `main`.
-3. En el commit que quieres distribuir crea y envía una etiqueta anotada. Para la primera versión se usan estos comandos.
+3. En el commit que quieres distribuir crea y envía una etiqueta anotada. La versión 1.1.0 usa estos comandos.
 
 ```sh
-git tag -a v1.0.0 -m "Lunita Studio 1.0.0"
-git push origin refs/tags/v1.0.0
+git tag -a v1.1.0 -m "Lunita Studio 1.1.0"
+git push origin refs/tags/v1.1.0
 ```
 
 El formato admitido es `vMAYOR.MENOR.PARCHE`. La etiqueta tiene que coincidir con la versión exacta en Cargo. Para una corrección ya publicada se crea una versión nueva.
@@ -34,8 +34,8 @@ El formato admitido es `vMAYOR.MENOR.PARCHE`. La etiqueta tiene que coincidir co
 El [script de dependencias](../scripts/linux_dependencies.sh) enumera los paquetes que se instalan en Ubuntu. Si los tienes y dispones de Rust, ejecuta desde la raíz del proyecto lo siguiente.
 
 ```sh
-python3 scripts/package_linux.py --release --tag v1.0.0 --output dist/v1.0.0
-python3 scripts/verify_linux.py --tag v1.0.0 --output dist/v1.0.0 --smoke
+python3 scripts/package_linux.py --release --tag v1.1.0 --output dist/v1.1.0
+python3 scripts/verify_linux.py --tag v1.1.0 --output dist/v1.1.0 --smoke
 ```
 
-Puedes proporcionar rutas locales mediante `APPIMAGETOOL` y `APPIMAGE_RUNTIME` para reutilizar las herramientas verificadas. La versión de glibc que necesita cada compilación depende de la distribución en la que se enlazó. En una compilación local consulta `dpkg-deb -f dist/v1.0.0/*.deb Depends` o `rpm -qp --requires dist/v1.0.0/*.rpm`.
+Puedes proporcionar rutas locales mediante `APPIMAGETOOL` y `APPIMAGE_RUNTIME` para reutilizar las herramientas verificadas. La versión de glibc que necesita cada compilación depende de la distribución en la que se enlazó. En una compilación local consulta `dpkg-deb -f dist/v1.1.0/*.deb Depends` o `rpm -qp --requires dist/v1.1.0/*.rpm`.
