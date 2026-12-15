@@ -20,6 +20,10 @@ impl AssetSource for Assets {
         match path {
             "lunita.svg" => Ok(Some(Cow::Borrowed(include_bytes!("../assets/lunita.svg")))),
             "marea.svg" => Ok(Some(Cow::Borrowed(include_bytes!("../assets/marea.svg")))),
+            "nocturno-small.jpg" => Ok(Some(Cow::Borrowed(include_bytes!(concat!(
+                env!("OUT_DIR"),
+                "/nocturno-small.jpg"
+            ))))),
             "nocturno.jpg" => Ok(Some(Cow::Borrowed(include_bytes!(
                 "../assets/nocturno.jpg"
             )))),
@@ -35,6 +39,7 @@ impl AssetSource for Assets {
                 "coast.svg".into(),
                 "marea.svg".into(),
                 "nocturno.jpg".into(),
+                "nocturno-small.jpg".into(),
             ]);
         }
         Ok(all)

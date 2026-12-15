@@ -94,7 +94,7 @@ class Display:
         if not self.handle:
             raise RuntimeError("XOpenDisplay failed")
         self.codes = {}
-        for name in ["Control_L", "v", "z", "s", "q", "a", "x", "Next", "Prior", "Home", "End"]:
+        for name in ["Control_L", "v", "z", "s", "q", "a", "x", "e", "Next", "Prior", "Home", "End"]:
             self.codes[name] = self.x.XKeysymToKeycode(self.handle, self.x.XStringToKeysym(name.encode()))
 
     def key(self, name, ctrl=True):
@@ -131,7 +131,7 @@ class Display:
         return (NOW()-start)*1000
 
 
-def locate(display):
+def locate(display, home=False):
     cmd = ["xdotool", "search", "--onlyvisible", "--name", "Lunita"]
     stop = NOW()+12
     while NOW()<stop:
@@ -145,6 +145,8 @@ def locate(display):
     window = str(display.win)
     sp.run(["xdotool", "windowmove", window, "0", "0", "windowsize", "--sync", window,
             str(W), str(H), "windowfocus", window, "mousemove", "1", "1"], check=True)
+    if home:
+        return
     # First body glyphs, not chrome or a splash screen.
     display.wait((400, 271, 160, 39), lambda a: max(a)>245 and a.translate(INK).count(1)>35)
 
@@ -225,6 +227,34 @@ def typing(display, path):
     return dict(typing=percentiles(samples), exact=True)
 
 
+def welcome(display, pid, start):
+    # Golden moon and dark sky in the Home illustration. The same region
+    # is a pale solid background and purple text in the sample project.
+    def moon():
+        display.wait((166, 105, 95, 37), lambda a: max(a) > 177 and min(a) < 90)
+
+    moon()
+    result = dict(first_art_ms=round((NOW() - start)*1000, 2))
+    time.sleep(.7)
+    result["home"] = proc_memory(pid)
+    transitions = []
+    for _ in range(5):
+        begin = NOW()
+        display.key("e")
+        display.wait((400, 271, 160, 39), lambda a: max(a)>245 and a.translate(INK).count(1)>35)
+        editor = round((NOW()-begin)*1000, 2)
+        time.sleep(.55)
+        memory = proc_memory(pid)
+        begin = NOW()
+        sp.run(["xdotool", "key", "ctrl+shift+w"], check=True)
+        moon()
+        returning = round((NOW()-begin)*1000, 2)
+        time.sleep(.5)
+        transitions.append(dict(open_ms=editor, editor=memory, return_ms=returning, home=proc_memory(pid)))
+    result["transitions"] = transitions
+    return result
+
+
 def run(binary, case, display, idle, cycle):
     with tempfile.TemporaryDirectory(prefix="lunita-lab-") as home:
         folder = Path(home)
@@ -233,12 +263,16 @@ def run(binary, case, display, idle, cycle):
         fixture(path, count, inert_mib=64 if case.endswith("-blob") else 0, long=case=="typing")
         env = dict(os.environ, HOME=home, XDG_DATA_HOME=home, XDG_CONFIG_HOME=home)
         start = NOW()
-        app = sp.Popen([binary, path], env=env)
+        app = sp.Popen([binary] if case == "home" else [binary, path], env=env)
         try:
-            locate(display)
-            record = dict(case=case, cycle=cycle, first_text_ms=round((NOW()-start)*1000, 2))
-            time.sleep(.7)
-            record["settled"] = proc_memory(app.pid)
+            locate(display, home=case=="home")
+            record = dict(case=case, cycle=cycle)
+            if case == "home":
+                record.update(welcome(display, app.pid, start))
+            else:
+                record["first_text_ms"] = round((NOW()-start)*1000, 2)
+                time.sleep(.7)
+                record["settled"] = proc_memory(app.pid)
             if case.startswith("paste-"):
                 width, total = map(int, case.split("-")[1:])
                 record.update(paste(display, path, app.pid, width, total))
@@ -252,6 +286,8 @@ def run(binary, case, display, idle, cycle):
                     record["idle_percent_one_core"] = round(100*(cpu_seconds(app.pid)-before)/(NOW()-begin), 3)
                     record["idle_seconds"] = idle
                 record.update(travel(display, app.pid, count))
+            elif case != "home":
+                raise ValueError(f"Unknown case: {case}")
             display.key("q")
             if app.wait(timeout=5)!=0:
                 raise RuntimeError(f"App exited with {app.returncode}")

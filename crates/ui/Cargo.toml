@@ -17,3 +17,5 @@ gpui-kit.workspace = true
 
 [dev-dependencies]
 gpui-kit = { workspace = true, features = ["test-support"] }
+[build-dependencies]
+image = { version="0.25.10", default-features=false, features=["jpeg"] }

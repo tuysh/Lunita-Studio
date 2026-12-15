@@ -4251,6 +4251,7 @@ name = "lunita-ui"
 version = "0.1.0"
 dependencies = [
  "gpui-kit",
+ "image",
  "jiff 0.2.46",
  "lunita-application",
  "lunita-domain",

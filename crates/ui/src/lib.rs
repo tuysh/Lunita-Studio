@@ -40,7 +40,7 @@ pub struct Desktop {
     loading: bool,
     ready: bool,
     visits: usize,
-    illustration_visible: bool,
+    illustration: Option<&'static str>,
 }
 
 impl Desktop {
@@ -68,7 +68,7 @@ impl Desktop {
                 loading: false,
                 ready: false,
                 visits: 0,
-                illustration_visible: false,
+                illustration: None,
             };
             desktop.launch(Launch::Initial(path), window, cx);
             desktop
@@ -153,15 +153,14 @@ impl Desktop {
     }
 
     fn release_art(&mut self, w: &mut Window, cx: &mut App) {
-        if self.illustration_visible {
-            let art = ImageSource::from(home::ART);
+        if let Some(name) = self.illustration.take() {
+            let art = ImageSource::from(name);
             if let ImageSource::Resource(resource) = &art
                 && let Some(Ok(decoded)) = cx.fetch_asset::<ImgResourceLoader>(resource)
             {
                 cx.drop_image(decoded, Some(w));
             }
             art.remove_asset(cx);
-            self.illustration_visible = false;
         }
     }
 

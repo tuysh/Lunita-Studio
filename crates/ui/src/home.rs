@@ -14,8 +14,6 @@ use gpui_kit::{
 };
 use std::time::Duration;
 
-pub(super) const ART: &str = "nocturno.jpg";
-
 actions!(
     welcome,
     [Create, Open, Import, Theme, Example, Quit, CancelStory]
@@ -324,10 +322,17 @@ impl Desktop {
         let compact = side < 37. || height < 35.;
         let narrow = side < 27.;
         let short = height < 31.;
-        if !show_art {
+        let fitted_height = vp.height.max(w.rem_size() * art_width * 1.5) * w.scale_factor();
+        let art = if fitted_height > gpui_kit::px(1040.) {
+            "nocturno.jpg"
+        } else {
+            "nocturno-small.jpg"
+        };
+        let visible = show_art.then_some(art);
+        if self.illustration != visible {
             self.release_art(w, cx);
+            self.illustration = visible;
         }
-        self.illustration_visible = show_art;
         let t = cx.theme();
         let margin = if side < 34. {
             1.6
@@ -523,7 +528,7 @@ impl Desktop {
                         .flex_none()
                         .overflow_hidden()
                         .bg(rgb(0x292457))
-                        .child(img(ART).size_full().object_fit(ObjectFit::Cover)),
+                        .child(img(art).size_full().object_fit(ObjectFit::Cover)),
                 )
             })
             .child(div().flex_1().min_w_0().h_full().child(body))
