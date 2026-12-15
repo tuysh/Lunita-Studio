@@ -202,3 +202,36 @@ fn openwriting_import_is_read_only_and_translates_basic_marks() {
     );
     assert_eq!(fs::read(&source).unwrap(), before);
 }
+
+#[test]
+fn project_search_overlays_unsaved_edits_and_tree_moves() {
+    let (_dir, lib) = library();
+    let opened = lib.example().unwrap();
+    let id = opened.active;
+    let mut w = Workspace::new(opened.project, id, opened.body);
+    w.edit(id, |d| {
+        d.select(Selection {
+            anchor: 0,
+            head: d.body().len(),
+        });
+        d.insert("İñigo 🌔 Puente", false);
+    });
+    let next = w.add(Id::RESEARCH, Kind::Text, "Casa").unwrap();
+    w.metadata(next, |d| d.notes = "Un puente".into()).unwrap();
+    let hits = opened
+        .repository
+        .search_with("PUENTE", Some(&w.pending()))
+        .unwrap();
+    assert!(
+        hits.iter()
+            .any(|h| h.id == id && h.offset == Some(8) && h.length == 6)
+    );
+    assert!(hits.iter().any(|h| h.id == next && h.offset.is_none()));
+    w.relocate(next, Location::end(Id::TRASH)).unwrap();
+    let hits = opened
+        .repository
+        .search_with("PUENTE", Some(&w.pending()))
+        .unwrap();
+    assert!(!hits.iter().any(|h| h.id == next));
+    assert!(w.is_dirty());
+}

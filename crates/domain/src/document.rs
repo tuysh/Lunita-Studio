@@ -132,6 +132,12 @@ impl Document {
     pub fn spans(&self) -> &[Span] {
         &self.spans
     }
+    pub fn matches<'a>(
+        &'a self,
+        pattern: &'a crate::Pattern,
+    ) -> impl Iterator<Item = Range<usize>> + 'a {
+        pattern.ranges(self.rope.chars())
+    }
     pub fn text(&self) -> String {
         self.rope.to_string()
     }

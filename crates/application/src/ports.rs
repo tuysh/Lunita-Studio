@@ -150,7 +150,10 @@ pub trait Repository: Send + 'static {
     fn versions(&self, id: Id) -> Result<Vec<Snapshot>>;
     fn version(&self, id: Id, version: u64) -> Result<Document>;
     fn export(&self, destination: &Path, format: Output) -> Result<()>;
-    fn search(&self, query: &str) -> Result<Vec<Hit>>;
+    fn search(&self, query: &str) -> Result<Vec<Hit>> {
+        self.search_with(query, None)
+    }
+    fn search_with(&self, query: &str, pending: Option<&WriteBatch>) -> Result<Vec<Hit>>;
 }
 
 pub struct Opened {

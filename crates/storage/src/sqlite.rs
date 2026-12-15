@@ -304,7 +304,14 @@ impl Repository for FileStore {
     fn export(&self, path: &Path, format: Output) -> Result<()> {
         output::compile(&self.db, path, format)
     }
-    fn search(&self, query: &str) -> Result<Vec<Hit>> {
-        output::search(&self.db, query)
+    fn search_with(&self, query: &str, pending: Option<&WriteBatch>) -> Result<Vec<Hit>> {
+        let (project, _) = read_tree(&self.db)?;
+        let mut stmt = self
+            .db
+            .prepare_cached("SELECT text FROM bodies WHERE id=?1")
+            .map_err(disk)?;
+        lunita_application::search(&project, query, pending, |id| {
+            stmt.query_row([id.get()], |row| row.get(0)).map_err(disk)
+        })
     }
 }
