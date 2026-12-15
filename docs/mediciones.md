@@ -110,3 +110,23 @@ Se alternaron [9ffe4f7](performance/clipboard-9ffe4f7.jsonl) y [44cd610](perform
 Los valores son medianas. Se redujo el pico de memoria en los pegados grandes. La latencia del primer pegado varió mucho. Con 50.000 palabras la primera versión tardó entre 22,68 y 143,13 ms, y la segunda entre 23,66 y 87,80 ms. Cinco inicios por versión son insuficientes para concluir que haya una mejora o regresión de velocidad general.
 
 La escritura en disco sigue siendo relevante en el caso extremo de dos millones de palabras en una sola escena. Se probó reservar una columna de texto y escribir fragmentos de 64 KiB en la misma transacción de SQLite. La diferencia de RSS al guardar pasó de 44,58 a 44,64 MiB en cinco ejecuciones intercaladas. Se descartó esa variante por su complejidad y se conservó una [prueba de integridad](../crates/storage/tests/files.rs) con texto Unicode largo, formato, edición e instantáneas.
+
+## Repetir la operación dentro de una sesión
+
+```sh
+LUNITA_PRIVATE_XVFB=1 xvfb-run -a -s '-screen 0 1440x900x24' \
+  python3 scripts/measure_linux.py target/release/lunita-studio \
+  --runs 3 --idle 0 --cases paste-warm-12-50000 paste-warm-12-500000 > sesion.jsonl
+python3 scripts/summarize_linux.py sesion.jsonl
+```
+
+Cada proceso hace un pegado inicial y otros veinte en el mismo documento. Todos parten del texto «Original.» y usan un nuevo propietario del portapapeles. Se comprueba el contenido completo en disco después del pegado y después de deshacer. También se espera a que el área de medición vuelva a quedar en blanco. El documento, el historial y las cachés de la ventana siguen activos durante la sesión. Los percentiles excluyen el primer pegado. Cada celda resume tres procesos con la mediana.
+
+| Palabras | Compilación | Primer pegado (ms) | p50 (ms) | p95 (ms) | Hasta verificar en disco, p50 (ms) | RSS final (MiB) | Pico del proceso (MiB) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 50.000 | [9ffe4f7](performance/session-9ffe4f7.jsonl) | 24,99 | 18,51 | 30,16 | 33,28 | 188,93 | 188,93 |
+| 50.000 | [44cd610](performance/session-44cd610.jsonl) | 50,27 | 20,93 | 34,63 | 34,20 | 188,95 | 188,95 |
+| 500.000 | 9ffe4f7 | 55,90 | 27,61 | 44,44 | 51,15 | 196,17 | 211,39 |
+| 500.000 | 44cd610 | 39,31 | 25,89 | 42,41 | 47,29 | 199,51 | 206,77 |
+
+Se verificaron 252 ciclos entre los dos ejecutables y los dos tamaños. En la segunda versión, el p50 de 50.000 palabras aumentó 2,42 ms y el de 500.000 bajó 1,72 ms. El máximo de RSS de la sesión de 500.000 palabras bajó 4,62 MiB, aunque el RSS al final subió 3,34 MiB. El último paso se conserva para poder rehacerlo. Durante estos veinte ciclos la memoria no creció en proporción al número de pegados. Esta prueba no descarta fugas en sesiones más largas.

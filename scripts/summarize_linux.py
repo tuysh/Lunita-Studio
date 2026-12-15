@@ -47,7 +47,7 @@ def show(path):
         groups[trial["case"]].append(trial)
 
     print(f"## {path.name}\n")
-    resources, pastes, timings, home = [], [], [], []
+    resources, pastes, timings, home, warm = [], [], [], [], []
     for case, trials in groups.items():
         value = reduce(trials)
         if case == "home":
@@ -59,7 +59,11 @@ def show(path):
             case, len(trials), value("first_text_ms"), value("settled.rss"), value("settled.pss"),
             value("idle_percent_one_core") if "idle_percent_one_core" in trials[0] else "—",
         ])
-        if case.startswith("paste-"):
+        if case.startswith("paste-warm-"):
+            warm.append([case, value("warm.n"), value("cold.paste_ms"), value("warm.p50_ms"),
+                         value("warm.p95_ms"), value("saved.p50_ms"), value("cold.after.rss"),
+                         value("last.rss"), value("last.peak")])
+        elif case.startswith("paste-"):
             pastes.append([case, value("paste_ms"), value("verified_ms"),
                            value("paste_peak") if "paste_peak" in trials[0] else "—",
                            value("extra_rss"), value("after.peak")])
@@ -73,6 +77,9 @@ def show(path):
     table(["Caso", "Procesos", "Primer texto (ms)", "RSS (MiB)", "PSS (MiB)", "CPU en reposo (%)"], resources)
     table(["Caso", "Visible (ms)", "Verificado (ms)", "Δ pico antes de guardar (MiB)",
            "Δ RSS al guardar (MiB)", "Pico total (MiB)"], pastes)
+    table(["Caso", "Repeticiones", "Primero (ms)", "p50 (ms)", "p95 (ms)",
+           "Verificado p50 (ms)", "RSS inicial guardado (MiB)", "RSS tras deshacer (MiB)",
+           "Pico (MiB)"], warm)
     table(["Caso", "Pulsaciones", "p50 (ms)", "p95 (ms)", "RSS vuelta 1 (MiB)", "RSS vuelta 2 (MiB)"], timings)
     table(["Caso", "Procesos", "Ilustración (ms)", "RSS (MiB)", "PSS (MiB)", "Editor 1 (MiB)",
            "Editor 5 (MiB)", "Inicio 5 (MiB)"], home)

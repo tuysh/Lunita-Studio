@@ -169,10 +169,7 @@ def verify(path, expected):
         db.close()
 
 
-def paste(display, path, pid, width, count, crlf=False):
-    text = manuscript(count, width)
-    if count == 50_000:
-        assert len(text)==264_530
+def paste(display, path, pid, text, crlf=False):
     clipboard = sp.Popen(["xclip", "-quiet", "-selection", "clipboard"], stdin=sp.PIPE,
                          stdout=sp.DEVNULL, stderr=sp.DEVNULL)
     try:
@@ -197,6 +194,7 @@ def paste(display, path, pid, width, count, crlf=False):
         display.key("z")
         display.key("s")
         verify(path, "Original.")
+        display.wait(box, lambda pixels: min(pixels) >= 200)
         return dict(paste_ms=round((visible-start)*1000, 2), verified_ms=round((saved-start)*1000, 2),
                     before=before, after=after, presented=presented,
                     paste_peak=round(presented["peak"]-before["peak"], 2),
@@ -206,6 +204,17 @@ def paste(display, path, pid, width, count, crlf=False):
         if clipboard.poll() is None:
             clipboard.terminate()
         clipboard.wait()
+
+
+def repeated_paste(display, path, pid, text):
+    # Keep the undo stack, allocator and graphics caches alive. Use a new
+    # clipboard owner each time to reproduce external paste operations.
+    cold = paste(display, path, pid, text)
+    samples = [paste(display, path, pid, text) for _ in range(20)]
+    return dict(cold=cold, samples=samples,
+                warm=percentiles([r["paste_ms"] for r in samples]),
+                saved=percentiles([r["verified_ms"] for r in samples]),
+                last=proc_memory(pid), exact=True, undo=True)
 
 
 def travel(display, pid, count):
@@ -280,7 +289,13 @@ def run(binary, case, display, idle, cycle):
                 record["settled"] = proc_memory(app.pid)
             if case.startswith("paste-"):
                 width, total = map(int, case.split("-")[-2:])
-                record.update(paste(display, path, app.pid, width, total, case.startswith("paste-crlf-")))
+                text = manuscript(total, width)
+                if total == 50_000:
+                    assert len(text) == 264_530
+                if case.startswith("paste-warm-"):
+                    record.update(repeated_paste(display, path, app.pid, text))
+                else:
+                    record.update(paste(display, path, app.pid, text, case.startswith("paste-crlf-")))
             elif case=="typing":
                 record.update(typing(display, path))
             elif case.startswith("scenes-"):
