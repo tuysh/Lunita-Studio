@@ -97,3 +97,52 @@ fn welcome_does_not_create_a_demo_until_requested_and_can_return(cx: &mut TestAp
     })
     .unwrap();
 }
+
+#[gpui_kit::test]
+fn create_novel_from_title_and_choose_a_recent_story(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let library = Arc::new(LocalLibrary::new(
+        folder.path().join("config"),
+        folder.path().join("data"),
+        folder.path().into(),
+    ));
+    cx.update(gpui_kit::init);
+    let window = cx.open_window(size(px(1440.), px(900.)), |w, cx: &mut Context<Root>| {
+        let desktop = Desktop::open(library, None, w, cx);
+        Root::new(desktop, w, cx)
+    });
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        w.press("ctrl-n", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        w.input("Bajo el río", cx);
+        w.click(("template", 1usize), cx);
+        w.click("create-story", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        assert!(w.find("return-home").visible());
+        assert!(folder.path().join("Bajo el río.lun").is_file());
+        w.press("ctrl-shift-w", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        w.click(("recent", 0usize), cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        assert!(w.find("return-home").visible());
+    })
+    .unwrap();
+}

@@ -16,9 +16,13 @@ use std::time::Duration;
 
 pub(super) const ART: &str = "nocturno.jpg";
 
-actions!(welcome, [Create, Open, Import, Theme, Example, Quit]);
+actions!(
+    welcome,
+    [Create, Open, Import, Theme, Example, Quit, CancelStory]
+);
 pub(super) fn bind(cx: &mut App) {
     cx.bind_keys([
+        KeyBinding::new("escape", CancelStory, Some("Welcome")),
         KeyBinding::new("ctrl-n", Create, Some("Welcome")),
         KeyBinding::new("ctrl-shift-n", Create, Some("Welcome")),
         KeyBinding::new("ctrl-o", Open, Some("Welcome")),
@@ -375,99 +379,103 @@ impl Desktop {
                                 .on_click(cx.listener(|s, _, _, cx| s.theme(cx))),
                             ),
                     )
-                    .child(
-                        v_flex()
-                            .w_full()
-                            .flex_none()
-                            .mt(rems(if short {
-                                0.95
-                            } else if compact {
-                                1.75
-                            } else {
-                                3.8
-                            }))
-                            .gap(rems(if compact { 1. } else { 1.58 }))
-                            .child(
-                                h_flex()
-                                    .font_family(theme::PROSE)
-                                    .text_size(rems((inner / 10.35).min(2.84)))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .child("¿Qué escribimos ")
-                                    .child(
-                                        div()
-                                            .ml(rems(0.08))
-                                            .italic()
-                                            .text_color(t.primary)
-                                            .child("hoy?"),
-                                    ),
-                            )
-                            .child(self.story_actions(narrow, cx))
-                            .when_some(self.error.clone(), |v, err| {
-                                v.child(
+                    .map(|v| {
+                        if let Some(form) = &self.form {
+                            return v.child(form.clone());
+                        }
+                        v.child(
+                            v_flex()
+                                .w_full()
+                                .flex_none()
+                                .mt(rems(if short {
+                                    0.95
+                                } else if compact {
+                                    1.75
+                                } else {
+                                    3.8
+                                }))
+                                .gap(rems(if compact { 1. } else { 1.58 }))
+                                .child(
                                     h_flex()
-                                        .gap_2()
-                                        .text_sm()
-                                        .text_color(t.danger)
-                                        .child(icon("alert-circle"))
-                                        .child(div().flex_1().min_w_0().child(err))
+                                        .font_family(theme::PROSE)
+                                        .text_size(rems((inner / 10.35).min(2.84)))
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .child("¿Qué escribimos ")
                                         .child(
-                                            tool("dismiss-error", "x", "Cerrar aviso").on_click(
-                                                cx.listener(|s, _, _, cx| {
-                                                    s.error = None;
-                                                    cx.notify();
-                                                }),
-                                            ),
+                                            div()
+                                                .ml(rems(0.08))
+                                                .italic()
+                                                .text_color(t.primary)
+                                                .child("hoy?"),
                                         ),
                                 )
-                            }),
-                    )
-                    .child(
-                        div()
-                            .w_full()
-                            .h_px()
-                            .flex_none()
-                            .bg(t.border)
-                            .my(rems(if short {
-                                0.9
-                            } else if compact {
-                                1.35
-                            } else {
-                                2.35
-                            })),
-                    )
-                    .child(self.shelf(compact, cx))
-                    .child(
-                        h_flex()
-                            .w_full()
-                            .mt(rems(if short {
-                                0.8
-                            } else if compact {
-                                1.2
-                            } else {
-                                2.2
-                            }))
-                            .flex_none()
-                            .child(
-                                Button::new("import-story")
-                                    .ghost()
-                                    .icon(icon("file-input"))
-                                    .label("Importar manuscrito")
-                                    .disabled(self.loading)
-                                    .tooltip("Importar un archivo · Ctrl+Mayús+O")
-                                    .on_click(cx.listener(|s, _, w, cx| {
-                                        s.choose(Operation::Import, w, cx)
-                                    })),
-                            )
-                            .child(div().flex_1())
-                            .when(self.loading, |v| {
-                                v.child(
-                                    div()
-                                        .text_color(t.muted_foreground)
-                                        .text_sm()
-                                        .child("Abriendo…"),
+                                .child(self.story_actions(narrow, cx))
+                                .when_some(self.error.clone(), |v, err| {
+                                    v.child(
+                                        h_flex()
+                                            .gap_2()
+                                            .text_sm()
+                                            .text_color(t.danger)
+                                            .child(icon("alert-circle"))
+                                            .child(div().flex_1().min_w_0().child(err))
+                                            .child(
+                                                tool("dismiss-error", "x", "Cerrar aviso")
+                                                    .on_click(cx.listener(|s, _, _, cx| {
+                                                        s.error = None;
+                                                        cx.notify();
+                                                    })),
+                                            ),
+                                    )
+                                }),
+                        )
+                        .child(
+                            div()
+                                .w_full()
+                                .h_px()
+                                .flex_none()
+                                .bg(t.border)
+                                .my(rems(if short {
+                                    0.9
+                                } else if compact {
+                                    1.35
+                                } else {
+                                    2.35
+                                })),
+                        )
+                        .child(self.shelf(compact, cx))
+                        .child(
+                            h_flex()
+                                .w_full()
+                                .mt(rems(if short {
+                                    0.8
+                                } else if compact {
+                                    1.2
+                                } else {
+                                    2.2
+                                }))
+                                .flex_none()
+                                .child(
+                                    Button::new("import-story")
+                                        .ghost()
+                                        .icon(icon("file-input"))
+                                        .label("Importar manuscrito")
+                                        .disabled(self.loading)
+                                        .tooltip("Importar un archivo · Ctrl+Mayús+O")
+                                        .on_click(cx.listener(|s, _, w, cx| {
+                                            s.choose(Operation::Import, w, cx)
+                                        })),
                                 )
-                            }),
-                    ),
+                                .child(div().flex_1())
+                                .when(self.loading, |v| {
+                                    v.child(
+                                        div()
+                                            .text_color(t.muted_foreground)
+                                            .text_sm()
+                                            .child("Abriendo…"),
+                                    )
+                                }),
+                        )
+                    }),
             );
         let body = if self.prefs.reduced_motion {
             body.into_any_element()
@@ -488,6 +496,7 @@ impl Desktop {
             .font_family(theme::UI)
             .track_focus(&self.focus)
             .key_context("Welcome")
+            .on_action(cx.listener(|s, _: &CancelStory, w, cx| s.cancel_form(w, cx)))
             .on_action(cx.listener(|s, _: &Create, w, cx| s.choose(Operation::New, w, cx)))
             .on_action(cx.listener(|s, _: &Open, w, cx| s.choose(Operation::Open, w, cx)))
             .on_action(cx.listener(|s, _: &Import, w, cx| s.choose(Operation::Import, w, cx)))

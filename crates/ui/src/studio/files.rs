@@ -35,13 +35,9 @@ pub(crate) enum Operation {
 impl Operation {
     fn labels(self) -> (&'static str, &'static str, &'static str) {
         match self {
-            Self::New => (
-                "Nuevo proyecto",
-                "El nombre del archivo será el título inicial. Podrás cambiarlo cuando quieras.",
-                "Crear proyecto",
-            ),
+            Self::New => unreachable!("creation owns its form"),
             Self::Open => (
-                "Abrir proyecto",
+                "Abrir historia",
                 "Selecciona un proyecto de Lunita Studio (.lun).",
                 "Abrir",
             ),
@@ -68,26 +64,33 @@ pub(crate) struct Request {
     pub(crate) operation: Operation,
     source: Option<PathBuf>,
     format: Output,
+    story: Option<(String, lunita_domain::Template)>,
 }
 impl Request {
+    pub(crate) fn story(path: PathBuf, title: String, template: lunita_domain::Template) -> Self {
+        Self {
+            path,
+            operation: Operation::New,
+            source: None,
+            format: Output::Plain,
+            story: Some((title, template)),
+        }
+    }
     fn open(path: PathBuf) -> Self {
         Self {
             operation: Operation::Open,
             path,
             source: None,
             format: Output::Plain,
+            story: None,
         }
     }
     pub(crate) fn open_session(self, lib: lunita_application::SharedLibrary) -> Result<Session> {
         let file = match self.operation {
             Operation::Open => lib.open(&self.path)?,
             Operation::New => {
-                let title = self
-                    .path
-                    .file_stem()
-                    .and_then(|s| s.to_str())
-                    .ok_or(Failure::Foreign)?;
-                lib.create(&self.path, title)?
+                let (title, template) = self.story.ok_or(Failure::Foreign)?;
+                lib.create_from(&self.path, &title, template)?
             }
             Operation::Import => {
                 lib.import(self.source.as_deref().ok_or(Failure::Foreign)?, &self.path)?
@@ -183,9 +186,13 @@ pub(crate) fn dialog(
     cx: &mut App,
     submit: impl Fn(Request, &mut Window, &mut App) -> Result<()> + 'static,
 ) {
+    if operation == Operation::New {
+        crate::new_story::NewStory::modal(dir, w, cx, submit);
+        return;
+    }
     let (heading, helper, ok) = operation.labels();
     let initial = match operation {
-        Operation::New => "Sin título.lun".into(),
+        Operation::New => unreachable!("creation owns its form"),
         Operation::Open => String::new(),
         Operation::Import => "Importado.lun".into(),
         Operation::Copy => format!("{title} - copia.lun"),
@@ -303,6 +310,7 @@ pub(crate) fn dialog(
                             path,
                             source,
                             format: chosen,
+                            story: None,
                         },
                         w,
                         cx,

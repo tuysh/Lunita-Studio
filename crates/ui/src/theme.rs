@@ -102,6 +102,8 @@ pub fn apply(prefs: &Preferences, cx: &mut App) {
         c.button_primary_foreground = c.primary_foreground;
         c.button_primary_hover = c.primary_hover;
         c.button_primary_active = c.primary_active;
+        c.danger = pair(0xad354b, 0xffaebb);
+        c.danger_foreground = pair(0xffffff, 0x321822);
         c.caret = c.primary;
         c.ring = c.primary;
         c.muted = pair(0xf2f1f6, 0x31313f);

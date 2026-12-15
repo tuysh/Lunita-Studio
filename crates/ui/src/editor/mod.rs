@@ -94,6 +94,8 @@ impl Editor {
             "INVESTIGACIÓN".to_owned()
         } else if project.root(self.id) == Some(Id::TRASH) {
             "PAPELERA".to_owned()
+        } else if n.title.starts_with("Capítulo ") {
+            "MANUSCRITO".to_owned()
         } else {
             format!(
                 "CAPÍTULO {:02}",

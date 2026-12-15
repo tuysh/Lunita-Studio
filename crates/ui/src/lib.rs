@@ -1,6 +1,7 @@
 //! Native input adapter. I/O crosses the application's two outbound ports.
 mod editor;
 mod home;
+mod new_story;
 mod settings;
 mod studio;
 pub mod theme;
@@ -30,6 +31,7 @@ enum Launch {
 pub struct Desktop {
     library: SharedLibrary,
     studio: Option<Entity<Studio>>,
+    form: Option<Entity<new_story::NewStory>>,
     prefs: Preferences,
     focus: FocusHandle,
     writer: SettingsWriter,
@@ -60,6 +62,7 @@ impl Desktop {
                 prefs: Preferences::default(),
                 focus: cx.focus_handle().tab_stop(true),
                 studio: None,
+                form: None,
                 error: None,
                 return_home: None,
                 loading: false,
@@ -85,11 +88,46 @@ impl Desktop {
         root
     }
 
-    fn choose(&self, op: Operation, w: &mut Window, cx: &mut Context<Self>) {
+    fn cancel_form(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        if self.loading || self.form.is_none() {
+            return;
+        }
+        self.form = None;
+        self.home(w, cx);
+    }
+
+    fn choose(&mut self, op: Operation, w: &mut Window, cx: &mut Context<Self>) {
         if self.loading {
             return;
         }
         let owner = cx.weak_entity();
+        if self.form.is_some() {
+            return;
+        }
+        if op == Operation::New {
+            let cancel = cx.weak_entity();
+            let dir = self.library.default_dir();
+            self.error = None;
+            self.visits += 1;
+            self.form = Some(cx.new(|cx| {
+                new_story::NewStory::new(
+                    dir,
+                    true,
+                    Box::new(move |req, w, cx| {
+                        owner
+                            .update(cx, |s, cx| s.launch(Launch::Explicit(req), w, cx))
+                            .map_err(|_| lunita_application::Failure::Disconnected)
+                    }),
+                    Box::new(move |w, cx| {
+                        _ = cancel.update(cx, |s, cx| s.cancel_form(w, cx));
+                    }),
+                    w,
+                    cx,
+                )
+            }));
+            cx.notify();
+            return;
+        }
         files::dialog(
             op,
             self.library.default_dir(),
@@ -162,6 +200,7 @@ impl Desktop {
                 }
                 match session {
                     Ok(Some(session)) => {
+                        this.form = None;
                         this.release_art(w, cx);
                         let library = Arc::clone(&this.library);
                         let view = cx.new(|cx| {
@@ -185,6 +224,11 @@ impl Desktop {
                         this.studio = Some(view);
                     }
                     Ok(None) => this.home(w, cx),
+                    Err(e) if this.form.is_some() => {
+                        if let Some(form) = &this.form {
+                            form.update(cx, |s, cx| s.failed(e.to_string(), cx));
+                        }
+                    }
                     Err(e) => {
                         this.error = Some(e.to_string());
                         this.home(w, cx);
