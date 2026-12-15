@@ -7,12 +7,23 @@ use std::{path::PathBuf, sync::Arc};
 fn main() {
     let mut args = std::env::args_os().skip(1);
     let path = args.next().map(PathBuf::from);
+    if args.next().is_some() {
+        eprintln!("Abre un proyecto por ventana. Uso: lunita-studio [proyecto.lun]");
+        std::process::exit(2);
+    }
+    if path
+        .as_deref()
+        .is_some_and(|p| p.as_os_str() == "--version" || p.as_os_str() == "-V")
+    {
+        println!("Lunita Studio {}", env!("CARGO_PKG_VERSION"));
+        return;
+    }
     if path
         .as_deref()
         .is_some_and(|p| p.as_os_str() == "--help" || p.as_os_str() == "-h")
     {
         println!(
-            "Lunita Studio {}\nUso: lunita-studio [proyecto.lun]",
+            "Lunita Studio {}\nUso: lunita-studio [proyecto.lun]\nSin argumentos se muestra Inicio.\n  -V, --version    Muestra la versión\n  -h, --help       Muestra esta ayuda",
             env!("CARGO_PKG_VERSION")
         );
         return;
