@@ -1266,7 +1266,7 @@ fn snapshot_changes_wrap_and_cancel_without_editing_the_scene(cx: &mut TestAppCo
     let mut ws = lunita_application::Workspace::new(opened.project, id, opened.body);
     let text = "Cada día, el viento soplaba desde el mar hacia la isla.\n".repeat(150);
     let before = format!("Mañana con sol.\n{text}Un final muy feliz.");
-    let current = format!("Mañana con lluvia.\n{text}Un final triste.");
+    let current = format!("Tarde con lluvia.\n{text}Un final triste.");
     ws.edit(id, |draft| draft.insert(&before, false));
     ws.snapshot(id, "Primer final").unwrap();
     ws.edit(id, |draft| draft.restore(current.as_str().into()));
@@ -1300,17 +1300,45 @@ fn snapshot_changes_wrap_and_cancel_without_editing_the_scene(cx: &mut TestAppCo
         assert_eq!(w.find("word-delta").label(), Some("Actual · −1 palabra"));
         assert_eq!(w.find(("change-key", 0usize)).label(), Some("+ Añadido"));
         assert_eq!(w.find(("change-key", 1usize)).label(), Some("− Retirado"));
+        // Two changes on the same line share their margin indicator. Assert
+        // on the actual marks below the words, not just the counter.
+        let inks = [true, false].map(|added| lunita_ui::theme::revision(added, cx).1);
+        let underlines = |w: &gpui_kit::Window| {
+            inks.map(|ink| {
+                w.painted_quads()
+                    .into_iter()
+                    .find(|q| {
+                        q.background.as_solid() == Some(ink)
+                            && q.bounds.size.width > q.bounds.size.height
+                    })
+                    .expect("the active words in both versions should be underlined")
+                    .bounds
+                    .origin
+            })
+        };
+        let first = underlines(w);
         for (button, position) in [
             ("change-next", 2),
+            ("change-next", 3),
             ("change-next", 1),
-            ("change-previous", 2),
+            ("change-previous", 3),
         ] {
             w.click(button, cx);
             w.render_frame(cx);
             assert_eq!(
                 w.find("change-position").label(),
-                Some(format!("Ir al cambio {position} de 2").as_str())
+                Some(format!("Ir al cambio {position} de 3").as_str())
             );
+            for (initial, active) in first.into_iter().zip(underlines(w)) {
+                match position {
+                    1 => assert_eq!(active, initial),
+                    2 => {
+                        assert_eq!(active.y, initial.y);
+                        assert!(active.x > initial.x);
+                    }
+                    _ => assert!(active.y > initial.y),
+                }
+            }
         }
         w.press("escape", cx);
     })
