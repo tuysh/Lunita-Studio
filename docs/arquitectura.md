@@ -1,0 +1,58 @@
+# Arquitectura de Lunita Studio
+
+Lunita usa una arquitectura hexagonal. La lógica de escritura conoce documentos y proyectos. La interfaz y la persistencia dependen de esa lógica y se conectan en el ejecutable.
+
+```mermaid
+flowchart LR
+    App["lunita-studio"] --> UI["lunita-ui · GPUI"]
+    App --> Disk["lunita-storage · SQLite"]
+    UI --> Cases["lunita-application · Workspace"]
+    Cases --> Domain["lunita-domain · Draft y Project"]
+    Cases --> Ports["Library y Repository"]
+    Disk -. implementa .-> Ports
+    Disk --> Domain
+```
+
+| Límite | Código | Responsabilidad |
+| --- | --- | --- |
+| Dominio | [document.rs](../crates/domain/src/document.rs), [draft.rs](../crates/domain/src/draft.rs), [project.rs](../crates/domain/src/project.rs) | Edición, historial, grafemas, estilo, árbol y recuentos |
+| Aplicación | [workspace.rs](../crates/application/src/workspace.rs), [ports.rs](../crates/application/src/ports.rs) | Selección, caché, revisiones y contratos de E/S |
+| Entrada | [Desktop](../crates/ui/src/lib.rs), [Studio](../crates/ui/src/studio/mod.rs), [Editor](../crates/ui/src/editor/mod.rs) | Inicio, navegación, comandos, accesibilidad y pintura |
+| Salida | [LocalLibrary](../crates/storage/src/library.rs), [FileStore](../crates/storage/src/sqlite.rs) | Archivos, preferencias, conversión y formato [`.lun`](formato-lun.md) |
+| Composición | [main.rs](../crates/app/src/main.rs) | Arranque, adaptación al sistema operativo y cierre |
+
+## De una pulsación al archivo
+
+1. GPUI entrega la selección del sistema en UTF-16. El [adaptador de entrada](../crates/ui/src/editor/input.rs) la convierte en índices de caracteres Unicode. Los movimientos normales del cursor respetan grafemas.
+2. `Workspace::edit` modifica un `Draft`. El texto usa un árbol de fragmentos de Ropey. La edición recalcula los inicios de palabra del tramo sustituido y su borde derecho. Los cambios de selección por sí solos no ensucian el archivo.
+3. El editor calcula las líneas del área visible y un margen. Divide los párrafos muy largos en segmentos de presentación de unos 1536 caracteres, ajustando el corte al grafema. No añade saltos al texto. El desplazamiento conserva un ancla de caracteres y un desplazamiento visual.
+4. Tras 500 ms sin otra edición, o al pedir un guardado, `begin_save` produce un lote de cambios y su revisión. Los documentos del lote comparten las partes inalteradas del árbol de texto con el editor. El proceso puede seguir escribiendo.
+5. Una cola de ocho solicitudes por proyecto ejecuta el trabajo en segundo plano, en orden. El adaptador de disco escribe los nodos y cuerpos modificados, las bajas y las instantáneas en una transacción. Hay un único guardado en curso por proyecto.
+6. `finish_save` confirma únicamente la revisión enviada. Las ediciones posteriores quedan pendientes. Un fallo conserva el lote en memoria para reintentar o guardar una copia. El cierre y el regreso a Inicio esperan la última revisión, incluso si el autor siguió escribiendo durante el primer guardado.
+
+## Lectura y memoria
+
+Al abrir un archivo se leen la estructura del árbol, los metadatos, las notas y sinopsis y el cuerpo activo. La carga de otro cuerpo se identifica por documento y turno de selección. Una respuesta tardía nunca sustituye al documento actual. En el panel de referencia solo se admite para su propio identificador.
+
+El presupuesto actual de caché es de **8 MiB estimados o 64 documentos**. Se expulsan primero los borradores limpios menos recientes. La selección actual, las escenas visibles y las ediciones pendientes están protegidas y pueden exceder el presupuesto. Este presupuesto se aplica exclusivamente a la caché de borradores. El proceso completo incluye también la ventana, los tipos de letra, las bibliotecas y el controlador gráfico. Consulta [las mediciones de Linux](mediciones.md).
+
+El historial de edición se conserva mientras el borrador permanece en la caché. Se limita a 200 pasos y unos 8 MiB por borrador, con al menos el último paso, aunque sea un pegado mayor. Las instantáneas nombradas sí se conservan al cerrar el archivo.
+
+En modo dividido los paneles usan el mismo documento y mantienen selecciones independientes. Los cambios de longitud remapean las posiciones del otro panel. En escritura continua se colocan escenas contiguas en el mismo lienzo. Cada escena mantiene su identidad y su propio historial.
+
+## Incorporar funciones
+
+- Una nueva operación de edición empieza por una prueba de dominio. Si afecta a varios documentos, las reglas de coordinación pertenecen a `Workspace`.
+- Un nuevo almacén implementa los puertos de aplicación. Los detalles de SQLite, XML y RTF quedan en el adaptador.
+- Las vistas usan los mismos identificadores del árbol. Evita guardar índices visuales como identidad o cargar todos los cuerpos al construir otra vista.
+- La futura maquetación de libros irá al final de la hoja de ruta. Hoy el compilador produce texto, Markdown o HTML. El diseño de portadas y páginas y la personalización del PDF quedan pendientes.
+
+## Verificación
+
+```sh
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --features driver --locked -- -D warnings
+cargo test --workspace --locked
+```
+
+Las [pruebas de escritorio](../crates/app/tests/desktop.rs) ejecutan el adaptador GPUI y el repositorio real con archivos temporales. Los ensayos del [núcleo](../crates/domain/examples/latency.rs) y de [la ventana bajo X11](../scripts/measure_linux.py) separan el coste de edición del de presentación.

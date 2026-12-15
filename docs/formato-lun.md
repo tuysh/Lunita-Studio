@@ -1,0 +1,55 @@
+# Proyectos .lun
+
+Un proyecto de Lunita Studio es un archivo SQLite. La extensión es `.lun`. Se puede trasladar con el editor cerrado. Conserva copias de seguridad fuera del equipo, sobre todo durante esta etapa inicial.
+
+## Identificación
+
+| Campo del encabezado de SQLite | Valor |
+| --- | --- |
+| `application_id` en el byte 68 | `0x4c554e53` (ASCII `LUNS`) |
+| `user_version` | `1` |
+| Tipo MIME en Linux | `application/x-lunita-studio` |
+
+El [esquema SQL](../crates/storage/src/schema.sql) y la [codificación de campos](../crates/storage/src/wire.rs) son las referencias de esta versión. La apertura verifica la firma y la versión antes de leer el contenido. Una versión posterior se rechaza. OpenWriting usa otra firma y se convierte por separado.
+
+## Contenido
+
+- `project` contiene una sola fila con título, meta en palabras, siguiente identificador y nodo activo del último guardado.
+- `nodes` almacena los metadatos en JSON. Los identificadores son locales al proyecto y no se vuelven a utilizar. Las carpetas de sistema son Manuscrito (1), Investigación (2) y Papelera (3). El orden de cada lista `children` determina el recorrido de sus descendientes. Cada nodo tiene un único padre salvo esas tres raíces. La profundidad máxima es de 64 niveles.
+- `bodies` contiene un texto UTF-8 y una lista JSON de marcas por nodo. Una carpeta también puede contener texto.
+- `versions` guarda instantáneas completas con nombre, referencia al nodo, palabras y fecha en segundos Unix. La restauración crea una instantánea del texto desplazado dentro de la misma transacción.
+
+Las marcas son ternas `[inicio, fin, bits]` ordenadas y sin solapamientos. Se cuentan caracteres Unicode escalares desde cero con el extremo final excluido. Por ejemplo, en «A🌙B» la marca `[1,2,3]` aplica negrita y cursiva a la luna. El estilo normal se omite.
+
+| Marca | Bit |
+| --- | ---: |
+| Negrita | 1 |
+| Cursiva | 2 |
+| Subrayado | 4 |
+| Tachado | 8 |
+| Resaltado | 16 |
+
+Los metadatos indican si el nodo es carpeta, su título, sinopsis, notas, etiqueta y estado (0 idea, 1 borrador, 2 en revisión, 3 finalizado). Incluyen su meta, la opción de compilar, los recuentos y la ubicación anterior cuando se mueve a la papelera.
+
+## Guardado y privacidad
+
+Lunita solicita un bloqueo exclusivo del archivo al abrirlo. Usa transacciones, sincronización completa y un diario temporal de SQLite. Si ves un archivo `-journal` después de una interrupción, consérvalo junto al proyecto para permitir su recuperación. La opción **Guardar una copia** incluye los cambios pendientes y nunca reemplaza un destino existente.
+
+El formato no está cifrado. El bloqueo es cooperativo y el almacenamiento está pensado para discos locales. No se ha validado la edición simultánea en directorios sincronizados ni sistemas de red. Los datos de papelera pueden recuperarse desde la aplicación hasta su eliminación definitiva. Esta operación tampoco equivale a un borrado seguro del soporte.
+
+Las preferencias y la posición de lectura se guardan por separado en `$XDG_CONFIG_HOME/lunita-studio/preferencias.json`, con `~/.config` como directorio predeterminado. La lista de ocho recientes incluye rutas, títulos, recuentos, selección y carpetas desplegadas. Quitar una entrada de la lista conserva el archivo. El ejemplo editable vive en `$XDG_DATA_HOME/lunita-studio`, habitualmente en `~/.local/share/lunita-studio`.
+
+## Importar una historia
+
+En Inicio elige **Importar manuscrito**. Selecciona el original e indica un destino nuevo. Guarda y cierra el proyecto de origen en su programa antes de convertirlo. En archivos grandes, deja que termine la importación y revisa el texto resultante antes de empezar a editar.
+
+| Origen | Se convierte | Límites actuales |
+| --- | --- | --- |
+| TXT en UTF-8 | Un documento de texto. Normaliza saltos de línea. | Sin formato |
+| RTF | Texto, estilos básicos y caracteres Unicode | Sin tipografías ni maquetación originales. Los campos y recursos incrustados se omiten o se representan mediante un marcador. |
+| OpenWriting, `.lun` con firma `LUNA` | Estructura, texto, sinopsis, notas, etiquetas, metas e instantáneas | Versiones de base 1 y 2, con registros en formato 1. Los adjuntos permanecen en el original. Los estados se aproximan a los cuatro de Lunita. |
+| Scrivener 2 o 3, `.scrivx` | Orden, estructura, texto RTF, sinopsis, notas, metas en palabras, etiquetas y estados aproximados | Importación parcial y experimental. Sin imágenes, PDF, instantáneas, comentarios ni ajustes de compilación. Probada con datos sintéticos. |
+
+Para Scrivener selecciona el archivo `.scrivx` dentro del proyecto descomprimido. Hace falta la carpeta `Files` contigua. También puedes pegar la ruta de una carpeta `.scriv` con un solo `.scrivx`. Guarda el nuevo archivo fuera de ella. El lector admite las variantes de XML 1.0 con identificadores numéricos y 2.0 con UUID. Si falta el RTF de un elemento, se considera vacío. Comprueba que el original esté disponible por completo en el disco.
+
+El importador procesa un cuerpo por vez. Admite un manifiesto de hasta 24 MiB y un millón de nodos XML, cada RTF principal de hasta 64 MiB y cada archivo de notas o sinopsis de hasta 4 MiB. Interrumpe la conversión si encuentra un documento ilegible. Consulta las [pruebas de importación](../crates/storage/tests/scrivener.rs) para ver los casos cubiertos.
