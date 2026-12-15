@@ -1,0 +1,105 @@
+use lunita_application::{Failure, SaveState, Workspace};
+use lunita_domain::{Document, Id, Kind, Location, Project, Selection};
+
+fn story() -> (Workspace, Id, Id) {
+    let mut p = Project::new("Diciembre").unwrap();
+    let a = p.add(Id::MANUSCRIPT, Kind::Text, "Primero").unwrap();
+    let b = p.add(Id::MANUSCRIPT, Kind::Text, "Segundo").unwrap();
+    (Workspace::new(p, a, Document::default()), a, b)
+}
+
+#[test]
+fn old_save_cannot_clear_newer_edits() {
+    let (mut w, a, _) = story();
+    w.edit(a, |d| d.insert("La casa", false));
+    let batch = w.begin_save().unwrap();
+    assert_eq!(w.state(), SaveState::Saving);
+    w.edit(a, |d| d.insert(" azul", false));
+    assert!(w.begin_save().is_none());
+    assert_eq!(batch.bodies[0].1.text(), "La casa");
+    w.finish_save(batch.revision, Ok(()));
+    assert_eq!(w.state(), SaveState::Modified);
+    let next = w.begin_save().unwrap();
+    w.finish_save(batch.revision, Ok(()));
+    assert_eq!(w.state(), SaveState::Saving);
+    assert_eq!(next.bodies[0].1.text(), "La casa azul");
+    w.finish_save(next.revision, Ok(()));
+    assert_eq!(w.state(), SaveState::Saved);
+    assert!(w.pending().bodies.is_empty());
+}
+
+#[test]
+fn storage_failure_preserves_text_for_retry_or_copy() {
+    let (mut w, a, b) = story();
+    w.edit(a, |d| d.insert("Conservar.", false));
+    w.snapshot(a, "Primera versión").unwrap();
+    let batch = w.begin_save().unwrap();
+    w.finish_save(batch.revision, Err(Failure::Message("Sin espacio".into())));
+    assert_eq!(w.state(), SaveState::Error("Sin espacio"));
+    assert_eq!(w.pending().captures.len(), 1);
+    w.select(b).unwrap();
+    assert_eq!(w.pending().bodies[0].1.text(), "Conservar.");
+    let retry = w.begin_save().unwrap();
+    w.finish_save(retry.revision, Ok(()));
+    assert_eq!(w.state(), SaveState::Saved);
+}
+
+#[test]
+fn delayed_results_cannot_replace_a_different_selection_or_its_text() {
+    let (mut w, a, b) = story();
+    let stale = w.select(b).unwrap().unwrap();
+    w.select(a).unwrap();
+    let current = w.select(b).unwrap().unwrap();
+    assert!(!w.loaded(stale, Document::from("ayer")));
+    assert!(w.loaded(current, Document::from("hoy")));
+    w.edit(b, |d| d.insert("Aquí ", false));
+    assert!(!w.loaded(current, Document::from("después")));
+    assert_eq!(w.current().unwrap().body().text(), "Aquí hoy");
+}
+
+#[test]
+fn bounded_cache_pins_unsaved_text_and_remembers_cursor() {
+    let (mut w, a, b) = story();
+    w.edit(a, |d| d.insert("pendiente", false));
+    let request = w.select(b).unwrap().unwrap();
+    w.loaded(request, Document::from("regresar"));
+    w.edit(b, |d| d.select(Selection::caret(3)));
+    let bulk = "luna ".repeat(30_000);
+    let large = Document::from(bulk.as_str());
+    let mut ids = vec![];
+    for _ in 0..100 {
+        ids.push(w.add(Id::MANUSCRIPT, Kind::Text, "Escena").unwrap());
+    }
+    let batch = w.begin_save().unwrap();
+    w.edit(a, |d| d.insert(" aún", false));
+    w.finish_save(batch.revision, Ok(()));
+    for _ in 0..2 {
+        for &id in &ids {
+            if let Some(request) = w.select(id).unwrap() {
+                assert!(w.loaded(request, large.clone()));
+            }
+            assert!(w.cached() <= 64);
+        }
+    }
+    assert_eq!(w.draft(a).unwrap().body().text(), "pendiente aún");
+    let request = w.select(b).unwrap().unwrap();
+    w.loaded(request, Document::from("regresar"));
+    assert_eq!(w.current().unwrap().selection().head, 3);
+}
+
+#[test]
+fn snapshots_capture_previous_text_and_structure_operations_do_not_rewind_writing() {
+    let (mut w, a, _) = story();
+    w.relocate(a, Location::end(Id::RESEARCH)).unwrap();
+    w.edit(a, |d| d.insert("nuevo", false));
+    w.undo_move().unwrap();
+    assert_eq!(w.project().words(), 1);
+    w.restore_version(a, Document::from("vieja versión"))
+        .unwrap();
+    let batch = w.begin_save().unwrap();
+    assert_eq!(batch.captures[0].body.text(), "nuevo");
+    assert_eq!(batch.bodies[0].1.text(), "vieja versión");
+    w.finish_save(batch.revision, Ok(()));
+    w.edit(a, |d| d.undo());
+    assert_eq!(w.current().unwrap().body().text(), "nuevo");
+}

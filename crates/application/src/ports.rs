@@ -1,0 +1,213 @@
+use lunita_domain::{Document, Id, Node, Project, TreeError};
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+};
+
+pub type Result<T> = std::result::Result<T, Failure>;
+
+#[derive(Clone, Debug, thiserror::Error)]
+pub enum Failure {
+    #[error("{0}")]
+    Tree(#[from] TreeError),
+    #[error("{0}")]
+    Message(String),
+    #[error("El proyecto está abierto en otra ventana.")]
+    Locked,
+    #[error("Ese archivo ya existe. Elige otro nombre para conservar el original.")]
+    Exists,
+    #[error("Este archivo requiere una versión más reciente de Lunita Studio.")]
+    Future,
+    #[error("Este archivo no es un proyecto de Lunita Studio.")]
+    Foreign,
+    #[error(
+        "Este proyecto pertenece a OpenWriting. Impórtalo en un archivo nuevo para conservar el original."
+    )]
+    Legacy,
+    #[error("El proyecto está dañado o incompleto.")]
+    Corrupt,
+    #[error("El almacenamiento dejó de responder. Conserva esta ventana abierta.")]
+    Disconnected,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Typeface {
+    #[default]
+    Serif,
+    Sans,
+    Mono,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub struct Preferences {
+    pub recent: Vec<PathBuf>,
+    pub dark: bool,
+    pub reduced_motion: bool,
+    pub typeface: Typeface,
+    pub font_size: u8,
+    pub line_spacing: f32,
+    pub typewriter: bool,
+    pub binder: bool,
+    pub inspector: bool,
+    pub left_width: f32,
+    pub right_width: f32,
+    pub scale: f32,
+}
+
+impl Default for Preferences {
+    fn default() -> Self {
+        Self {
+            recent: Vec::new(),
+            dark: false,
+            reduced_motion: false,
+            typeface: Typeface::Serif,
+            font_size: 19,
+            line_spacing: 1.65,
+            typewriter: false,
+            binder: true,
+            inspector: true,
+            left_width: 16.5,
+            right_width: 17.5,
+            scale: 1.,
+        }
+    }
+}
+
+impl Preferences {
+    pub fn remember(&mut self, path: PathBuf) {
+        self.recent.retain(|p| *p != path);
+        self.recent.insert(0, path);
+        self.recent.truncate(8);
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Snapshot {
+    pub id: u64,
+    pub name: String,
+    pub words: usize,
+    pub created: i64,
+}
+
+#[derive(Debug, Clone)]
+pub struct Capture {
+    pub item: Id,
+    pub name: String,
+    pub body: Document,
+}
+
+#[derive(Clone, Debug)]
+pub struct Header {
+    pub title: String,
+    pub goal: u32,
+    pub next_id: u64,
+    pub active: Id,
+}
+
+impl Header {
+    pub fn new(project: &Project, active: Id) -> Self {
+        Self {
+            title: project.title().to_owned(),
+            goal: project.goal(),
+            next_id: project.next_id(),
+            active,
+        }
+    }
+}
+
+/// One indivisible save, immutable while the author continues to type.
+#[derive(Clone, Debug)]
+pub struct WriteBatch {
+    pub revision: u64,
+    pub header: Header,
+    pub nodes: Vec<Node>,
+    pub bodies: Vec<(Id, Document)>,
+    pub removed: Vec<Id>,
+    pub captures: Vec<Capture>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Output {
+    Plain,
+    Markdown,
+    Html,
+}
+
+#[derive(Debug, Clone)]
+pub struct Hit {
+    pub id: Id,
+    pub preview: String,
+    pub offset: Option<usize>,
+    pub length: usize,
+}
+
+/// A single open project. Implementations run on a dedicated serial worker.
+pub trait Repository: Send + 'static {
+    fn load(&self, id: Id) -> Result<Document>;
+    fn save(&mut self, batch: &WriteBatch) -> Result<()>;
+    fn copy(&self, destination: &Path, pending: &WriteBatch) -> Result<()>;
+    fn versions(&self, id: Id) -> Result<Vec<Snapshot>>;
+    fn version(&self, id: Id, version: u64) -> Result<Document>;
+    fn export(&self, destination: &Path, format: Output) -> Result<()>;
+    fn search(&self, query: &str) -> Result<Vec<Hit>>;
+}
+
+pub struct Opened {
+    pub path: PathBuf,
+    pub project: Project,
+    pub active: Id,
+    pub body: Document,
+    pub repository: Box<dyn Repository>,
+}
+
+/// Application-wide output port. A launch with no explicit path reopens the last project.
+pub trait Library: Send + Sync + 'static {
+    fn preferences(&self) -> Result<Preferences>;
+    fn save_preferences(&self, value: &Preferences) -> Result<()>;
+    fn default_dir(&self) -> PathBuf;
+    fn open(&self, path: &Path) -> Result<Opened>;
+    fn create(&self, path: &Path, title: &str) -> Result<Opened>;
+    fn example(&self) -> Result<Opened>;
+    fn import(&self, source: &Path, destination: &Path) -> Result<Opened>;
+}
+
+pub type SharedLibrary = Arc<dyn Library>;
+
+type Request = Box<dyn FnOnce(&mut dyn Repository) + Send>;
+
+/// Each file has one owner. There is no database lock on the UI thread and
+/// requests for that file execute in order, including snapshots and exports.
+#[derive(Clone)]
+pub struct Worker(async_channel::Sender<Request>);
+
+impl Worker {
+    pub fn start(mut repository: Box<dyn Repository>) -> Result<Self> {
+        let (send, recv) = async_channel::bounded::<Request>(8);
+        std::thread::Builder::new()
+            .name("lunita-project".into())
+            .spawn(move || {
+                while let Ok(task) = recv.recv_blocking() {
+                    task(repository.as_mut());
+                }
+            })
+            .map_err(|e| Failure::Message(e.to_string()))?;
+        Ok(Self(send))
+    }
+    pub async fn run<T: Send + 'static>(
+        &self,
+        task: impl FnOnce(&mut dyn Repository) -> Result<T> + Send + 'static,
+    ) -> Result<T> {
+        let (reply, rx) = async_channel::bounded(1);
+        self.0
+            .send(Box::new(move |repo| {
+                if !reply.is_closed() {
+                    let result = task(repo);
+                    let _ = reply.try_send(result);
+                }
+            }))
+            .await
+            .map_err(|_| Failure::Disconnected)?;
+        rx.recv().await.map_err(|_| Failure::Disconnected)?
+    }
+}
