@@ -39,7 +39,7 @@ Elige **Nueva historia** y escribe un título. Decide dónde guardar el archivo 
 
 ## Archivos y compatibilidad
 
-Esta es una versión inicial. Conserva una copia independiente de tus manuscritos. El guardado automático registra los cambios tras una pausa de medio segundo. **Guardar una copia** permite elegir otro archivo sin interrumpir la edición del original.
+Esta es una versión inicial. Conserva una copia independiente de tus manuscritos. El guardado automático se activa al hacer una pausa de medio segundo, al cambiar de ventana o cada diez segundos si sigues escribiendo. **Guardar una copia** permite elegir otro archivo sin interrumpir la edición del original.
 
 **Importar manuscrito** crea un proyecto independiente a partir de TXT, RTF, OpenWriting o un proyecto descomprimido de Scrivener. La conversión desde Scrivener es parcial y experimental. Se ha probado con datos sintéticos. Lee los [formatos admitidos y los límites de conversión](docs/formato-lun.md) antes de importar. Los archivos adjuntos se quedan en el original.
 

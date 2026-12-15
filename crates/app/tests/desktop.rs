@@ -449,3 +449,61 @@ fn plan_selection_can_replace_unloaded_text_split_and_capture_versions(cx: &mut 
         after.replacen("llavero", "bolsillo", 1)
     );
 }
+
+#[gpui_kit::test]
+fn typing_without_pauses_saves_before_the_writer_stops(cx: &mut TestAppContext) {
+    use std::time::Duration;
+    let folder = tempfile::tempdir().unwrap();
+    let library = Arc::new(LocalLibrary::new(
+        folder.path().join("config"),
+        folder.path().join("data"),
+        folder.path().into(),
+    ));
+    let path = folder.path().join("La costa.lun");
+    let copy = folder.path().join("Leído del disco.lun");
+    let created = library.create(&path, "La costa").unwrap();
+    assert!(created.body.is_empty());
+    drop(created);
+    let reader = Arc::clone(&library);
+    let disk_text = || {
+        // Snapshot after the worker has parked, without closing the editor,
+        // issuing a manual save or opening the live project a second time.
+        std::fs::copy(&path, &copy).unwrap();
+        reader.open(&copy).unwrap().body.text()
+    };
+    cx.update(gpui_kit::init);
+    let window = cx.open_window(size(px(1360.), px(850.)), |w, cx: &mut Context<Root>| {
+        let desktop = Desktop::open(library, Some(path.clone()), w, cx);
+        Root::new(desktop, w, cx)
+    });
+    cx.run_until_parked();
+    let write = |cx: &mut TestAppContext, text: &str| {
+        cx.update_window(window.into(), |_, w, cx| {
+            w.render_frame(cx);
+            w.input(text, cx);
+        })
+        .unwrap();
+        cx.run_until_parked();
+    };
+    let advance = |cx: &mut TestAppContext, ms| {
+        cx.executor().advance_clock(Duration::from_millis(ms));
+        cx.run_until_parked();
+    };
+    for _ in 0..24 {
+        write(cx, "a");
+        advance(cx, 400);
+    }
+    write(cx, "á");
+    advance(cx, 399);
+    assert!(disk_text().is_empty());
+    advance(cx, 1);
+    let first = format!("{}á", "a".repeat(24));
+    assert_eq!(disk_text(), first);
+    write(cx, "b");
+    advance(cx, 300);
+    write(cx, "ñ");
+    advance(cx, 499);
+    assert_eq!(disk_text(), first);
+    advance(cx, 1);
+    assert_eq!(disk_text(), format!("{first}bñ"));
+}

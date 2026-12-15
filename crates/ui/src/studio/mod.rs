@@ -27,9 +27,11 @@ use gpui_kit::{
     component::{ActiveTheme, Disableable, Selectable, button::Button, v_flex},
     prelude::*,
 };
-use lunita_application::{Load, Opened, Preferences, SharedLibrary, Worker, Workspace};
+use lunita_application::{
+    Autosave, Load, Opened, Preferences, SaveState, SharedLibrary, Worker, Workspace,
+};
 use lunita_domain::Id;
-use std::{path::PathBuf, time::Duration};
+use std::path::PathBuf;
 
 actions!(
     studio,
@@ -105,7 +107,8 @@ pub(super) struct Studio {
     resizing: bool,
     prefs: Preferences,
     _subscriptions: Vec<Subscription>,
-    save_timer: Option<Task<()>>,
+    _activation: Subscription,
+    save_timer: Option<(Autosave, Task<()>)>,
     load_task: Option<Task<()>>,
     deferred: Option<Load>,
     split_on_load: bool,
@@ -164,6 +167,11 @@ impl Studio {
             path,
             prefs,
             _subscriptions: hooks,
+            _activation: cx.observe_window_activation(window, |s, w, cx| {
+                if !w.is_window_active() && matches!(s.book.read(cx).state(), SaveState::Modified) {
+                    s.save(w, cx);
+                }
+            }),
             split: None,
             continuous: None,
             save_timer: None,
@@ -219,18 +227,40 @@ impl Studio {
     }
 
     fn changed(&mut self, w: &mut Window, cx: &mut Context<Self>) {
-        self.save_timer = Some(cx.spawn_in(w, async move |this, cx| {
-            cx.background_executor()
-                .timer(Duration::from_millis(500))
-                .await;
-            _ = this.update_in(cx, |s, w, cx| s.save(w, cx));
-        }));
+        let now = cx.background_executor().now();
+        if let Some((schedule, _)) = &mut self.save_timer {
+            schedule.edited(now);
+        } else {
+            // One timer per dirty interval. Keystrokes only change its due time.
+            let schedule = Autosave::new(now);
+            let mut delay = schedule.remaining(now);
+            let task = cx.spawn_in(w, async move |this, cx| {
+                loop {
+                    cx.background_executor().timer(delay).await;
+                    let Ok(Some(remaining)) = this.update_in(cx, |s, w, cx| {
+                        let (schedule, _) = s.save_timer.as_ref()?;
+                        let remaining = schedule.remaining(cx.background_executor().now());
+                        if remaining.is_zero() {
+                            s.save_timer = None;
+                            s.save(w, cx);
+                            return None;
+                        }
+                        Some(remaining)
+                    }) else {
+                        break;
+                    };
+                    delay = remaining;
+                }
+            });
+            self.save_timer = Some((schedule, task));
+        }
         cx.notify();
     }
     fn save(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         let Some(batch) = self.book.update(cx, |book, _| book.begin_save()) else {
             return;
         };
+        self.save_timer = None;
         let revision = batch.revision;
         let captured = !batch.captures.is_empty();
         let io = self.io.clone();

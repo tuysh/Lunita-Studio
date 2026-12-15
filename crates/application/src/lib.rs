@@ -1,4 +1,6 @@
 //! Input use cases and output ports. There is no GPUI or SQLite dependency here.
+mod autosave;
+pub use autosave::Autosave;
 mod plain;
 pub use plain::normalize_newlines;
 mod ports;
