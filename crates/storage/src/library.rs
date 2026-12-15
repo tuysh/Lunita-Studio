@@ -108,6 +108,13 @@ impl Library for LocalLibrary {
     fn default_dir(&self) -> PathBuf {
         self.documents.clone()
     }
+    fn modified(&self, path: &Path) -> Option<std::time::SystemTime> {
+        let metadata = fs::metadata(path).ok()?;
+        metadata
+            .is_file()
+            .then(|| metadata.modified().ok())
+            .flatten()
+    }
     fn preferences(&self) -> Result<Preferences> {
         let mut value = Preferences::default();
         let file = self.config.join("preferencias.json");

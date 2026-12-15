@@ -1,4 +1,5 @@
 //! Native input adapter. I/O crosses the application's two outbound ports.
+mod dates;
 mod editor;
 mod home;
 mod new_story;
@@ -40,6 +41,7 @@ pub struct Desktop {
     loading: bool,
     ready: bool,
     visits: usize,
+    modified: std::collections::BTreeMap<PathBuf, jiff::Timestamp>,
     illustration: Option<&'static str>,
 }
 
@@ -68,6 +70,7 @@ impl Desktop {
                 loading: false,
                 ready: false,
                 visits: 0,
+                modified: Default::default(),
                 illustration: None,
             };
             desktop.launch(Launch::Initial(path), window, cx);
@@ -147,6 +150,7 @@ impl Desktop {
         self.studio = None;
         self.return_home = None;
         self.visits += 1;
+        self.refresh_dates(cx);
         self.focus.focus(w, cx);
         w.set_window_title("Inicio · Lunita Studio");
         cx.notify();

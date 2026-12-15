@@ -140,6 +140,7 @@ fn welcome_does_not_create_a_demo_until_requested_and_can_return(cx: &mut TestAp
             reader.example().unwrap().body.text(),
             "Versión inicial y última línea."
         );
+        w.hover(("recent", 0usize), cx);
         w.click(("forget", 0usize), cx);
         assert!(w.try_find(("recent", 0usize)).is_none());
         assert!(data.join("La última marea.lun").is_file());
@@ -622,7 +623,7 @@ fn selection_counts_follow_the_active_pane_and_ignore_stale_results(cx: &mut Tes
         w.press("ctrl-shift-down", cx);
         assert_eq!(
             w.find("selection-stats").label(),
-            Some("Selección, 11\u{202f}001 caracteres")
+            Some("Selección, 11\u{a0}001 caracteres")
         );
     })
     .unwrap();
@@ -633,21 +634,21 @@ fn selection_counts_follow_the_active_pane_and_ignore_stale_results(cx: &mut Tes
         w.render_frame(cx);
         assert_eq!(
             w.find("selection-stats").label(),
-            Some("Selección, 3\u{202f}000 de 6\u{202f}000 palabras · 11\u{202f}001 caracteres")
+            Some("Selección, 3\u{a0}000 de 6\u{a0}000 palabras · 11\u{a0}001 caracteres")
         );
         w.press("ctrl-home", cx);
         w.press("ctrl-shift-down", cx);
         w.press("ctrl-a", cx);
         assert_eq!(
             w.find("selection-stats").label(),
-            Some("Selección, 6\u{202f}000 de 6\u{202f}000 palabras · 22\u{202f}001 caracteres")
+            Some("Selección, 6\u{a0}000 de 6\u{a0}000 palabras · 22\u{a0}001 caracteres")
         );
         select_view(w, cx, "Editor dividido");
         w.press("ctrl-home", cx);
         w.press("shift-right", cx);
         assert_eq!(
             w.find("selection-stats").label(),
-            Some("Selección, 1 de 6\u{202f}000 palabras · 1 carácter")
+            Some("Selección, 1 de 6\u{a0}000 palabras · 1 carácter")
         );
         w.press("f8", cx);
     })
@@ -659,7 +660,7 @@ fn selection_counts_follow_the_active_pane_and_ignore_stale_results(cx: &mut Tes
         w.render_frame(cx);
         assert_eq!(
             w.find("selection-stats").label(),
-            Some("Selección, 6\u{202f}000 de 6\u{202f}000 palabras · 22\u{202f}001 caracteres")
+            Some("Selección, 6\u{a0}000 de 6\u{a0}000 palabras · 22\u{a0}001 caracteres")
         );
         w.press("right", cx);
         assert!(w.find("scene-stats").visible());
@@ -861,6 +862,8 @@ fn a_full_recent_list_fits_the_start_page_without_opening_any_story(cx: &mut Tes
     for index in 1..=8 {
         prefs.remember(dir.path().join(format!("Historia {index}.lun")));
     }
+    // Deliberately invalid contents. Listing the date only needs metadata.
+    std::fs::write(dir.path().join("Historia 8.lun"), b"unopened").unwrap();
     library.save_preferences(&prefs).unwrap();
     cx.update(gpui_kit::init);
     let window = cx.open_window(size(px(1440.), px(928.)), |w, cx: &mut Context<Root>| {
@@ -879,6 +882,9 @@ fn a_full_recent_list_fits_the_start_page_without_opening_any_story(cx: &mut Tes
         assert!(last.bounds().bottom() <= w.find("import-story").bounds().top());
         assert!(w.find("import-story").bounds().bottom() <= w.viewport_size().height);
         assert_eq!(w.find("example").label(), Some("Abrir ejemplo"));
+        assert_eq!(w.find(("modified", 0usize)).label(), Some("Ahora"));
+        assert!(w.try_find(("modified", 7usize)).is_none());
+        w.hover(("recent", 7usize), cx);
         w.click(("forget", 7usize), cx);
         w.render_frame(cx);
         assert!(w.try_find(("recent", 7usize)).is_none());

@@ -10,7 +10,7 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
-jiff = { version = "0.2.46", default-features = false, features = ["std"] }
+jiff = { version = "0.2.46", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
 lunita-domain.workspace = true
 lunita-application.workspace = true
 gpui-kit.workspace = true

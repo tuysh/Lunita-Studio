@@ -2,7 +2,7 @@
 use crate::{Desktop, Launch, studio::files::Operation, theme, widgets::*};
 use gpui_kit::{
     Animation, AnimationExt as _, AnyElement, App, ExternalPaths, FontWeight, KeyBinding,
-    ObjectFit, Window, actions,
+    ObjectFit, Role, TestSupportExt as _, Window, actions,
     component::{
         ActiveTheme, Disableable, Sizable,
         button::{Button, ButtonVariants},
@@ -173,7 +173,46 @@ impl Desktop {
             .into_any_element()
     }
 
-    fn recent(&self, ix: usize, dense: bool, row_height: f32, cx: &Context<Self>) -> AnyElement {
+    pub(super) fn refresh_dates(&mut self, cx: &mut Context<Self>) {
+        // A project can live on a sleeping or disconnected drive. Render the
+        // shelf immediately and discard metadata from a previous visit.
+        self.modified.clear();
+        if self.prefs.recent.is_empty() {
+            return;
+        }
+        let visit = self.visits;
+        let library = std::sync::Arc::clone(&self.library);
+        let paths = self.prefs.recent.clone();
+        let job = cx.background_spawn(async move {
+            paths
+                .into_iter()
+                .filter_map(|path| {
+                    let time = jiff::Timestamp::try_from(library.modified(&path)?).ok()?;
+                    Some((path, time))
+                })
+                .collect()
+        });
+        cx.spawn(async move |this, cx| {
+            let times = job.await;
+            _ = this.update(cx, |s, cx| {
+                if s.visits == visit && s.studio.is_none() {
+                    s.modified = times;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn recent(
+        &self,
+        ix: usize,
+        dense: bool,
+        row_height: f32,
+        narrow: bool,
+        now: &jiff::Zoned,
+        cx: &Context<Self>,
+    ) -> AnyElement {
         let path = self.prefs.recent[ix].clone();
         let place = self.prefs.bookmark(&path);
         let title = place.map_or_else(
@@ -189,12 +228,23 @@ impl Desktop {
             || "Proyecto de Lunita".to_owned(),
             |b| word_progress(b.words, b.goal as usize),
         );
-        let path_label = path.display().to_string();
+        let modified = self.modified.get(&path);
+        let date = modified.map(|time| crate::dates::recent(*time, now));
+        let detail = match &date {
+            Some(label) if narrow => format!("{label} · {detail}"),
+            _ => detail,
+        };
+        let mut path_label = path.display().to_string();
+        if let Some(time) = modified {
+            let local = crate::dates::snapshot(time.as_second(), now);
+            path_label = format!("{local} · {path_label}");
+        }
         let remove = path.clone();
         let colors = [0x7055c4, 0x317e79, 0x916294, 0x955540, 0x476f9c];
         let color = colors[title.bytes().map(usize::from).sum::<usize>() % colors.len()];
         let t = cx.theme();
         h_flex()
+            .group("recent-row")
             .w_full()
             .flex_none()
             .gap_1()
@@ -256,7 +306,20 @@ impl Desktop {
                                             .child(detail),
                                     ),
                             )
-                            .child(icon("arrow-right").text_color(t.muted_foreground)),
+                            .when_some(date.filter(|_| !narrow), |row, label| {
+                                row.child(
+                                    div()
+                                        .id(("modified", ix))
+                                        .flex_none()
+                                        .role(Role::Label)
+                                        .aria_label(label.clone())
+                                        .test_support()
+                                        .text_size(rems(0.82))
+                                        .font_weight(FontWeight::NORMAL)
+                                        .text_color(t.muted_foreground)
+                                        .child(label),
+                                )
+                            }),
                     )
                     .on_click(cx.listener(move |s, _, w, cx| {
                         s.launch(Launch::Recent(path.clone()), w, cx)
@@ -268,9 +331,13 @@ impl Desktop {
                     "x",
                     "Quitar de Recientes y conservar el archivo",
                 )
+                .opacity(0.)
+                .group_hover("recent-row", |v| v.opacity(1.))
+                .focus_visible(|v| v.opacity(1.))
                 .disabled(self.loading)
                 .on_click(cx.listener(move |s, _, _, cx| {
                     s.prefs.forget(&remove);
+                    s.modified.remove(&remove);
                     s.writer.save(&s.prefs, cx);
                     cx.notify();
                 })),
@@ -279,7 +346,7 @@ impl Desktop {
     }
 }
 impl Desktop {
-    fn shelf(&self, compact: bool, height: f32, cx: &Context<Self>) -> AnyElement {
+    fn shelf(&self, compact: bool, height: f32, narrow: bool, cx: &Context<Self>) -> AnyElement {
         let t = cx.theme();
         let short = height < 31.;
         let count = self.prefs.recent.len();
@@ -289,6 +356,7 @@ impl Desktop {
 
         // Use whole rows so the last visible project is always actionable. At large
         // display scales the welcome page itself scrolls, avoiding nested lists.
+        let now = jiff::Zoned::now();
         let dense = count >= 4;
         let row_height = if dense { 3.68 } else { 4.65 };
         let reserved = if compact { 23.5 } else { 32. };
@@ -329,7 +397,9 @@ impl Desktop {
             .child(
                 v_flex()
                     .flex_none()
-                    .children((0..count).map(|i| self.recent(i, dense, row_height, cx)))
+                    .children(
+                        (0..count).map(|i| self.recent(i, dense, row_height, narrow, &now, cx)),
+                    )
                     .map(|list| {
                         if scroll {
                             list.max_h(rems(rows * row_height))
@@ -498,7 +568,7 @@ impl Desktop {
                                 2.35
                             })),
                     )
-                    .child(self.shelf(compact, height, cx))
+                    .child(self.shelf(compact, height, inner < 27., cx))
                     .child(
                         h_flex()
                             .w_full()

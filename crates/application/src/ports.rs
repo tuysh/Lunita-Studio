@@ -210,6 +210,8 @@ pub trait Library: Send + Sync + 'static {
     fn preferences(&self) -> Result<Preferences>;
     fn save_preferences(&self, value: &Preferences) -> Result<()>;
     fn default_dir(&self) -> PathBuf;
+    /// Optional metadata for the welcome screen. Never open or lock a story here.
+    fn modified(&self, path: &Path) -> Option<std::time::SystemTime>;
     fn open(&self, path: &Path) -> Result<Opened>;
     fn create(&self, path: &Path, title: &str) -> Result<Opened> {
         self.create_from(path, title, lunita_domain::Template::Blank)

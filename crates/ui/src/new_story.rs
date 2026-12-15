@@ -364,6 +364,7 @@ impl Render for NewStory {
                     .child(
                         Button::new("story-back")
                             .ghost()
+                            .px_0()
                             .label("Cancelar")
                             .disabled(self.busy)
                             .on_click(cx.listener(|s, _, w, cx| (s.cancel)(w, cx))),

@@ -54,7 +54,8 @@ pub fn number(n: usize) -> String {
     let mut result = String::new();
     for (i, digit) in s.chars().enumerate() {
         if i != 0 && (s.len() - i).is_multiple_of(3) {
-            result.push('\u{202f}');
+            // A full nonbreaking space remains visible at the footer's small text size.
+            result.push('\u{a0}');
         }
         result.push(digit);
     }
@@ -137,18 +138,18 @@ mod tests {
         assert_eq!(word_progress(0, 1), "0 de 1 palabra");
         assert_eq!(
             word_progress(2301, 60000),
-            "2\u{202f}301 de 60\u{202f}000 palabras"
+            "2\u{a0}301 de 60\u{a0}000 palabras"
         );
         assert_eq!(scene_number(9), "09");
         assert_eq!(scene_number(10), "10");
-        assert_eq!(scene_number(1822), "1\u{202f}822");
+        assert_eq!(scene_number(1822), "1\u{a0}822");
     }
 
     #[test]
     fn grouping_never_splits_a_number_between_lines() {
         assert_eq!(number(0), "0");
         assert_eq!(number(999), "999");
-        assert_eq!(number(1396), "1\u{202f}396");
-        assert_eq!(number(123456789), "123\u{202f}456\u{202f}789");
+        assert_eq!(number(1396), "1\u{a0}396");
+        assert_eq!(number(123456789), "123\u{a0}456\u{a0}789");
     }
 }

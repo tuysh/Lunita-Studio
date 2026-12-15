@@ -139,7 +139,7 @@ impl Studio {
             });
         }));
     }
-    fn compare(&mut self, version: u64, w: &mut Window, cx: &mut Context<Self>) {
+    fn compare(&mut self, version: u64, name: String, w: &mut Window, cx: &mut Context<Self>) {
         let id = self.inspector.id;
         let io = self.io.clone();
         self.inspector.job = Some(cx.spawn_in(w, async move |this, cx| {
@@ -149,7 +149,7 @@ impl Studio {
                     return;
                 }
                 match result {
-                    Ok(body) => s.show_version(id, body, w, cx),
+                    Ok(body) => s.show_version(id, name, body, w, cx),
                     Err(e) => {
                         s.notice = Some(e.to_string());
                         cx.notify();
@@ -158,7 +158,14 @@ impl Studio {
             });
         }));
     }
-    fn show_version(&self, id: Id, old: Document, w: &mut Window, cx: &mut Context<Self>) {
+    fn show_version(
+        &self,
+        id: Id,
+        name: String,
+        old: Document,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let b = self.book.read(cx);
         let Some(draft) = b.draft(id) else { return };
         let current = draft.body().clone();
@@ -179,83 +186,155 @@ impl Studio {
         w.open_dialog(cx, move |d, w, cx| {
             let weak = weak.clone();
             let old = old.clone();
-            d.title("Comparar instantánea")
-                .centered()
-                .w((w.rem_size() * 75.).min(w.viewport_size().width * 0.94))
-                .child(
-                    h_flex()
-                        .w_full()
-                        .h(w.viewport_size().height * 0.58)
-                        .gap_0p5()
-                        .bg(cx.theme().border)
-                        .border_1()
-                        .border_color(cx.theme().border)
-                        .child(div().h_full().flex_1().min_w_0().child(left.clone()))
-                        .child(div().h_full().flex_1().min_w_0().child(right.clone())),
-                )
-                .child(
-                    div()
-                        .text_sm()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(summary.clone()),
-                )
-                .footer(
-                    DialogFooter::new()
-                        .child(DialogClose::new().trigger(|b| b.outline().label("Cancelar")))
-                        .child(
-                            DialogAction::new().child(
-                                Button::new("restore")
-                                    .primary()
-                                    .label("Restaurar instantánea"),
-                            ),
+            d.title(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .child(format!("Comparar · {name}")),
+            )
+            .centered()
+            .w((w.rem_size() * 75.).min(w.viewport_size().width * 0.94))
+            .child(
+                h_flex()
+                    .w_full()
+                    .h(w.viewport_size().height * 0.58)
+                    .gap_0p5()
+                    .bg(cx.theme().border)
+                    .border_1()
+                    .border_color(cx.theme().border)
+                    .child(div().h_full().flex_1().min_w_0().child(left.clone()))
+                    .child(div().h_full().flex_1().min_w_0().child(right.clone())),
+            )
+            .child(
+                div()
+                    .text_sm()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(summary.clone()),
+            )
+            .footer(
+                DialogFooter::new()
+                    .child(DialogClose::new().trigger(|b| b.outline().label("Cancelar")))
+                    .child(
+                        DialogAction::new().child(
+                            Button::new("restore")
+                                .primary()
+                                .label("Restaurar instantánea"),
                         ),
-                )
-                .on_ok(move |_, w, cx| {
-                    _ = weak.update(cx, |s, cx| {
-                        match s.book.update(cx, |b, _| b.restore_version(id, old.clone())) {
-                            Ok(()) => {
-                                s.editor.update(cx, |e, cx| e.reset(cx));
-                                if let Some(p) = &s.split
-                                    && p.other.read(cx).id == id
-                                {
-                                    p.other.update(cx, |e, cx| e.reset(cx));
-                                }
-                                s.save(w, cx);
+                    ),
+            )
+            .on_ok(move |_, w, cx| {
+                _ = weak.update(cx, |s, cx| {
+                    match s.book.update(cx, |b, _| b.restore_version(id, old.clone())) {
+                        Ok(()) => {
+                            s.editor.update(cx, |e, cx| e.reset(cx));
+                            if let Some(p) = &s.split
+                                && p.other.read(cx).id == id
+                            {
+                                p.other.update(cx, |e, cx| e.reset(cx));
                             }
-                            Err(e) => s.notice = Some(e.to_string()),
+                            s.save(w, cx);
                         }
-                        cx.notify();
-                    });
-                    true
-                })
+                        Err(e) => s.notice = Some(e.to_string()),
+                    }
+                    cx.notify();
+                });
+                true
+            })
         });
     }
     fn versions(&self, cx: &Context<Self>) -> AnyElement {
         let id = self.inspector.id;
         let owner = cx.entity();
         let count = self.inspector.versions.as_ref().map(Vec::len);
+        let available = self.book.read(cx).current().is_some();
+        let now = jiff::Zoned::now();
+        let items = uniform_list(
+            "versions",
+            count.unwrap_or_default(),
+            move |range, _, cx| {
+                let versions = owner
+                    .read(cx)
+                    .inspector
+                    .versions
+                    .as_deref()
+                    .unwrap_or_default();
+                let t = cx.theme();
+                range
+                    .filter_map(|ix| {
+                        let record = versions.get(ix)?;
+                        let version = record.id;
+                        let weak = owner.downgrade();
+                        let name = record.name.clone();
+                        let date = crate::dates::snapshot(record.created, &now);
+                        let size = word_label(record.words);
+                        let row = Button::new(("version", version))
+                            .ghost()
+                            .w_full()
+                            .h(rems(4.95))
+                            .px_2()
+                            .accessibility_label(format!("Comparar {name} · {date} · {size}"))
+                            .tooltip(format!("Comparar con «{name}»"))
+                            .disabled(!available)
+                            .child(
+                                v_flex()
+                                    .w_full()
+                                    .min_w_0()
+                                    .gap_0p5()
+                                    .text_sm()
+                                    .font_weight(FontWeight::NORMAL)
+                                    .child(
+                                        div()
+                                            .truncate()
+                                            .text_color(t.foreground)
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .child(name.clone()),
+                                    )
+                                    .child(
+                                        div()
+                                            .truncate()
+                                            .text_size(tiny())
+                                            .text_color(t.muted_foreground)
+                                            .child(date),
+                                    )
+                                    .child(
+                                        div()
+                                            .truncate()
+                                            .text_size(tiny())
+                                            .text_color(t.primary)
+                                            .child(format!("{size} · Comparar")),
+                                    ),
+                            )
+                            .on_click(move |_, w, cx| {
+                                _ = weak
+                                    .update(cx, |s, cx| s.compare(version, name.clone(), w, cx));
+                            });
+                        Some(
+                            div()
+                                .w_full()
+                                .h(rems(5.35))
+                                .pt(rems(0.19))
+                                .when(ix + 1 < versions.len(), |v| {
+                                    v.border_b_1().border_color(t.border)
+                                })
+                                .child(row),
+                        )
+                    })
+                    .collect::<Vec<_>>()
+            },
+        );
         v_flex().flex_1().min_h_0().p_4().gap_3()
             .child(Button::new("snapshot").outline().label("Nueva instantánea").icon(icon("clock-plus"))
-                .disabled(self.book.read(cx).current().is_none())
+                .disabled(!available)
                 .on_click(cx.listener(move|s,_,w,cx|s.prompt(Field::Snapshot(id),w,cx))))
-            .when(count.unwrap_or_default()==0,|v|v.child(div().text_sm().text_color(cx.theme().muted_foreground)
-                .child(if count.is_some(){"Guarda una versión del texto antes de empezar a revisarlo. Aquí podrás compararla y recuperarla."}
-                    else{"Buscando instantáneas…"})))
-            .child(uniform_list("versions",count.unwrap_or_default(),move |range,_,cx|{
-                let versions=owner.read(cx).inspector.versions.as_deref().unwrap_or_default();
-                range.filter_map(|ix|{
-                    let record=versions.get(ix)?;
-                    let version=record.id;
-                    let weak=owner.downgrade();
-                    let date=jiff::Timestamp::from_second(record.created).map(|t|t.strftime("%d/%m/%Y · %H:%M UTC").to_string()).unwrap_or_default();
-                    Some(v_flex().id(("version",version)).w_full().h_20().justify_center().px_2().rounded_md()
-                        .gap_0p5().text_sm().cursor_pointer().hover(|el|el.bg(cx.theme().list_hover))
-                        .child(div().truncate().font_weight(FontWeight::MEDIUM).child(record.name.clone()))
-                        .child(div().text_size(tiny()).text_color(cx.theme().muted_foreground).child(date))
-                        .child(div().text_size(tiny()).text_color(cx.theme().primary).child(format!("{} · Comparar",word_label(record.words))))
-                        .on_click(move|_,w,cx|{_=weak.update(cx,|s,cx|s.compare(version,w,cx));}))
-                }).collect::<Vec<_>>()
-            }).flex_1().min_h_0().w_full()).into_any_element()
+            .when(count.unwrap_or_default()==0, |v| {
+                let message = if count.is_some() {
+                    "Guarda una versión del texto antes de empezar a revisarlo. Aquí podrás compararla y recuperarla."
+                } else {
+                    "Buscando instantáneas…"
+                };
+                v.child(div().text_sm().text_color(cx.theme().muted_foreground).child(message))
+            })
+            .child(items.flex_1().min_h_0().w_full()).into_any_element()
     }
 
     pub(super) fn status_menu(&self, id: Id, cx: &Context<Self>) -> AnyElement {
