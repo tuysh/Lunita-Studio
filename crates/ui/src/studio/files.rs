@@ -139,45 +139,72 @@ fn path_field(
     read: bool,
     dir: &Path,
     error: &Entity<Option<String>>,
-    cx: &App,
 ) -> AnyElement {
     let field = state.clone();
     let dir = dir.to_path_buf();
     let error = error.clone();
-    v_flex().gap_1p5().child(div().text_sm().font_weight(FontWeight::MEDIUM).child(name))
-        .child(h_flex().gap_2()
-            .child(div().flex_1().min_w_0().child(Input::new(state).aria_label(name)))
-            .child(tool(("browse",state.entity_id().as_u64()),"folder-open","Examinar archivos")
-                .on_click(move|_,w,cx|{
-                    let field=field.clone();
-                    let error=error.clone();
-                    let target=dir.join(field.read(cx).value().as_ref());
-                    let source=read.then(||cx.prompt_for_paths(PathPromptOptions{
-                        files:true,directories:false,multiple:false,prompt:Some("Abrir".into())
-                    }));
-                    let destination=(!read).then(||cx.prompt_for_new_path(target.parent().unwrap_or(&dir),target.file_name().and_then(|s|s.to_str())));
-                    w.spawn(cx,async move |cx|{
-                        let path=if let Some(source)=source{
-                            source.await.map(|r|r.map(|paths|paths.and_then(|list|list.into_iter().next())))
-                        }else{destination.unwrap().await};
-                        _=cx.update(|w,cx|{
-                            match path {
-                                Ok(Ok(Some(path)))=>field.update(cx,|f,cx|{
-                                    f.set_value(path.display().to_string(),w,cx);
-                                    f.focus(w,cx);
-                                }),
-                                Ok(Ok(None))=>return,
-                                _=>error.update(cx,|msg,_|*msg=Some("El selector del sistema no está disponible. Puedes escribir o pegar la ruta.".into())),
-                            }
-                            w.refresh();
-                        });
-                    }).detach();
-                })))
-        .child(div().text_size(tiny()).text_color(cx.theme().muted_foreground)
-            .child(if read{"Ruta del archivo"}else{"Se añadirá la extensión si hace falta."}))
+    let browse = tool(("browse", state.entity_id().as_u64()),"folder-open","Examinar archivos")
+        .on_click(move |_, w, cx| {
+            let field = field.clone();
+            let error = error.clone();
+            let target = dir.join(field.read(cx).value().as_ref());
+            let outcome = if read {
+                let result = cx.prompt_for_paths(file_options());
+                cx.spawn(async move |_| {
+                    result.await.map(|r|r.map(|paths|paths.and_then(|list|list.into_iter().next())))
+                })
+            } else {
+                let result = cx.prompt_for_new_path(
+                    target.parent().unwrap_or(&dir),
+                    target.file_name().and_then(|s|s.to_str()),
+                );
+                cx.spawn(async move |_| result.await)
+            };
+            w.spawn(cx, async move |cx| {
+                let path = outcome.await;
+                _ = cx.update(|w, cx| {
+                    match path {
+                        Ok(Ok(Some(path))) => field.update(cx,|f,cx|{
+                            f.set_value(path.display().to_string(),w,cx);
+                            f.focus(w,cx);
+                        }),
+                        Ok(Ok(None)) => return,
+                        _ => error.update(cx,|msg,_|*msg=Some(
+                            "El selector del sistema no está disponible. Puedes escribir o pegar la ruta.".into()
+                        )),
+                    }
+                    w.refresh();
+                });
+            }).detach();
+        });
+    v_flex()
+        .gap_1p5()
+        .child(div().text_sm().font_weight(FontWeight::MEDIUM).child(name))
+        .child(
+            h_flex()
+                .gap_2()
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(Input::new(state).aria_label(name)),
+                )
+                .child(browse),
+        )
         .into_any_element()
 }
 
+fn file_options() -> PathPromptOptions {
+    PathPromptOptions {
+        files: true,
+        directories: false,
+        multiple: false,
+        prompt: Some("Abrir".into()),
+    }
+}
+
+/// Let a working desktop portal handle Ctrl+O directly. The path form
+/// remains available in minimal sessions without a file chooser.
 pub(crate) fn dialog(
     operation: Operation,
     dir: PathBuf,
@@ -186,10 +213,43 @@ pub(crate) fn dialog(
     cx: &mut App,
     submit: impl Fn(Request, &mut Window, &mut App) -> Result<()> + 'static,
 ) {
-    if operation == Operation::New {
-        crate::new_story::NewStory::modal(dir, w, cx, submit);
-        return;
+    match operation {
+        Operation::New => crate::new_story::NewStory::modal(dir, w, cx, submit),
+        Operation::Open => {
+            let choose = cx.prompt_for_paths(file_options());
+            w.spawn(cx, async move |cx| {
+                let selected = choose.await;
+                _ = cx.update(move |w, cx| match selected {
+                    Ok(Ok(Some(paths))) => {
+                        if let Some(path) = paths.into_iter().next()
+                            && let Err(error) = submit(Request::open(path), w, cx)
+                        {
+                            w.push_notification(
+                                gpui_kit::component::notification::Notification::error(
+                                    error.to_string(),
+                                ),
+                                cx,
+                            );
+                        }
+                    }
+                    Ok(Ok(None)) => (),
+                    _ => path_dialog(operation, dir, title, w, cx, submit),
+                });
+            })
+            .detach();
+        }
+        _ => path_dialog(operation, dir, title, w, cx, submit),
     }
+}
+
+fn path_dialog(
+    operation: Operation,
+    dir: PathBuf,
+    title: String,
+    w: &mut Window,
+    cx: &mut App,
+    submit: impl Fn(Request, &mut Window, &mut App) -> Result<()> + 'static,
+) {
     let (heading, helper, ok) = operation.labels();
     let initial = match operation {
         Operation::New => unreachable!("creation owns its form"),
@@ -230,7 +290,7 @@ pub(crate) fn dialog(
                             .child(helper),
                     )
                     .when_some(source.as_ref(), |col, s| {
-                        col.child(path_field("Original", s, true, &dir, &error, cx))
+                        col.child(path_field("Original", s, true, &dir, &error))
                     })
                     .when(operation == Operation::Compile, |col| {
                         let mut row = h_flex().gap_2();
@@ -269,7 +329,6 @@ pub(crate) fn dialog(
                         operation == Operation::Open,
                         &dir,
                         &error,
-                        cx,
                     ))
                     .child(
                         div()
