@@ -2,10 +2,10 @@
 use super::Studio;
 use crate::widgets::number;
 use gpui_kit::{
-    App, Window,
+    App, Role, TestSupportExt as _, Window,
     component::{
         ActiveTheme, WindowExt,
-        button::{Button, ButtonVariant, ButtonVariants},
+        button::{Button, ButtonVariants},
         dialog::{DialogAction, DialogClose, DialogFooter},
         input::{Input, InputState},
     },
@@ -130,18 +130,89 @@ impl Studio {
     }
 
     pub(super) fn confirm_purge(&self, id: Id, w: &mut Window, cx: &mut Context<Self>) {
-        let title = self.book.read(cx).project().node(id).unwrap().title.clone();
+        let b = self.book.read(cx);
+        let (count, versions) = b.purge_counts(id);
+        if count == 0 {
+            return;
+        }
+        let book = self.book.clone();
+        let revision = b.tree_revision();
+        let (title, accept) = if id == Id::TRASH {
+            ("¿Vaciar la papelera?".to_owned(), "Vaciar papelera")
+        } else {
+            (
+                format!("¿Eliminar «{}»?", b.project().node(id).unwrap().title),
+                "Eliminar",
+            )
+        };
+        let history = match versions {
+            0 => String::new(),
+            1 => " y 1 instantánea".to_owned(),
+            _ => format!(" y {} instantáneas", number(versions)),
+        };
+        let verb = if count == 1 && versions == 0 {
+            "Se eliminará"
+        } else {
+            "Se eliminarán"
+        };
+        let warning = format!(
+            "{verb} definitivamente {}{history}. Esta acción no se puede deshacer.",
+            super::trash::items(count)
+        );
         let handle = cx.weak_entity();
-        w.open_alert_dialog(cx,move|dialog,_,_|{
-            let handle=handle.clone();
-            dialog.title(format!("¿Eliminar «{title}» definitivamente?"))
-                .child("También se perderán sus documentos e instantáneas. Esta acción no se puede deshacer.")
-                .show_cancel(true).cancel_text("Cancelar").ok_text("Eliminar")
-                .ok_variant(ButtonVariant::Danger)
-                .on_ok(move|_,w,cx|{
-                    _=handle.update(cx,|s,cx|s.purge(id,w,cx));
-                    true
-                })
+        w.open_dialog(cx, move |dialog, w, cx| {
+            let handle = handle.clone();
+            let book = book.clone();
+            let area = crate::widgets::content_size(w);
+            let small = area.width / w.rem_size() < 27.;
+            dialog
+                .centered()
+                .w((w.rem_size() * 29.).min(area.width * 0.94))
+                .title(div().pr_6().truncate().child(title.clone()))
+                .child(
+                    div()
+                        .id("purge-warning")
+                        .role(Role::Label)
+                        .aria_label(warning.clone())
+                        .test_support()
+                        .text_sm()
+                        .text_color(cx.theme().foreground)
+                        .child(warning.clone()),
+                )
+                .footer(
+                    gpui_kit::component::h_flex()
+                        .justify_end()
+                        .gap_2()
+                        .w_full()
+                        .child(
+                            Button::new("cancel-purge")
+                                .outline()
+                                .label("Cancelar")
+                                .on_click(|_, w, cx| w.close_dialog(cx)),
+                        )
+                        .child(
+                            Button::new("confirm-purge")
+                                .danger()
+                                .label(if small && id == Id::TRASH {
+                                    "Vaciar"
+                                } else {
+                                    accept
+                                })
+                                .accessibility_label(accept)
+                                .on_click(move |_, w, cx| {
+                                    w.close_dialog(cx);
+                                    _ = handle.update(cx, |s, cx| {
+                                        if s.book == book
+                                            && book.read(cx).tree_revision() == revision
+                                        {
+                                            s.purge(id, w, cx);
+                                        }
+                                    });
+                                }),
+                        ),
+                )
+                // Enter on the dialog itself must not confirm an irreversible action.
+                .on_ok(|_, _, _| false)
         });
     }
 }

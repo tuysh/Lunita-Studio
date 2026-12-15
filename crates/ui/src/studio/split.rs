@@ -117,6 +117,9 @@ impl Studio {
         cx.notify();
     }
     pub(super) fn toggle_split(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        if self.in_trash(cx) {
+            return;
+        }
         self.mode(Mode::Write, w, cx);
         if self.split.is_some() {
             self.stop_split(w, cx);

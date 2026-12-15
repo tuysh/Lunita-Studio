@@ -1,4 +1,6 @@
 mod binder;
+mod trash;
+use trash::Trash;
 mod continuous;
 use continuous::Continuous;
 mod split;
@@ -101,6 +103,7 @@ pub(super) struct Studio {
     split: Option<Split>,
     continuous: Option<Continuous>,
     binder: Binder,
+    trash: Trash,
     inspector: Inspector,
     plan: Plan,
     selection: Option<selection::SelectionStats>,
@@ -161,6 +164,7 @@ impl Studio {
             book,
             editor,
             binder,
+            trash: Trash::new(cx),
             inspector,
             plan: Plan::new(cx),
             selection: None,
@@ -196,6 +200,9 @@ impl Studio {
             }
             view.editor
                 .update(cx, |e, cx| e.resume_at(place.selection, cx));
+        }
+        if view.in_trash(cx) {
+            view.focus_content(window, cx);
         }
         view.remember_place(cx);
         view.save_preferences(cx);
@@ -282,7 +289,7 @@ impl Studio {
                     s.controls_hidden = false;
                 }
                 book.update(cx, |b, _| b.finish_save(revision, result));
-                if !failed && captured && s.inspector.history {
+                if !failed && captured && s.inspector.history && !s.in_trash(cx) {
                     s.read_versions(w, cx);
                 }
                 if s.files.active {
@@ -335,13 +342,22 @@ impl Studio {
         let Ok(request) = self.book.update(cx, |b, _| b.select(id)) else {
             return;
         };
-        if self.split.as_ref().is_some_and(|p| {
-            self.book
-                .read(cx)
-                .project()
-                .node(p.other.read(cx).id)
-                .is_none()
-        }) {
+        let trash = self.in_trash(cx);
+        if trash {
+            self.focus_mode = false;
+            self.stop_continuous(cx);
+            self.trash
+                .remember(self.editor.read(cx).id, self.book.read(cx));
+        }
+        if trash
+            || self.split.as_ref().is_some_and(|p| {
+                self.book
+                    .read(cx)
+                    .project()
+                    .node(p.other.read(cx).id)
+                    .is_none()
+            })
+        {
             self.stop_split(w, cx);
         }
         self.notice = None;
@@ -350,11 +366,17 @@ impl Studio {
         self.split_on_load = false;
         self.jump = None;
         self.binder.reveal(id, self.book.read(cx));
-        self.sync_inspector(w, cx);
+        if !trash {
+            self.sync_inspector(w, cx);
+            self.plan.refresh(self.book.read(cx));
+        }
         self.editor.update(cx, |e, cx| e.show(id, cx));
-        self.plan.refresh(self.book.read(cx));
         self.focus_content(w, cx);
-        if self.plan.mode == Mode::Write || self.focus_mode || self.inspector.history {
+        if trash {
+            if id != Id::TRASH || self.book.read(cx).has_trash_document() {
+                self.load_selected(w, cx);
+            }
+        } else if self.plan.mode == Mode::Write || self.focus_mode || self.inspector.history {
             self.load_selected(w, cx);
         }
         cx.notify();
@@ -414,6 +436,9 @@ impl Studio {
         self.preference(cx, |p| p.dark = !p.dark);
     }
     fn composition(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        if self.in_trash(cx) {
+            return;
+        }
         self.focus_mode = !self.focus_mode;
         self.controls_hidden = false;
         self.split_on_load = false;
@@ -452,14 +477,17 @@ impl Studio {
 
 impl Render for Studio {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let panels = self.panels(w);
-        self.selection_stats(cx);
-        self.plan.resize(
-            panels.center,
-            crate::widgets::content_size(w).height / w.rem_size(),
-            w.rem_size(),
-            self.book.read(cx),
-        );
+        let panels = self.panels(w, cx);
+        self.trash.refresh(self.book.read(cx));
+        if !self.in_trash(cx) {
+            self.selection_stats(cx);
+            self.plan.resize(
+                panels.center,
+                crate::widgets::content_size(w).height / w.rem_size(),
+                w.rem_size(),
+                self.book.read(cx),
+            );
+        }
         v_flex()
             .size_full()
             .bg(cx.theme().background)
@@ -529,10 +557,12 @@ impl Render for Studio {
                 cx.listener(|s, _: &ZoomReset, _, cx| s.preference(cx, |p| p.font_size = 19)),
             )
             .on_action(cx.listener(|s, _: &EndFocus, w, cx| {
-                if s.panels(w).drawer.is_some() {
+                if s.panels(w, cx).drawer.is_some() {
                     s.dismiss_drawer(w, cx);
                 } else if s.focus_mode {
                     s.composition(w, cx);
+                } else if s.in_trash(cx) {
+                    s.trash_back(w, cx);
                 } else {
                     cx.propagate();
                 }

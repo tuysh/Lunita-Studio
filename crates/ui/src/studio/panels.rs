@@ -3,7 +3,7 @@
 use super::Studio;
 use crate::widgets::{content_bounds, content_size};
 use gpui_kit::{
-    AnyElement, Axis, DragMoveEvent, MouseButton, Window,
+    AnyElement, App, Axis, DragMoveEvent, MouseButton, Window,
     component::{
         ActiveTheme,
         resizable::{HandleEdge, resize_handle},
@@ -39,7 +39,14 @@ const MIN_PAGE: f32 = 30.;
 const BOTH: f32 = 34.;
 
 impl Panels {
-    fn layout(available: f32, p: &Preferences, priority: Side, force: bool, focus: bool) -> Self {
+    fn layout(
+        available: f32,
+        p: &Preferences,
+        priority: Side,
+        force: bool,
+        focus: bool,
+        trash: bool,
+    ) -> Self {
         let mut layout = Self {
             center: available,
             ..Self::default()
@@ -47,14 +54,15 @@ impl Panels {
         if focus {
             return layout;
         }
-        if p.binder && p.inspector && available >= BOTH + p.left_width + p.right_width {
+        let inspector = p.inspector && !trash;
+        if p.binder && inspector && available >= BOTH + p.left_width + p.right_width {
             layout.left = true;
             layout.right = true;
             layout.center -= p.left_width + p.right_width;
             return layout;
         }
-        let left = p.binder && (!p.inspector || priority == Side::Left);
-        let right = p.inspector && !left;
+        let left = p.binder && (!inspector || priority == Side::Left);
+        let right = inspector && !left;
         let width = if left { p.left_width } else { p.right_width };
         if left || right {
             if available >= MIN_PAGE + width {
@@ -72,13 +80,14 @@ impl Panels {
 }
 
 impl Studio {
-    pub(super) fn panels(&self, w: &Window) -> Panels {
+    pub(super) fn panels(&self, w: &Window, cx: &App) -> Panels {
         Panels::layout(
             content_size(w).width / w.rem_size(),
             &self.prefs,
             self.priority,
             self.force_panel,
             self.focus_mode,
+            self.in_trash(cx),
         )
     }
     pub(super) fn dismiss_drawer(&mut self, w: &mut Window, cx: &mut Context<Self>) {
@@ -87,7 +96,10 @@ impl Studio {
         cx.notify();
     }
     pub(super) fn toggle_panel(&mut self, side: Side, w: &mut Window, cx: &mut Context<Self>) {
-        let panels = self.panels(w);
+        let panels = self.panels(w, cx);
+        if side == Side::Right && self.in_trash(cx) {
+            return;
+        }
         if panels.drawer == Some(side) {
             self.dismiss_drawer(w, cx);
             return;
@@ -106,7 +118,7 @@ impl Studio {
         };
         self.plan.transition += 1;
         self.save_preferences(cx);
-        if self.panels(w).drawer == Some(Side::Left) {
+        if self.panels(w, cx).drawer == Some(Side::Left) {
             self.binder.focus.focus(w, cx);
         } else {
             self.focus_content(w, cx);
@@ -115,7 +127,7 @@ impl Studio {
     }
 
     fn resize_panel(&mut self, side: Side, width: f32, w: &Window, cx: &mut Context<Self>) {
-        let panels = self.panels(w);
+        let panels = self.panels(w, cx);
         let both = panels.left && panels.right;
         let available = content_size(w).width / w.rem_size();
         let p = &mut self.prefs;
@@ -236,7 +248,7 @@ mod tests {
         let prefs = Preferences::default();
         for width in [21.875, 30., 43., 50., 68., 90.] {
             for side in [Side::Left, Side::Right] {
-                let p = Panels::layout(width, &prefs, side, true, false);
+                let p = Panels::layout(width, &prefs, side, true, false, false);
                 assert!(p.center >= width.min(MIN_PAGE));
                 assert_eq!(p.drawer.is_some(), width < 46.);
                 assert_eq!(p.left && p.right, width >= 68.);
@@ -244,7 +256,7 @@ mod tests {
                     assert_eq!(p.drawer, Some(side));
                     assert_eq!(p.center, width);
                 }
-                let focus = Panels::layout(width, &prefs, side, true, true);
+                let focus = Panels::layout(width, &prefs, side, true, true, false);
                 assert!(!focus.left && !focus.right && focus.drawer.is_none());
             }
         }

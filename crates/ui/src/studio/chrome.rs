@@ -39,7 +39,9 @@ const FORMATS: [(Mark, &str, &str, &str); 5] = [
 
 impl Studio {
     pub(super) fn focus_content(&self, w: &mut Window, cx: &mut Context<Self>) {
-        if self.plan.mode == Mode::Write || self.focus_mode {
+        if self.book.read(cx).selected() == lunita_domain::Id::TRASH {
+            self.trash.focus.focus(w, cx);
+        } else if self.in_trash(cx) || self.plan.mode == Mode::Write || self.focus_mode {
             self.editor.focus_handle(cx).focus(w, cx);
         } else {
             self.plan.focus.focus(w, cx);
@@ -253,6 +255,7 @@ impl Studio {
 
     pub(super) fn top(&self, w: &Window, panels: Panels, cx: &Context<Self>) -> AnyElement {
         let space = title_width(w);
+        let trash = self.in_trash(cx);
         let t = cx.theme();
         let compact = space < 64.;
         let height = content_size(w).height / w.rem_size();
@@ -337,7 +340,7 @@ impl Studio {
                         )
                         .child(rule(cx))
                     })
-                    .when(space > 25., |v| {
+                    .when(space > 25. || trash, |v| {
                         v.child(
                             tool("binder", "panel-left", self.tip(super::ToggleBinder))
                                 .selected(panels.left)
@@ -348,7 +351,8 @@ impl Studio {
                     })
                     .child(self.project_menu(space, cx)),
             )
-            .child(self.mode_switch(!compact, cx))
+            .when(!trash, |bar| bar.child(self.mode_switch(!compact, cx)))
+            .when(trash, |bar| bar.child(self.trash_return(space, cx)))
             .child(
                 h_flex()
                     .flex_1()
@@ -366,8 +370,8 @@ impl Studio {
                             ),
                         )
                     })
-                    .child(self.view_menu(space, panels, cx))
-                    .when(space > 25., |v| {
+                    .when(!trash, |r| r.child(self.view_menu(space, panels, cx)))
+                    .when(!trash && space > 25., |v| {
                         v.child(
                             tool("inspector", "panel-right", self.tip(super::ToggleInspector))
                                 .selected(panels.right)
@@ -693,7 +697,9 @@ impl Studio {
         let short = content_size(w).height / w.rem_size() < 22.;
         let writing = self.plan.mode == Mode::Write || self.focus_mode;
         let tight_split = short && width < 50. && self.split.is_some();
-        let surface = if writing {
+        let surface = if self.in_trash(cx) {
+            self.trash_surface(width, short, cx)
+        } else if writing {
             v_flex()
                 .size_full()
                 .when(!self.focus_mode && !tight_split, |v| {

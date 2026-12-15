@@ -169,6 +169,10 @@ pub fn apply(prefs: &Preferences, cx: &mut App) {
         c.button_primary_active = c.primary_active;
         c.danger = pair(0xad354b, 0xffaebb);
         c.danger_foreground = pair(0xffffff, 0x321822);
+        c.button_danger = c.danger;
+        c.button_danger_foreground = c.danger_foreground;
+        c.button_danger_hover = pair(0x962a40, 0xffc4ce);
+        c.button_danger_active = pair(0x812338, 0xf69aaa);
         c.caret = c.primary;
         c.ring = c.primary;
         c.muted = pair(0xf2f1f6, 0x31313f);

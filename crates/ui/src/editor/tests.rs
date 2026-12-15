@@ -79,3 +79,63 @@ fn keyboard_clipboard_and_marked_ranges(cx: &mut TestAppContext) {
     })
     .unwrap();
 }
+
+#[gpui_kit::test]
+fn discarded_text_can_be_copied_but_not_changed_by_a_stale_input_handler(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let mut view = None;
+    let window = cx.open_window(size(px(980.), px(680.)), |w, cx: &mut Context<Root>| {
+        let mut p = Project::new("El puerto").unwrap();
+        let id = p.add(Id::MANUSCRIPT, Kind::Text, "Mar").unwrap();
+        let book = cx.new(|_| Workspace::new(p, id, Document::from("Isla 海")));
+        let editor = cx.new(|cx| Editor::new(book, Preferences::default(), cx));
+        editor.focus_handle(cx).focus(w, cx);
+        view = Some(editor.clone());
+        Root::new(editor, w, cx)
+    });
+    let editor = view.unwrap();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        let book = editor.read(cx).book.clone();
+        let id = editor.read(cx).id;
+        let bounds = editor.read(cx).frame.as_ref().unwrap().bounds;
+        let handler = ElementInputHandler::new(bounds, editor.clone());
+        book.update(cx, |b, _| {
+            b.relocate(id, lunita_domain::Location::end(Id::TRASH))
+                .unwrap()
+        });
+        let revision = book.read(cx).revision();
+        let mut ime = TestInput::new(handler, w);
+        ime.compose_text(None, "x", Some(1..1), cx);
+        ime.commit_text("mar", cx);
+        assert!(ime.marked_text_range(cx).is_none());
+        editor.update(cx, |e, cx| e.show(id, cx));
+        w.render_frame(cx);
+        w.press("ctrl-a", cx);
+        w.press("ctrl-c", cx);
+        assert_eq!(
+            cx.read_from_clipboard().unwrap().text().as_deref(),
+            Some("Isla 海")
+        );
+        for key in [
+            "ctrl-x",
+            "ctrl-b",
+            "ctrl-v",
+            "ctrl-shift-v",
+            "ctrl-z",
+            "delete",
+            "backspace",
+            "enter",
+        ] {
+            w.press(key, cx);
+        }
+        assert_eq!(book.read(cx).current().unwrap().body().text(), "Isla 海");
+        assert_eq!(book.read(cx).revision(), revision);
+        book.update(cx, |b, _| b.restore(id).unwrap());
+        editor.update(cx, |e, cx| e.show(id, cx));
+        w.render_frame(cx);
+        w.input("Restaurada", cx);
+        assert_eq!(book.read(cx).current().unwrap().body().text(), "Restaurada");
+    })
+    .unwrap();
+}

@@ -14,6 +14,9 @@ pub(super) struct Continuous {
 
 impl Studio {
     pub(super) fn toggle_continuous(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        if self.in_trash(cx) {
+            return;
+        }
         self.split_on_load = false;
         if !self.focus_mode {
             self.mode(Mode::Write, w, cx);

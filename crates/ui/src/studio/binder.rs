@@ -63,7 +63,7 @@ impl Binder {
         this.reveal(book.selected(), book);
         this
     }
-    fn rebuild(&mut self, p: &Project) {
+    pub(super) fn rebuild(&mut self, p: &Project) {
         self.rows = Id::ROOTS
             .into_iter()
             .flat_map(|root| p.rows(root, |id| self.expanded.contains(&id)))
@@ -117,6 +117,9 @@ pub(super) enum Movement {
 }
 
 fn location(p: &Project, id: Id, how: Movement) -> Option<Location> {
+    if p.in_trash(id) && !matches!(how, Movement::Drop(_)) {
+        return None;
+    }
     let origin = p.location(id)?;
     let siblings = &p.node(origin.parent)?.children;
     match how {
@@ -141,6 +144,9 @@ fn location(p: &Project, id: Id, how: Movement) -> Option<Location> {
         }
         Movement::Trash => Some(Location::end(Id::TRASH)),
         Movement::Drop(target) if id != target => {
+            if p.in_trash(target) {
+                return (!p.in_trash(id)).then_some(Location::end(Id::TRASH));
+            }
             if p.node(target)?.is_folder() {
                 return Some(Location::end(target));
             }
@@ -156,7 +162,7 @@ impl Studio {
     pub(super) fn add_here(&self, kind: Kind, w: &mut Window, cx: &mut Context<Self>) {
         let b = self.book.read(cx);
         let selected = b.project().node(b.selected()).unwrap();
-        let parent = if b.project().root(b.selected()) == Some(Id::TRASH) {
+        let parent = if b.project().in_trash(b.selected()) {
             Id::MANUSCRIPT
         } else if selected.is_folder() {
             b.selected()
@@ -191,8 +197,17 @@ impl Studio {
         match result {
             Ok(Some(id)) => {
                 self.binder.rebuild(self.book.read(cx).project());
-                self.select(id, w, cx);
-                self.binder.focus.focus(w, cx);
+                if self.book.read(cx).project().in_trash(id) {
+                    self.select(Id::TRASH, w, cx);
+                    self.trash.start();
+                } else {
+                    self.select(id, w, cx);
+                }
+                if matches!(how, Movement::Restore) {
+                    self.mode(super::Mode::Write, w, cx);
+                } else {
+                    self.binder.focus.focus(w, cx);
+                }
                 self.changed(w, cx);
             }
             Ok(None) => (),
@@ -203,11 +218,22 @@ impl Studio {
         }
     }
     pub(super) fn purge(&mut self, id: Id, w: &mut Window, cx: &mut Context<Self>) {
-        match self.book.update(cx, |b, _| b.purge(id)) {
+        match self.book.update(cx, |b, _| {
+            if id == Id::TRASH {
+                b.empty_trash()
+            } else {
+                b.purge(id)
+            }
+        }) {
             Ok(_) => {
-                self.binder.rebuild(self.book.read(cx).project());
-                self.select(self.book.read(cx).selected(), w, cx);
+                let b = self.book.read(cx);
+                self.binder
+                    .expanded
+                    .retain(|key| b.project().node(*key).is_some());
+                self.binder.rebuild(b.project());
+                self.select(b.selected(), w, cx);
                 self.changed(w, cx);
+                self.save(w, cx);
             }
             Err(e) => {
                 self.notice = Some(e.to_string());
@@ -268,12 +294,12 @@ impl Studio {
                     self.dismiss_drawer(w, cx);
                     None
                 }
-                "f2" if !id.is_root() => {
+                "f2" if !id.is_root() && !p.in_trash(id) => {
                     self.prompt(Field::Rename(id), w, cx);
                     None
                 }
-                "delete" if !id.is_root() => {
-                    if p.root(id) == Some(Id::TRASH) {
+                "delete" if !id.is_root() && !event.is_held => {
+                    if p.in_trash(id) {
                         self.confirm_purge(id, w, cx)
                     } else {
                         self.move_item(id, Movement::Trash, w, cx)
@@ -300,7 +326,7 @@ impl Studio {
         let b = studio.book.read(cx);
         let p = b.project();
         let Some(node) = p.node(id) else { return menu };
-        let in_trash = p.root(id) == Some(Id::TRASH);
+        let in_trash = p.in_trash(id);
         let field = |label, name, field| {
             let weak = owner.downgrade();
             PopupMenuItem::new(label)
@@ -336,8 +362,19 @@ impl Studio {
                 .item(field("Nombre del proyecto", "pencil", Field::ProjectName))
                 .item(field("Meta del manuscrito", "target", Field::BookGoal));
         }
+        if id == Id::TRASH {
+            let weak = owner.downgrade();
+            menu = menu.item(
+                PopupMenuItem::new("Vaciar papelera…")
+                    .danger()
+                    .disabled(node.children.is_empty())
+                    .icon(icon("trash"))
+                    .on_click(move |_, w, cx| {
+                        _ = weak.update(cx, |s, cx| s.confirm_purge(id, w, cx));
+                    }),
+            );
+        }
         if !id.is_root() {
-            menu = menu.item(field("Cambiar título", "pencil", Field::Rename(id)));
             if in_trash {
                 let weak = owner.downgrade();
                 menu = menu
@@ -352,10 +389,15 @@ impl Studio {
                     );
             } else {
                 menu = menu
+                    .item(field("Cambiar título", "pencil", Field::Rename(id)))
                     .item(field("Etiqueta", "tag", Field::Tag(id)))
                     .item(field("Meta de palabras", "target", Field::Goal(id)))
                     .when(b.draft(id).is_some(), |m| {
-                        m.item(field("Nueva instantánea", "camera", Field::Snapshot(id)))
+                        m.item(field(
+                            "Nueva instantánea",
+                            "clock-plus",
+                            Field::Snapshot(id),
+                        ))
                     })
                     .separator();
                 for (name, symbol, how) in [
@@ -445,7 +487,11 @@ impl Studio {
             .id(("tree-item", id.get()))
             .role(Role::TreeItem)
             .aria_level(depth + 1)
-            .aria_label(format!("{} · {}", node.title, node.details.status.label()))
+            .aria_label(if id == Id::TRASH {
+                format!("Papelera · {}", this.trash.count_label())
+            } else {
+                format!("{} · {}", node.title, node.details.status.label())
+            })
             .aria_selected(active)
             .when(folder, |el| el.aria_expanded(open))
             .test_support()
@@ -479,13 +525,25 @@ impl Studio {
                     .truncate()
                     .child(node.title.clone()),
             )
+            .when(id == Id::TRASH && !node.children.is_empty(), |e| {
+                e.child(
+                    div()
+                        .flex_none()
+                        .px_1p5()
+                        .rounded_md()
+                        .bg(t.primary.opacity(0.10))
+                        .text_size(tiny())
+                        .text_color(t.primary)
+                        .child(number(this.trash.len())),
+                )
+            })
             .when(!folder && node.details.status != Status::Idea, |e| {
                 e.child(status_dot(node.details.status, cx))
             })
             .on_click(move |event, w, cx| {
                 _ = pick.update(cx, |s, cx| {
                     s.select(id, w, cx);
-                    if s.panels(w).drawer.is_some() {
+                    if s.panels(w, cx).drawer.is_some() {
                         s.dismiss_drawer(w, cx);
                     } else if event.click_count() == 1 {
                         s.binder.focus.focus(w, cx);

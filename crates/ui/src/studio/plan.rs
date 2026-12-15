@@ -152,6 +152,9 @@ impl Plan {
 
 impl Studio {
     pub(super) fn mode(&mut self, mode: Mode, w: &mut Window, cx: &mut Context<Self>) {
+        if self.in_trash(cx) {
+            return;
+        }
         if self.plan.mode != mode || self.focus_mode {
             self.plan.transition += 1;
         }

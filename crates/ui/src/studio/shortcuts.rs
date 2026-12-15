@@ -230,7 +230,10 @@ impl Studio {
         });
     }
     pub(super) fn show_versions(&mut self, w: &mut Window, cx: &mut Context<Self>) {
-        if !self.panels(w).right {
+        if self.in_trash(cx) {
+            return;
+        }
+        if !self.panels(w, cx).right {
             self.toggle_panel(Side::Right, w, cx);
             if self.inspector.history {
                 self.read_versions(w, cx);
