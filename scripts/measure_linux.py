@@ -1,0 +1,284 @@
+#!/usr/bin/env python3
+"""Reproducible X11 integration benchmark. Run only in a private Xvfb display.
+
+The process sees a temporary HOME, data directory and synthetic SQLite projects.
+No measurements are taken from a real desktop or a user's manuscripts.
+"""
+import argparse
+import ctypes as c
+import json
+import math
+import os
+from pathlib import Path
+import sqlite3
+import subprocess as sp
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+NOW = time.perf_counter
+W, H = 1440, 900
+
+
+def manuscript(count, width):
+    lexicon = "La noche cubria el puerto mientras los barcos volvian a casa sin luces por el canal".split()
+    words = [str(i) if i % 13 == 0 else lexicon[i % len(lexicon)] for i in range(count)]
+    return "\n".join(" ".join(words[i:i + width]) for i in range(0, count, width))
+
+
+def fixture(path, count, inert_mib=0, long=False):
+    # Version 1 fixture, independent from the UI and production disk adapter.
+    db = sqlite3.connect(path)
+    db.executescript((ROOT / "crates/storage/src/schema.sql").read_text())
+    db.execute("INSERT INTO project VALUES(1,'Muestra',0,?,4)", (count + 4,))
+    sample = manuscript(50_000 if long else 120, 100)
+    for key in range(1, count + 4):
+        folder = key <= 3
+        title = ["", "Manuscrito", "Investigación", "Papelera"][key] if folder else f"Escena {key-3:04}"
+        text = "" if folder else f"{key-3:04} · {sample}"
+        if not folder and count == 1 and not long:
+            text = "Original."
+        node = dict(parent=None if folder else 1, children=list(range(4, count+4)) if key == 1 else [],
+                    folder=folder, title=title, original=None, status=1, label="", synopsis="", notes="",
+                    goal=0, compile=True, words=len(text.split()) - int(" · " in text), characters=len(text))
+        db.execute("INSERT INTO nodes VALUES(?,?)", (key, json.dumps(node)))
+        db.execute("INSERT INTO bodies VALUES(?,?,'[]')", (key, text))
+    if inert_mib:
+        # Dummy payload, never referenced by Lunita. Not attachment support.
+        db.execute("CREATE TABLE unused(payload BLOB)")
+        db.execute("INSERT INTO unused VALUES(zeroblob(?))", (inert_mib * 1024**2,))
+    db.commit()
+    db.close()
+
+
+def proc_memory(pid):
+    def read(name):
+        pairs = (line.split(":", 1) for line in Path(f"/proc/{pid}/{name}").read_text().splitlines())
+        return {k: int(v.split()[0]) / 1024 for k, v in pairs if v.endswith(" kB")}
+    status = read("status")
+    return dict(rss=round(status["VmRSS"], 2), peak=round(status["VmHWM"], 2),
+                pss=round(read("smaps_rollup")["Pss"], 2))
+
+
+def cpu_seconds(pid):
+    fields = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+    return (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
+
+
+def percentiles(values):
+    def p(q):
+        return round(sorted(values)[math.ceil(len(values)*q)-1], 2)
+    return dict(n=len(values), p50_ms=p(.5), p95_ms=p(.95))
+
+
+class Image(c.Structure):
+    _fields_ = [("width", c.c_int), ("height", c.c_int), ("offset", c.c_int),
+                ("format", c.c_int), ("data", c.c_void_p)]
+
+
+class Display:
+    """Read small regions of the test window and send synthetic XTest keystrokes."""
+    def __init__(self):
+        self.x = c.CDLL("libX11.so.6")
+        self.xt = c.CDLL("libXtst.so.6")
+        p, i, u = c.c_void_p, c.c_int, c.c_ulong
+        self.x.XOpenDisplay.restype = p
+        self.x.XGetImage.argtypes = [p, u, i, i, i, i, u, i]
+        self.x.XGetImage.restype = c.POINTER(Image)
+        self.x.XDestroyImage.argtypes = [c.POINTER(Image)]
+        self.x.XFlush.argtypes = [p]
+        self.x.XStringToKeysym.restype = u
+        self.x.XKeysymToKeycode.argtypes = [p, u]
+        self.xt.XTestFakeKeyEvent.argtypes = [p, c.c_uint, i, u]
+        self.handle = self.x.XOpenDisplay(None)
+        if not self.handle:
+            raise RuntimeError("XOpenDisplay failed")
+        self.codes = {}
+        for name in ["Control_L", "v", "z", "s", "q", "a", "x", "Next", "Prior", "Home", "End"]:
+            self.codes[name] = self.x.XKeysymToKeycode(self.handle, self.x.XStringToKeysym(name.encode()))
+
+    def key(self, name, ctrl=True):
+        keys = (["Control_L"] if ctrl else []) + [name]
+        for k in keys:
+            self.xt.XTestFakeKeyEvent(self.handle, self.codes[k], 1, 0)
+        for k in reversed(keys):
+            self.xt.XTestFakeKeyEvent(self.handle, self.codes[k], 0, 0)
+        self.x.XFlush(self.handle)
+
+    def region(self, box):
+        x, y, width, height = box
+        image = self.x.XGetImage(self.handle, self.win, x, y, width, height, -1, 2)
+        # Xvfb 24-bit, little endian, 32 bits per pixel. Sample green channel.
+        try:
+            return c.string_at(image.contents.data, width*height*4)[1::4]
+        finally:
+            self.x.XDestroyImage(image)
+
+    def wait(self, box, test, seconds=7):
+        start = NOW()
+        while NOW()-start < seconds:
+            result = self.region(box)
+            if test(result):
+                return result
+            time.sleep(.001)
+        raise RuntimeError(f"Expected ink change in {box} within {seconds}s")
+
+    def timed_key(self, box, name, ctrl=True):
+        before = self.region(box)
+        start = NOW()
+        self.key(name, ctrl)
+        self.wait(box, lambda pixels: pixels != before and min(pixels) < 150)
+        return (NOW()-start)*1000
+
+
+def locate(display):
+    cmd = ["xdotool", "search", "--onlyvisible", "--name", "Lunita"]
+    stop = NOW()+12
+    while NOW()<stop:
+        output = sp.run(cmd, stdout=sp.PIPE, check=False).stdout.splitlines()
+        if output:
+            break
+        time.sleep(.005)
+    else:
+        raise TimeoutError("Test window failed to appear")
+    display.win = int(output[0])
+    window = str(display.win)
+    sp.run(["xdotool", "windowmove", window, "0", "0", "windowsize", "--sync", window,
+            str(W), str(H), "windowfocus", window, "mousemove", "1", "1"], check=True)
+    # First body glyphs, not chrome or a splash screen.
+    display.wait((400, 271, 160, 39), lambda a: max(a)>245 and a.translate(INK).count(1)>35)
+
+
+INK = bytes(int(i < 160) for i in range(256))
+
+
+def verify(path, expected):
+    deadline = NOW()+7
+    db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    try:
+        while NOW()<deadline:
+            row = db.execute("SELECT text FROM bodies WHERE id=4").fetchone()
+            if row and row[0] == expected:
+                return
+            time.sleep(.01)
+        raise AssertionError(f"Persistence mismatch. Expected {len(expected)} chars, got {len(row[0])}")
+    finally:
+        db.close()
+
+
+def paste(display, path, pid, width, count):
+    text = manuscript(count, width)
+    if count == 50_000:
+        assert len(text)==264_530
+    clipboard = sp.Popen(["xclip", "-quiet", "-selection", "clipboard"], stdin=sp.PIPE,
+                         stdout=sp.DEVNULL, stderr=sp.DEVNULL)
+    try:
+        clipboard.stdin.write(text.encode())
+        clipboard.stdin.close()
+        time.sleep(.15)
+        box = (380, 444, 635, 78)
+        if min(display.region(box)) < 200:
+            raise AssertionError("Paste measurement region is not empty")
+        before = proc_memory(pid)
+        start = NOW()
+        display.key("v")
+        display.wait(box, lambda data: data.translate(INK).count(1)>90, seconds=30)
+        visible = NOW()
+        display.key("s")
+        verify(path, text+"Original.")
+        saved = NOW()
+        time.sleep(.5)
+        after = proc_memory(pid)
+        display.key("z")
+        display.key("s")
+        verify(path, "Original.")
+        return dict(paste_ms=round((visible-start)*1000, 2), verified_ms=round((saved-start)*1000, 2),
+                    before=before, after=after, extra_rss=round(after["rss"]-before["rss"], 2),
+                    exact=True, undo=True)
+    finally:
+        if clipboard.poll() is None:
+            clipboard.terminate()
+        clipboard.wait()
+
+
+def travel(display, pid, count):
+    # Document numbers are part of the first line. Wait for the new body, not a toolbar change.
+    times = []
+    memory = []
+    for _ in range(2):
+        for direction in ["Next", "Prior"]:
+            for _ in range(min(count-1, 100)):
+                times.append(display.timed_key((389, 272, 75, 39), direction))
+                time.sleep(.012)
+        time.sleep(.25)
+        memory.append(proc_memory(pid))
+    return dict(switch=percentiles(times), after_roundtrips=memory)
+
+
+def typing(display, path):
+    samples = []
+    for _ in range(36):
+        samples.append(display.timed_key((385, 269, 615, 42), "x", False))
+        time.sleep(.018)
+    display.key("s")
+    verify(path, "x"*36+"0001 · "+manuscript(50_000, 100))
+    return dict(typing=percentiles(samples), exact=True)
+
+
+def run(binary, case, display, idle, cycle):
+    with tempfile.TemporaryDirectory(prefix="lunita-lab-") as home:
+        folder = Path(home)
+        count = int(case.split("-")[1]) if case.startswith("scenes-") else 1
+        path = folder/"Test.lun"
+        fixture(path, count, inert_mib=64 if case.endswith("-blob") else 0, long=case=="typing")
+        env = dict(os.environ, HOME=home, XDG_DATA_HOME=home, XDG_CONFIG_HOME=home)
+        start = NOW()
+        app = sp.Popen([binary, path], env=env)
+        try:
+            locate(display)
+            record = dict(case=case, cycle=cycle, first_text_ms=round((NOW()-start)*1000, 2))
+            time.sleep(.7)
+            record["settled"] = proc_memory(app.pid)
+            if case.startswith("paste-"):
+                width, total = map(int, case.split("-")[1:])
+                record.update(paste(display, path, app.pid, width, total))
+            elif case=="typing":
+                record.update(typing(display, path))
+            elif case.startswith("scenes-"):
+                if idle > 0:
+                    before = cpu_seconds(app.pid)
+                    begin = NOW()
+                    time.sleep(idle)
+                    record["idle_percent_one_core"] = round(100*(cpu_seconds(app.pid)-before)/(NOW()-begin), 3)
+                    record["idle_seconds"] = idle
+                record.update(travel(display, app.pid, count))
+            display.key("q")
+            if app.wait(timeout=5)!=0:
+                raise RuntimeError(f"App exited with {app.returncode}")
+            return record
+        finally:
+            if app.poll() is None:
+                app.terminate()
+                app.wait(timeout=5)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("executable", type=Path)
+    parser.add_argument("--runs", type=int, default=3)
+    parser.add_argument("--idle", type=int, default=30)
+    parser.add_argument("--cases", nargs="+", default=[
+        "paste-12-50000", "paste-100-50000", "paste-50000-50000",
+        "typing", "scenes-10", "scenes-1000", "scenes-1000-blob",
+    ])
+    args = parser.parse_args()
+    if not os.getenv("LUNITA_PRIVATE_XVFB"):
+        parser.error("Use a private 1440x900 Xvfb and set LUNITA_PRIVATE_XVFB=1")
+    display = Display()
+    for i in range(args.runs):
+        for case in args.cases:
+            print(json.dumps(run(args.executable.resolve(), case, display, args.idle, i+1)), flush=True)
+
+
+if __name__ == "__main__":
+    main()
