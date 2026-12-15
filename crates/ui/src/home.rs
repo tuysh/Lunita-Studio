@@ -337,10 +337,17 @@ impl Desktop {
     pub(super) fn welcome(&mut self, w: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let vp = crate::widgets::content_size(w);
         let width = vp.width / w.rem_size();
-        let height = vp.height / w.rem_size();
+        let chrome = matches!(w.window_decorations(), gpui_kit::Decorations::Client { .. })
+            || cfg!(target_os = "macos");
+        let inset = if chrome {
+            gpui_kit::component::TITLE_BAR_HEIGHT
+        } else {
+            gpui_kit::px(0.)
+        };
+        let height = (vp.height - inset) / w.rem_size();
         let show_art = width >= 48.;
         let art_width = if show_art {
-            (height * 0.69).clamp(width * 0.33, (width * 0.45).min(width - 31.))
+            (vp.height / w.rem_size() * 0.69).clamp(width * 0.33, (width * 0.45).min(width - 31.))
         } else {
             0.
         };
@@ -538,6 +545,7 @@ impl Desktop {
         };
         h_flex()
             .id("welcome")
+            .relative()
             .size_full()
             .items_stretch()
             .bg(t.background)
@@ -576,7 +584,22 @@ impl Desktop {
                         .child(img(art).size_full().object_fit(ObjectFit::Cover)),
                 )
             })
-            .child(div().flex_1().min_w_0().h_full().child(body))
+            .child(div().flex_1().min_w_0().h_full().pt(inset).child(body))
+            .when(chrome, |v| {
+                v.child(
+                    div().absolute().top_0().left_0().w_full().child(
+                        gpui_kit::component::TitleBar::new()
+                            .bg(gpui_kit::transparent_black())
+                            .border_b_0()
+                            .when(!cfg!(target_os = "macos"), |bar| bar.pl_0())
+                            .on_close_window(cx.listener(|s, _, w, _| {
+                                if !s.loading {
+                                    w.remove_window();
+                                }
+                            })),
+                    ),
+                )
+            })
             .into_any_element()
     }
 }

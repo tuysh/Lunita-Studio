@@ -132,24 +132,152 @@ impl Studio {
             .into_any_element()
     }
 
+    fn view_menu(&self, space: f32, panels: Panels, cx: &Context<Self>) -> AnyElement {
+        let owner = cx.weak_entity();
+        let writing = self.plan.mode == Mode::Write;
+        let split = self.split.is_some();
+        let continuous = self.continuous.is_some();
+        let label = match (writing, split, continuous) {
+            (true, true, _) => "Dividida",
+            (true, _, true) => "Continua",
+            _ => "Vista",
+        };
+        Button::new("view")
+            .ghost()
+            .accessibility_label("Vista y paneles")
+            .tooltip("Vista y paneles")
+            .when(space > 38., |b| {
+                b.label(label).child(icon("chevron-down").size_3p5())
+            })
+            .when(space <= 38., |b| b.icon(icon("panels-top-left")))
+            .dropdown_menu(move |mut m, _, _| {
+                let layout =
+                    |label,
+                     symbol,
+                     checked,
+                     action: fn(&mut Self, &mut Window, &mut Context<Self>)| {
+                        let owner = owner.clone();
+                        PopupMenuItem::new(label)
+                            .icon(icon(symbol))
+                            .checked(checked)
+                            .on_click(move |_, w, cx| {
+                                _ = owner.update(cx, |s, cx| action(s, w, cx));
+                            })
+                    };
+                m = m
+                    .scrollable(true)
+                    .check_side(gpui_kit::component::Side::Right)
+                    .label("Editor")
+                    .item(layout(
+                        "Una escena",
+                        "file-text",
+                        writing && !continuous && !split,
+                        |s, w, cx| {
+                            s.split_on_load = false;
+                            s.stop_split(w, cx);
+                            s.stop_continuous(cx);
+                            s.mode(Mode::Write, w, cx);
+                        },
+                    ))
+                    .item(
+                        layout(
+                            "Escritura continua",
+                            "book-open-text",
+                            writing && continuous,
+                            |s, w, cx| {
+                                if s.continuous.is_none() {
+                                    s.toggle_continuous(w, cx);
+                                } else {
+                                    s.mode(Mode::Write, w, cx);
+                                }
+                            },
+                        )
+                        .action(Box::new(super::ToggleContinuous)),
+                    )
+                    .item(
+                        layout(
+                            "Editor dividido",
+                            "columns-2",
+                            writing && split,
+                            |s, w, cx| {
+                                if s.split.is_none() {
+                                    s.toggle_split(w, cx);
+                                } else {
+                                    s.mode(Mode::Write, w, cx);
+                                }
+                            },
+                        )
+                        .action(Box::new(super::ToggleSplit)),
+                    )
+                    .separator()
+                    .item(
+                        layout("Concentración", "focus", false, Self::composition)
+                            .action(Box::new(super::FocusMode)),
+                    )
+                    .separator()
+                    .item(
+                        PopupMenuItem::new("Panel del proyecto")
+                            .icon(icon("panel-left"))
+                            .checked(panels.left)
+                            .action(Box::new(super::ToggleBinder)),
+                    )
+                    .item(
+                        PopupMenuItem::new("Inspector")
+                            .icon(icon("panel-right"))
+                            .checked(panels.right)
+                            .action(Box::new(super::ToggleInspector)),
+                    );
+                if space <= 32. {
+                    m = m.separator().item(
+                        PopupMenuItem::new("Buscar en el proyecto")
+                            .icon(icon("search"))
+                            .action(Box::new(super::QuickSearch)),
+                    );
+                }
+                m
+            })
+            .into_any_element()
+    }
+
     pub(super) fn top(&self, w: &Window, panels: Panels, cx: &Context<Self>) -> AnyElement {
-        let space = content_size(w).width / w.rem_size();
+        let space = title_width(w);
         let t = cx.theme();
         let compact = space < 64.;
         let height = content_size(w).height / w.rem_size();
-        h_flex()
-            .w_full()
-            .h(rems(title_height(height)))
-            .px(rems(if compact { 0.55 } else { 1.1 }))
-            .flex_none()
-            .border_b_1()
+        let bar = gpui_kit::component::TitleBar::new()
+            .bg(t.background)
+            .when(!cfg!(target_os = "macos"), |bar| bar.pl_0())
             .border_color(t.border)
+            .on_close_window(cx.listener(|s, _, w, cx| s.quit(w, cx)));
+        if self.focus_mode {
+            return bar
+                .h(rems(2.85))
+                .border_b_0()
+                .child(div().flex_1())
+                .child(
+                    div().mr_3().child(
+                        Button::new("escape")
+                            .outline()
+                            .icon(icon("minimize"))
+                            .label(self.exit_focus_label())
+                            .accessibility_label("Salir de concentración")
+                            .tooltip("Salir de concentración · Esc")
+                            .on_click(cx.listener(|s, _, w, cx| s.composition(w, cx))),
+                    ),
+                )
+                .into_any_element();
+        }
+        let content = h_flex()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .px(rems(if compact { 0.5 } else { 0.95 }))
             .child(
                 h_flex()
                     .flex_1()
                     .min_w_0()
-                    .gap_2()
-                    .when(space > 34., |v| {
+                    .gap_1()
+                    .when(space > 35., |v| {
                         v.child(
                             Button::new("return-home")
                                 .ghost()
@@ -164,12 +292,21 @@ impl Studio {
                     .when(space > 64., |v| {
                         v.child(
                             div()
-                                .mr_1()
+                                .mx_1()
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_size(rems(1.07))
                                 .child("Lunita"),
                         )
                         .child(rule(cx))
+                    })
+                    .when(space > 25., |v| {
+                        v.child(
+                            tool("binder", "panel-left", self.tip(super::ToggleBinder))
+                                .selected(panels.left)
+                                .on_click(
+                                    cx.listener(|s, _, w, cx| s.toggle_panel(Side::Left, w, cx)),
+                                ),
+                        )
                     })
                     .child(self.project_menu(space, cx)),
             )
@@ -183,44 +320,27 @@ impl Studio {
                     .when(space > 72., |v| {
                         v.child(self.save_status(cx)).child(rule(cx))
                     })
-                    .when(space > 38., |v| {
+                    .when(space > 32., |v| {
                         v.child(
                             tool("search", "search", self.tip(super::QuickSearch)).on_click(
                                 cx.listener(|s, _, w, cx| s.find(super::Scope::Project, w, cx)),
                             ),
                         )
                     })
-                    .when(space > 43., |v| {
+                    .child(self.view_menu(space, panels, cx))
+                    .when(space > 25., |v| {
                         v.child(
-                            tool(
-                                "dark",
-                                if self.prefs.dark { "sun" } else { "moon" },
-                                self.tip(super::ToggleTheme),
-                            )
-                            .on_click(cx.listener(|s, _, _, cx| s.toggle_theme(cx))),
+                            tool("inspector", "panel-right", self.tip(super::ToggleInspector))
+                                .selected(panels.right)
+                                .on_click(
+                                    cx.listener(|s, _, w, cx| s.toggle_panel(Side::Right, w, cx)),
+                                ),
                         )
                     })
-                    .when(space > 36., |v| {
-                        v.child(
-                            tool("focus", "focus", self.tip(super::FocusMode))
-                                .on_click(cx.listener(|s, _, w, cx| s.composition(w, cx))),
-                        )
-                    })
-                    .when(space > 43., |v| v.child(rule(cx)))
-                    .child(
-                        tool("binder", "panel-left", self.tip(super::ToggleBinder))
-                            .selected(panels.left)
-                            .on_click(cx.listener(|s, _, w, cx| s.toggle_panel(Side::Left, w, cx))),
-                    )
-                    .child(
-                        tool("inspector", "panel-right", self.tip(super::ToggleInspector))
-                            .selected(panels.right)
-                            .on_click(
-                                cx.listener(|s, _, w, cx| s.toggle_panel(Side::Right, w, cx)),
-                            ),
-                    )
                     .child(self.quick_prefs(cx)),
-            )
+            );
+        bar.h(rems(title_height(height)))
+            .child(content)
             .into_any_element()
     }
 
@@ -352,28 +472,7 @@ impl Studio {
             })
             .when(width > 27., |v| v.child(rule(cx)).child(self.spacing(cx)))
             .child(div().flex_1())
-            .when(width > 29., |v| {
-                v.child(
-                    h_flex()
-                        .justify_end()
-                        .w(rems(4.125))
-                        .gap_0p5()
-                        .child(
-                            tool(
-                                "continuous",
-                                "book-open-text",
-                                self.tip(super::ToggleContinuous),
-                            )
-                            .selected(self.continuous.is_some())
-                            .on_click(cx.listener(|s, _, w, cx| s.toggle_continuous(w, cx))),
-                        )
-                        .child(
-                            tool("split", "columns-2", self.tip(super::ToggleSplit))
-                                .selected(self.split.is_some())
-                                .on_click(cx.listener(|s, _, w, cx| s.toggle_split(w, cx))),
-                        ),
-                )
-            })
+            .when(width > 44., |v| v.child(div().w(rems(4.125)).flex_none()))
             .into_any_element()
     }
 
@@ -516,15 +615,7 @@ impl Studio {
                 })
                 .child(div().flex_1().min_h_0().child(self.manuscripts(width, cx)))
                 .when(!self.focus_mode && !(short && self.split.is_some()), |v| {
-                    v.child(self.footer(width, content_size(w).width / w.rem_size() <= 72., cx))
-                })
-                .when(self.focus_mode, |v| {
-                    v.child(
-                        div().absolute().right_4().top_4().child(
-                            tool("escape", "minimize", "Salir de concentración · Esc")
-                                .on_click(cx.listener(|s, _, w, cx| s.composition(w, cx))),
-                        ),
-                    )
+                    v.child(self.footer(width, title_width(w) <= 72., cx))
                 })
                 .into_any_element()
         } else {

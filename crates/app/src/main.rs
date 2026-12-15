@@ -42,6 +42,7 @@ fn main() {
         .with_assets(theme::Assets)
         .run(move |cx| {
             gpui_kit::init(cx);
+            gpui_kit::component::set_locale("es");
             theme::load_fonts(cx);
             cx.on_window_closed(|cx, _| {
                 if cx.windows().is_empty() {
@@ -57,7 +58,8 @@ fn main() {
                     size(px(1360.), px(850.)),
                     cx,
                 ))),
-                ..Default::default()
+                window_decorations: Some(gpui_kit::WindowDecorations::Client),
+                ..gpui_kit::component::TitleBar::window_options()
             };
             let window = gpui_kit::open_window(options, cx, move |w, cx| {
                 #[cfg(target_os = "linux")]

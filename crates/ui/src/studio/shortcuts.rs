@@ -200,16 +200,22 @@ pub(crate) fn install(prefs: &mut Preferences, cx: &mut App) {
 }
 
 impl Studio {
-    pub(super) fn tip(&self, action: impl Action) -> String {
+    fn shortcut(&self, action: impl Action) -> (&'static str, String) {
         let entry = ENTRIES
             .iter()
             .find(|e| (e.action)().as_any().type_id() == std::any::Any::type_id(&action))
             .unwrap();
-        format!(
-            "{} · {}",
-            entry.title,
-            text(key(*entry, &self.prefs.shortcuts))
-        )
+        (entry.title, text(key(*entry, &self.prefs.shortcuts)))
+    }
+
+    pub(super) fn tip(&self, action: impl Action) -> String {
+        let (name, key) = self.shortcut(action);
+        format!("{name} · {key}")
+    }
+
+    pub(super) fn exit_focus_label(&self) -> String {
+        let (_, key) = self.shortcut(super::FocusMode);
+        format!("Salir · {key}")
     }
 
     pub(super) fn shortcuts(&self, w: &mut Window, cx: &mut Context<Self>) {

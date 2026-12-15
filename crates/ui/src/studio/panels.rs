@@ -1,7 +1,7 @@
 //! Never squeeze the manuscript between two panels. A requested panel that
 //! cannot fit temporarily covers the page and leaves the saved layout intact.
 use super::Studio;
-use crate::widgets::content_size;
+use crate::widgets::{content_bounds, content_size};
 use gpui_kit::{
     AnyElement, Axis, DragMoveEvent, MouseButton, Window,
     component::{
@@ -173,10 +173,11 @@ impl Studio {
                             return;
                         }
                         let x = ev.event.position.x;
+                        let bounds = content_bounds(w);
                         let width = if side == Side::Left {
-                            x
+                            x - bounds.left()
                         } else {
-                            w.viewport_size().width - x
+                            bounds.right() - x
                         };
                         s.resize_panel(side, width / w.rem_size(), w, cx);
                     }))

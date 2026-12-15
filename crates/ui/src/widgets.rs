@@ -52,7 +52,7 @@ pub fn number(n: usize) -> String {
 }
 
 /// Client-side shadows are outside the usable area on untiled desktops.
-pub fn content_size(w: &gpui_kit::Window) -> gpui_kit::Size<gpui_kit::Pixels> {
+pub fn content_bounds(w: &gpui_kit::Window) -> gpui_kit::Bounds<gpui_kit::Pixels> {
     let pad = gpui_kit::component::window_paddings(w);
     let edge = |v| {
         if v > gpui_kit::px(0.) {
@@ -62,10 +62,27 @@ pub fn content_size(w: &gpui_kit::Window) -> gpui_kit::Size<gpui_kit::Pixels> {
         }
     };
     let size = w.viewport_size();
-    gpui_kit::size(
-        size.width - edge(pad.left) - edge(pad.right),
-        size.height - edge(pad.top) - edge(pad.bottom),
+    gpui_kit::Bounds::new(
+        gpui_kit::point(edge(pad.left), edge(pad.top)),
+        gpui_kit::size(
+            size.width - edge(pad.left) - edge(pad.right),
+            size.height - edge(pad.top) - edge(pad.bottom),
+        ),
     )
+}
+
+pub fn content_size(w: &gpui_kit::Window) -> gpui_kit::Size<gpui_kit::Pixels> {
+    content_bounds(w).size
+}
+
+/// Allow for the three desktop controls, even if a tiling WM provides fewer.
+pub fn title_width(w: &gpui_kit::Window) -> f32 {
+    let controls = if matches!(w.window_decorations(), gpui_kit::Decorations::Client { .. }) {
+        gpui_kit::component::TITLE_BAR_HEIGHT * 3.
+    } else {
+        gpui_kit::px(0.)
+    };
+    (content_size(w).width - controls) / w.rem_size()
 }
 
 pub fn title_height(height: f32) -> f32 {

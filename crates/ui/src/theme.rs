@@ -45,6 +45,7 @@ icon_assets!(
         ListIndentIncrease,
         Lock,
         LockOpen,
+        PanelsTopLeft,
         PenLine,
         Pencil,
         Save,

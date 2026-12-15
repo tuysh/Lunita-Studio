@@ -305,6 +305,11 @@ impl Studio {
         .detach();
         cx.notify();
     }
+    fn quit(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        if self.should_close(w, cx) {
+            w.remove_window();
+        }
+    }
     pub(super) fn should_close(&mut self, w: &mut Window, cx: &mut Context<Self>) -> bool {
         if self.files.active {
             self.notice = Some("Espera a que se complete la operación antes de cerrar.".into());
@@ -519,17 +524,13 @@ impl Render for Studio {
                 cx.notify();
             }))
             .on_action(cx.listener(|s, _: &Save, w, cx| s.save(w, cx)))
-            .on_action(cx.listener(|s, _: &Quit, w, cx| {
-                if s.should_close(w, cx) {
-                    w.remove_window();
-                }
-            }))
+            .on_action(cx.listener(|s, _: &Quit, w, cx| s.quit(w, cx)))
             .on_action(cx.listener(|s, _: &NextScene, w, cx| s.adjacent(true, w, cx)))
             .on_action(cx.listener(|s, _: &PreviousScene, w, cx| s.adjacent(false, w, cx)))
             .on_action(cx.listener(|s, _: &ToggleTheme, _, cx| s.toggle_theme(cx)))
             .on_action(cx.listener(|s, _: &FocusMode, w, cx| s.composition(w, cx)))
+            .child(self.top(w, panels, cx))
             .when_some(self.banner(cx), |v, b| v.child(b))
-            .when(!self.focus_mode, |v| v.child(self.top(w, panels, cx)))
             .child(self.content(w, panels, cx))
     }
 }

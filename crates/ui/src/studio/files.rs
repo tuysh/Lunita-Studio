@@ -625,6 +625,12 @@ impl Studio {
                     .item(op("Importar manuscrito…", "file-input", Operation::Import))
                     .item(op("Guardar una copia…", "copy", Operation::Copy))
                     .item(op("Compilar manuscrito…", "book-up", Operation::Compile))
+                    .separator()
+                    .item(
+                        PopupMenuItem::new("Salir de Lunita")
+                            .icon(icon("x"))
+                            .action(Box::new(super::Quit)),
+                    )
             })
             .into_any_element()
     }

@@ -1,9 +1,24 @@
 //! Through the production composition boundary: a real file and native UI events.
-use gpui_kit::{AppContext, Context, TestAppContext, base::Root, px, size, test::TestWindowExt};
+use gpui_kit::{
+    AppContext, Context, TestAppContext,
+    base::Root,
+    px, size,
+    test::{TestQueryExt, TestWindowExt},
+};
 use lunita_application::Library;
 use lunita_storage::LocalLibrary;
 use lunita_ui::Desktop;
 use std::sync::Arc;
+
+fn select_view(w: &mut gpui_kit::Window, cx: &mut gpui_kit::App, label: &str) {
+    w.click("view", cx);
+    w.render_frame(cx);
+    let choice = w.find_by_label(label);
+    assert!(choice.visible());
+    w.within("popup-menu")
+        .click(choice.path().last().unwrap().clone(), cx);
+    w.render_frame(cx);
+}
 
 #[gpui_kit::test]
 fn switch_views_split_and_return_from_focus(cx: &mut TestAppContext) {
@@ -22,26 +37,36 @@ fn switch_views_split_and_return_from_focus(cx: &mut TestAppContext) {
     cx.run_until_parked();
     cx.update_window(window.into(), |_, w, cx| {
         w.render_frame(cx);
-        assert!(w.find("split").visible());
+        assert!(w.find("bold").visible());
         assert!(w.find("binder").visible());
         w.input("Vera", cx);
         w.press("ctrl-2", cx);
-        assert!(w.try_find("split").is_none());
+        assert!(w.try_find("bold").is_none());
         assert!(w.find("edit").visible());
         w.press("ctrl-shift-down", cx);
         w.press("ctrl-3", cx);
         w.press("ctrl-z", cx);
         w.press("ctrl-1", cx);
-        assert!(w.find("split").visible());
-        w.click("split", cx);
+        assert!(w.find("bold").visible());
+        select_view(w, cx, "Editor dividido");
         assert_eq!(w.find_all("lock").len(), 2);
-        w.press("f11", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        select_view(w, cx, "Concentración");
         assert!(w.find("escape").visible());
         assert!(w.try_find("binder").is_none());
         w.press("escape", cx);
         assert!(w.find("binder").visible());
         assert_eq!(w.find_all("lock").len(), 2);
-        w.click("split", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        select_view(w, cx, "Una escena");
         assert!(w.try_find("lock").is_none());
         w.press("ctrl-k", cx);
     })
@@ -82,7 +107,7 @@ fn welcome_does_not_create_a_demo_until_requested_and_can_return(cx: &mut TestAp
     cx.run_until_parked();
     cx.update_window(window.into(), |_, w, cx| {
         w.render_frame(cx);
-        assert!(w.find("split").visible());
+        assert!(w.find("bold").visible());
         assert!(data.join("La última marea.lun").is_file());
         w.press("ctrl-a", cx);
         w.input("Versión inicial", cx);
@@ -199,13 +224,13 @@ fn keyboard_shortcut_remap_preserves_the_other_actions(cx: &mut TestAppContext) 
     cx.update_window(window.into(), |_, w, cx| {
         w.render_frame(cx);
         w.press("ctrl-2", cx);
-        assert!(w.find("split").visible());
+        assert!(w.find("bold").visible());
         assert!(w.focused(cx).is_some());
 
         w.press("f10", cx);
         assert!(w.find("edit").visible());
         w.press("ctrl-1", cx);
-        assert!(w.find("split").visible());
+        assert!(w.find("bold").visible());
         w.press("f9", cx);
         assert!(w.find("history").visible());
         w.press("f1", cx);
@@ -241,7 +266,7 @@ fn continuous_prose_keeps_edits_cursors_and_undo_inside_each_scene(cx: &mut Test
     cx.run_until_parked();
     cx.update_window(window.into(), |_, w, cx| {
         w.render_frame(cx);
-        w.click("continuous", cx);
+        select_view(w, cx, "Escritura continua");
         w.press("ctrl-end", cx);
     })
     .unwrap();
@@ -274,7 +299,7 @@ fn continuous_prose_keeps_edits_cursors_and_undo_inside_each_scene(cx: &mut Test
         w.press("ctrl-1", cx);
         w.input("¡", cx);
         w.press("f5", cx);
-        w.click("split", cx);
+        select_view(w, cx, "Editor dividido");
         assert_eq!(w.find_all("lock").len(), 2);
         w.press("f5", cx);
         assert!(w.try_find("lock").is_none());
@@ -292,7 +317,6 @@ fn continuous_prose_keeps_edits_cursors_and_undo_inside_each_scene(cx: &mut Test
 fn smallest_window_at_double_scale_keeps_primary_actions_and_selected_card_visible(
     cx: &mut TestAppContext,
 ) {
-    use gpui_kit::test::TestQueryExt;
     use lunita_application::Preferences;
 
     let folder = tempfile::tempdir().unwrap();
@@ -352,7 +376,6 @@ fn smallest_window_at_double_scale_keeps_primary_actions_and_selected_card_visib
 
 #[gpui_kit::test]
 fn plan_selection_can_replace_unloaded_text_split_and_capture_versions(cx: &mut TestAppContext) {
-    use gpui_kit::test::TestQueryExt;
     use std::time::Duration;
 
     let folder = tempfile::tempdir().unwrap();
@@ -412,7 +435,7 @@ fn plan_selection_can_replace_unloaded_text_split_and_capture_versions(cx: &mut 
     cx.run_until_parked();
     cx.update_window(window.into(), |_, w, cx| {
         w.render_frame(cx);
-        assert!(w.find("split").visible());
+        assert!(w.find("bold").visible());
         w.press("ctrl-3", cx);
         w.press("down", cx);
         assert_eq!(
@@ -558,7 +581,7 @@ fn selection_counts_follow_the_active_pane_and_ignore_stale_results(cx: &mut Tes
             w.find("selection-stats").label(),
             Some("Selección, 6\u{202f}000 de 6\u{202f}000 palabras · 22\u{202f}001 caracteres")
         );
-        w.click("split", cx);
+        select_view(w, cx, "Editor dividido");
         w.press("ctrl-home", cx);
         w.press("shift-right", cx);
         assert_eq!(
@@ -582,4 +605,72 @@ fn selection_counts_follow_the_active_pane_and_ignore_stale_results(cx: &mut Tes
         assert!(w.try_find("selection-stats").is_none());
     })
     .unwrap();
+}
+
+#[cfg(target_os = "linux")]
+#[gpui_kit::test]
+fn client_controls_close_after_the_last_pending_edit(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let library = Arc::new(LocalLibrary::new(
+        dir.path().join("config"),
+        dir.path().join("data"),
+        dir.path().into(),
+    ));
+    let reader = Arc::clone(&library);
+    cx.update(gpui_kit::init);
+    let window = cx.open_window(size(px(1280.), px(850.)), |w, cx: &mut Context<Root>| {
+        let desktop = Desktop::open(library, None, w, cx);
+        Root::new(desktop, w, cx)
+    });
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        assert!(
+            w.try_find("close").is_none(),
+            "server draws its own controls"
+        );
+    })
+    .unwrap();
+    cx.simulate_window_decorations_change(
+        window.into(),
+        gpui_kit::Decorations::Client {
+            tiling: gpui_kit::Tiling::default(),
+        },
+    );
+    cx.update_window(window.into(), |_, w, cx| {
+        w.refresh();
+        w.render_frame(cx);
+        for name in ["close", "minimize", "maximize"] {
+            assert!(w.find(name).visible());
+        }
+        w.click("new-story", cx);
+        assert!(w.find("close").visible());
+        w.press("escape", cx);
+        w.click("example", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        assert!(w.find("close").visible());
+        w.press("f11", cx);
+        w.click("escape", cx);
+        assert!(w.find("view").visible());
+        w.press("ctrl-a", cx);
+        w.input("La luz sigue encendida.", cx);
+        w.press("ctrl-s", cx);
+        w.input(" Incluso al cerrar.", cx);
+        w.press("f11", cx);
+        w.click("close", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    assert!(cx.windows().is_empty());
+    // Drop window-owned entities and let the repository worker release its file.
+    cx.update(|_| {});
+    cx.run_until_parked();
+    assert_eq!(
+        reader.example().unwrap().body.text(),
+        "La luz sigue encendida. Incluso al cerrar."
+    );
 }
