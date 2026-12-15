@@ -1,4 +1,6 @@
 //! Input use cases and output ports. There is no GPUI or SQLite dependency here.
+mod plain;
+pub use plain::normalize_newlines;
 mod ports;
 mod workspace;
 

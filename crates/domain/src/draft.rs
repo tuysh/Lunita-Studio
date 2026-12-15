@@ -1,4 +1,4 @@
-use crate::{Document, Mark, Style};
+use crate::{Document, InvalidSpan, Mark, Span, Style};
 use std::{collections::VecDeque, ops::Range};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -214,22 +214,32 @@ impl Draft {
 
     /// One paste, newline or selection replacement is always one undo step.
     pub fn insert(&mut self, text: &str, typing: bool) {
+        let len = text.chars().count();
+        self.insert_parts(text, typing, len, self.style().cover(len));
+    }
+
+    /// Paste a rich fragment from another scene in a single undo step.
+    /// Reject bad metadata before touching the selection or history.
+    pub fn paste_formatted(&mut self, text: &str, spans: Vec<Span>) -> Result<(), InvalidSpan> {
+        let len = text.chars().count();
+        Document::validate(len, &spans)?;
+        self.insert_parts(text, false, len, spans);
+        self.current.pending = None;
+        Ok(())
+    }
+
+    fn insert_parts(&mut self, text: &str, typing: bool, len: usize, spans: Vec<Span>) {
         let selection = self.selection().range();
         if selection.is_empty() && text.is_empty() {
             return;
         }
-        let style = self.style();
         let cost = self.body().byte(selection.end) - self.body().byte(selection.start) + text.len();
         let join = typing
             && selection.is_empty()
             && text.len() <= 4
             && !text.chars().any(char::is_whitespace);
-        self.checkpoint(
-            cost,
-            join,
-            Some(Splice::new(selection.clone(), text.chars().count())),
-        );
-        let end = self.current.body.replace(selection, text, style);
+        self.checkpoint(cost, join, Some(Splice::new(selection.clone(), len)));
+        let end = self.current.body.replace_parts(selection, text, len, spans);
         self.current.selected = Selection::caret(end);
     }
 

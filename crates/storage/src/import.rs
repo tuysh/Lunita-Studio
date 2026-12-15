@@ -26,11 +26,8 @@ pub(crate) fn read(source: &Path) -> Result<WriteBatch> {
             super::rtf::read(&fs::read(source).map_err(disk)?)?
         } else {
             let text = fs::read_to_string(source).map_err(disk)?;
-            let text = text
-                .trim_start_matches('\u{feff}')
-                .replace("\r\n", "\n")
-                .replace('\r', "\n");
-            Document::from(text.as_str())
+            let text = lunita_application::normalize_newlines(text);
+            Document::from(text.trim_start_matches('\u{feff}'))
         };
         let mut p = Project::new(title)?;
         let active = p.add(Id::MANUSCRIPT, Kind::Text, title)?;

@@ -182,3 +182,36 @@ fn independent_cursor_tracks_typing_formatting_undo_and_redo() {
     d.undo();
     assert_eq!(d.last_splice().unwrap().map(10), 8);
 }
+
+#[test]
+fn rich_paste_validates_before_editing_and_preserves_adjacent_styles() {
+    let mut draft = Draft::new(Document::from("La casa roja"));
+    draft.select(Selection {
+        anchor: 8,
+        head: 12,
+    });
+    draft.toggle(Mark::Bold);
+    let range = Selection { anchor: 7, head: 3 };
+    draft.select(range);
+    let style = Style::default().with(Mark::Italic, true);
+    let revision = draft.revision();
+    assert!(
+        draft
+            .paste_formatted("a", vec![Span::new(0..2, style)])
+            .is_err()
+    );
+    assert_eq!(draft.revision(), revision);
+    assert_eq!(draft.selection(), range);
+    draft
+        .paste_formatted("luna 🌙", vec![Span::new(0..4, style)])
+        .unwrap();
+    assert_eq!(draft.body().text(), "La luna 🌙 roja");
+    assert!(draft.body().style_at(5).has(Mark::Italic));
+    assert_eq!(draft.body().style_at(8), Style::default());
+    assert!(draft.body().style_at(10).has(Mark::Bold));
+    draft.undo();
+    assert_eq!(draft.body().text(), "La casa roja");
+    assert_eq!(draft.selection(), range);
+    draft.redo();
+    assert_eq!(draft.body().text(), "La luna 🌙 roja");
+}

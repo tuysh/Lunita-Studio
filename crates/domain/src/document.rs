@@ -24,6 +24,13 @@ impl Style {
     pub fn from_bits(bits: u8) -> Result<Self, InvalidSpan> {
         (bits & !31 == 0).then_some(Self(bits)).ok_or(InvalidSpan)
     }
+    pub(crate) fn cover(self, len: usize) -> Vec<Span> {
+        if len == 0 || self == Self::default() {
+            Vec::new()
+        } else {
+            vec![Span::new(0..len, self)]
+        }
+    }
     pub fn bits(self) -> u8 {
         self.0
     }
@@ -104,17 +111,24 @@ impl From<&str> for Document {
 impl Document {
     pub fn from_parts(text: &str, spans: Vec<Span>) -> Result<Self, InvalidSpan> {
         let mut doc = Self::from(text);
+        Self::validate(doc.len(), &spans)?;
         let mut normalized = Vec::with_capacity(spans.len());
-        let mut pos = 0;
         for span in spans {
-            if span.range.is_empty() || span.range.start < pos || span.range.end > doc.len() {
-                return Err(InvalidSpan);
-            }
-            pos = span.range.end;
             push(&mut normalized, span.range, span.style);
         }
         doc.spans = Arc::new(normalized);
         Ok(doc)
+    }
+
+    pub(crate) fn validate(len: usize, spans: &[Span]) -> Result<(), InvalidSpan> {
+        let mut pos = 0;
+        for span in spans {
+            if span.range.is_empty() || span.range.start < pos || span.range.end > len {
+                return Err(InvalidSpan);
+            }
+            pos = span.range.end;
+        }
+        Ok(())
     }
 
     pub fn len(&self) -> usize {
@@ -323,8 +337,20 @@ impl Document {
         self.spans = Arc::new(spans);
     }
 
-    /// Only starts inside the edited interval and the very next character can change.
     pub(crate) fn replace(&mut self, range: Range<usize>, text: &str, style: Style) -> usize {
+        let len = text.chars().count();
+        self.replace_parts(range, text, len, style.cover(len))
+    }
+
+    /// Spans are relative to the incoming text. Only word starts inside
+    /// this interval and the very next character can change.
+    pub(crate) fn replace_parts(
+        &mut self,
+        range: Range<usize>,
+        text: &str,
+        len: usize,
+        mut spans: Vec<Span>,
+    ) -> usize {
         let start = range.start;
         let left = start != 0 && word(self.rope.char(start - 1));
         let right = self.rope.get_char(range.end);
@@ -335,8 +361,11 @@ impl Document {
             self.rope.remove(range.clone());
         }
         self.rope.insert(start, text);
-        let len = text.chars().count();
-        self.splice_styles(range, len, vec![Span::new(start..start + len, style)]);
+        for span in &mut spans {
+            span.range.start += start;
+            span.range.end += start;
+        }
+        self.splice_styles(range, len, spans);
         start + len
     }
 

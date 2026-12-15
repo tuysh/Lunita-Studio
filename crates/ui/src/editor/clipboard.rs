@@ -1,0 +1,88 @@
+//! The OS always gets plain text. GPUI can also return our private style
+//! metadata if the clipboard still belongs to this process.
+use gpui_kit::{ClipboardEntry, ClipboardItem};
+use lunita_application::normalize_newlines;
+use lunita_domain::{Document, Span, Style};
+use std::ops::Range;
+
+const FORMAT: &str = "lunita/styles/1";
+type Marks = Vec<(usize, usize, u8)>;
+
+pub(super) fn copy(doc: &Document, range: Range<usize>) -> ClipboardItem {
+    let text = doc.slice(range.clone());
+    let runs = doc.spans();
+    let index = runs.partition_point(|span| span.range().end <= range.start);
+    let marks = runs[index..]
+        .iter()
+        .take_while(|s| s.range().start < range.end)
+        .map(|s| {
+            (
+                s.range().start.saturating_sub(range.start),
+                s.range().end.min(range.end) - range.start,
+                s.style().bits(),
+            )
+        })
+        .collect::<Marks>();
+    if marks.is_empty() {
+        ClipboardItem::new_string(text)
+    } else {
+        ClipboardItem::new_string_with_json_metadata(text, (FORMAT, marks))
+    }
+}
+
+pub(super) fn paste(mut item: ClipboardItem, plain: bool) -> Option<(String, Option<Vec<Span>>)> {
+    let styled = !plain && item.metadata().is_some();
+    if matches!(item.entries(), [ClipboardEntry::String(_)])
+        && let ClipboardEntry::String(entry) = item.entries.pop()?
+    {
+        if entry.text().is_empty() {
+            return None;
+        }
+        let marks = if !styled || entry.text().contains('\r') {
+            None
+        } else {
+            entry
+                .metadata_json::<(String, Marks)>()
+                .filter(|(format, _)| format == FORMAT)
+                .and_then(|(_, marks)| {
+                    marks
+                        .into_iter()
+                        .map(|(start, end, bits)| {
+                            Some(Span::new(start..end, Style::from_bits(bits).ok()?))
+                        })
+                        .collect::<Option<Vec<_>>>()
+                })
+        };
+        return Some((normalize_newlines(entry.into_text()), marks));
+    }
+    item.text().map(|s| (normalize_newlines(s), None))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lunita_domain::Mark;
+
+    #[test]
+    fn owned_text_is_reused_when_pasting() {
+        let text = "Horizonte 🌌\r\n".repeat(100_000);
+        let ptr = text.as_ptr();
+        let (plain, marks) = paste(ClipboardItem::new_string(text), false).unwrap();
+        assert_eq!(plain.as_ptr(), ptr);
+        assert!(plain.ends_with("🌌\n"));
+        assert!(marks.is_none());
+    }
+
+    #[test]
+    fn clipped_styles_are_relative_and_plain_paste_discards_them() {
+        let mut doc = Document::from("La noche cae");
+        doc.format(0..7, Mark::Italic, true);
+        doc.format(9..12, Mark::Bold, true);
+        let clip = copy(&doc, 3..10);
+        assert_eq!(clip.text().unwrap(), "noche c");
+        assert!(paste(clip.clone(), true).unwrap().1.is_none());
+        let marks = paste(clip, false).unwrap().1.unwrap();
+        assert_eq!(marks[0].range(), 0..4);
+        assert_eq!(marks[1].range(), 6..7);
+    }
+}

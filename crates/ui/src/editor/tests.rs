@@ -52,6 +52,30 @@ fn keyboard_clipboard_and_marked_ranges(cx: &mut TestAppContext) {
         w.input("👩🏽‍🚀", cx);
         w.press("backspace", cx);
         assert_eq!(body(cx), "La niña ");
+
+        w.press("ctrl-a", cx);
+        w.press("ctrl-b", cx);
+        w.press("ctrl-c", cx);
+        w.press("ctrl-end", cx);
+        w.press("ctrl-b", cx);
+        w.input("y ", cx);
+        w.press("ctrl-v", cx);
+        assert_eq!(body(cx), "La niña y La niña ");
+        let bold = |cx: &App| {
+            editor
+                .read(cx)
+                .snapshot(cx)
+                .unwrap()
+                .0
+                .style_at(12)
+                .has(Mark::Bold)
+        };
+        assert!(bold(cx));
+        w.press("ctrl-z", cx);
+        assert_eq!(body(cx), "La niña y ");
+        w.press("ctrl-shift-v", cx);
+        assert_eq!(body(cx), "La niña y La niña ");
+        assert!(!bold(cx));
     })
     .unwrap();
 }

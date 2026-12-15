@@ -73,6 +73,7 @@ const FIXED: &[(&str, &str)] = &[
     ("Negrita", "Ctrl+B"),
     ("Cursiva", "Ctrl+I"),
     ("Subrayado", "Ctrl+U"),
+    ("Pegar sin formato", "Ctrl+Mayús+V"),
     ("Aumentar o reducir letra", "Ctrl++  /  Ctrl+−"),
     ("Tamaño original", "Ctrl+0"),
     ("Renombrar en el árbol", "F2"),

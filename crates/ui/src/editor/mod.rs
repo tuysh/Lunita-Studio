@@ -1,4 +1,5 @@
 //! Manuscript input, independent viewport state and native text service bridge.
+mod clipboard;
 mod continuous;
 pub(crate) use continuous::Landing;
 use continuous::Sequence;
@@ -24,6 +25,7 @@ pub(crate) enum Command {
     Cut,
     Copy,
     Paste,
+    PastePlain,
     SelectAll,
 }
 
@@ -248,7 +250,6 @@ impl Editor {
     }
 
     pub fn command(&mut self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
-        use gpui_kit::ClipboardItem;
         self.focus.focus(window, cx);
         if self.locked && !matches!(command, Command::SelectAll | Command::Copy) {
             return;
@@ -261,19 +262,30 @@ impl Editor {
             Command::Cut | Command::Copy => {
                 let (doc, s) = self.snapshot(cx).unwrap();
                 if !s.is_empty() {
-                    cx.write_to_clipboard(ClipboardItem::new_string(doc.slice(s.range())));
+                    cx.write_to_clipboard(clipboard::copy(&doc, s.range()));
                     if matches!(command, Command::Cut) {
                         self.insert("", window, cx);
                     }
                 }
             }
-            Command::Paste => {
-                if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
-                    if text.contains('\r') {
-                        self.insert(&text.replace("\r\n", "\n").replace('\r', "\n"), window, cx);
-                    } else {
-                        self.insert(&text, window, cx);
-                    }
+            Command::Paste | Command::PastePlain => {
+                let plain = matches!(command, Command::PastePlain);
+                if let Some((text, marks)) = cx
+                    .read_from_clipboard()
+                    .and_then(|item| clipboard::paste(item, plain))
+                {
+                    self.change(
+                        |d| {
+                            if let Some(marks) = marks
+                                && d.paste_formatted(&text, marks).is_ok()
+                            {
+                                return;
+                            }
+                            d.insert(&text, false);
+                        },
+                        window,
+                        cx,
+                    );
                 }
             }
             Command::Undo => self.change(Draft::undo, window, cx),
@@ -390,6 +402,7 @@ impl Editor {
                 "a" => Some(Command::SelectAll),
                 "x" => Some(Command::Cut),
                 "c" => Some(Command::Copy),
+                "v" if m.shift => Some(Command::PastePlain),
                 "v" => Some(Command::Paste),
                 "z" if !m.shift => Some(Command::Undo),
                 "y" | "z" => Some(Command::Redo),
