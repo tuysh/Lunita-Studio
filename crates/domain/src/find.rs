@@ -60,6 +60,76 @@ impl Pattern {
             })
     }
 }
+/// Optional search modes share one compiled expression across the entire
+/// search. Plain queries retain the streaming KMP path on the rope.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct SearchOptions {
+    pub case_sensitive: bool,
+    pub whole_word: bool,
+    pub regex: bool,
+}
+
+pub enum Query {
+    Literal(Pattern),
+    Expression {
+        expression: regex::Regex,
+        captures: bool,
+    },
+}
+
+impl Query {
+    pub fn literal(term: &str) -> Self {
+        Self::Literal(Pattern::new(term))
+    }
+
+    pub fn compile(term: &str, options: SearchOptions) -> Result<Self, String> {
+        if term.is_empty() || options == SearchOptions::default() {
+            return Ok(Self::literal(term));
+        }
+        let mut source = if options.regex {
+            term.to_owned()
+        } else {
+            regex::escape(term)
+        };
+        if options.whole_word {
+            // Unicode half-boundaries also admit punctuation at either end
+            // of a query, and keep a combining accent with its base letter.
+            source = format!(r"\b{{start-half}}(?:{source})\b{{end-half}}");
+        }
+        let expression = regex::RegexBuilder::new(&source)
+            .case_insensitive(!options.case_sensitive)
+            .multi_line(true)
+            .size_limit(2 * 1024 * 1024)
+            .dfa_size_limit(2 * 1024 * 1024)
+            .build()
+            .map_err(|e| match e {
+                regex::Error::CompiledTooBig(_) => {
+                    "La búsqueda es demasiado compleja. Prueba un patrón más corto.".to_owned()
+                }
+                _ => "Expresión regular no válida. Revisa los paréntesis, corchetes y escapes."
+                    .to_owned(),
+            })?;
+        Ok(Self::Expression {
+            expression,
+            captures: options.regex,
+        })
+    }
+
+    pub fn is_empty(&self) -> bool {
+        matches!(self, Self::Literal(p) if p.is_empty())
+    }
+
+    pub fn find(&self, text: &str) -> Option<Range<usize>> {
+        let expression = match self {
+            Self::Literal(literal) => return literal.find(text),
+            Self::Expression { expression, .. } => expression,
+        };
+        let m = expression.find_iter(text).find(|m| !m.is_empty())?;
+        let start = text[..m.start()].chars().count();
+        Some(start..start + m.as_str().chars().count())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::Pattern;

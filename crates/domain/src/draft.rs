@@ -1,4 +1,4 @@
-use crate::{Document, InvalidSpan, Mark, Span, Style};
+use crate::{Document, InvalidSpan, Mark, Replacement, Span, Style};
 use std::{collections::VecDeque, ops::Range};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -290,6 +290,26 @@ impl Draft {
             .replace(start..head.max(to), "", Style::default());
         self.current.selected = Selection::caret(start);
         self.current.pending = None;
+    }
+
+    /// Accept a prepared replacement only against its original text and styles.
+    /// Skip the undo step if the spelling was already exact.
+    pub fn apply_replacement(&mut self, edit: Replacement) -> bool {
+        if !self.body().same_source(&edit.before) {
+            return false;
+        }
+        if edit.changed {
+            let cost = edit.before.byte(edit.replaced.end) - edit.before.byte(edit.replaced.start)
+                + (edit.after.byte(edit.replaced.start + edit.inserted)
+                    - edit.after.byte(edit.replaced.start));
+            self.checkpoint(cost, false, Some(Splice::new(edit.replaced, edit.inserted)));
+            self.current = State {
+                body: edit.after,
+                selected: Selection::caret(edit.caret),
+                pending: None,
+            };
+        }
+        true
     }
 
     pub fn restore(&mut self, body: Document) {

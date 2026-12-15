@@ -2,9 +2,12 @@
 mod document;
 mod draft;
 mod find;
-pub use find::Pattern;
+pub use find::{Pattern, Query, SearchOptions};
 
-pub use document::{Document, InvalidSpan, Mark, PassageChange, Span, Style, TextChanges};
+pub use document::{
+    Document, InvalidSpan, Mark, PassageChange, ReplaceError, Replacement, Replacements, Span,
+    Style, TextChanges,
+};
 pub use draft::{Draft, Selection, Splice};
 
 mod project;

@@ -1,6 +1,8 @@
 //! Positions are Unicode scalar offsets. Only the platform boundary uses UTF-16.
 mod changes;
+mod replacements;
 pub use changes::{PassageChange, TextChanges};
+pub use replacements::{ReplaceError, Replacement, Replacements};
 use ropey::Rope;
 use std::{ops::Range, sync::Arc};
 use unicode_segmentation::{GraphemeCursor, GraphemeIncomplete};
