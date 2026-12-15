@@ -342,9 +342,10 @@ impl Studio {
                     .min_w_0()
                     .gap_1()
                     .justify_end()
-                    .when(space > 72., |v| {
-                        v.child(self.save_status(cx)).child(rule(cx))
-                    })
+                    .when(
+                        space > 72. && !matches!(self.book.read(cx).state(), SaveState::Error(_)),
+                        |v| v.child(self.save_status(cx)).child(rule(cx)),
+                    )
                     .when(space > 32., |v| {
                         v.child(
                             tool("search", "search", self.tip(super::QuickSearch)).on_click(
@@ -501,7 +502,7 @@ impl Studio {
             .into_any_element()
     }
 
-    pub(super) fn save_status(&self, cx: &Context<Self>) -> Button {
+    fn save_status(&self, cx: &Context<Self>) -> Button {
         let (symbol, label) = match self.book.read(cx).state() {
             SaveState::Saved if self.files.active => ("clock", "Procesando…"),
             SaveState::Saved => ("check-check", "Guardado"),
@@ -626,7 +627,10 @@ impl Studio {
                     })
                     .into_any_element()
             })
-            .when(small && room > 21., |v| v.child(self.save_status(cx)))
+            .when(
+                small && room > 21. && !matches!(b.state(), SaveState::Error(_)),
+                |v| v.child(self.save_status(cx)),
+            )
             .when(room > 30., |v| {
                 v.child(
                     tool("smaller", "minus", "Reducir letra · Ctrl+−")

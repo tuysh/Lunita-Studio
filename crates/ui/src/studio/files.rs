@@ -3,9 +3,9 @@
 use super::{Studio, forms::Field};
 use crate::widgets::*;
 use gpui_kit::{
-    AnyElement, App, Entity, FontWeight, PathPromptOptions, Window,
+    AnyElement, App, Entity, FontWeight, PathPromptOptions, Role, TestSupportExt as _, Window,
     component::{
-        ActiveTheme, Selectable, WindowExt,
+        ActiveTheme, Disableable, Selectable, Sizable, WindowExt,
         button::{Button, ButtonVariants},
         dialog::{DialogAction, DialogClose, DialogFooter},
         h_flex,
@@ -525,7 +525,11 @@ impl Studio {
                     }
                     Err(err) => {
                         s.files.active = false;
-                        s.notice = Some(err.to_string());
+                        s.notice = Some(if copy {
+                            format!("No se guardó la copia. {err}")
+                        } else {
+                            err.to_string()
+                        });
                     }
                 }
                 cx.notify();
@@ -641,47 +645,95 @@ impl Studio {
             .into_any_element()
     }
 
-    pub(super) fn banner(&self, cx: &Context<Self>) -> Option<AnyElement> {
-        let saving_error = matches!(self.book.read(cx).state(), SaveState::Error(_));
-        let (msg, color) = match self.book.read(cx).state() {
-            SaveState::Error(e) => (format!("No se pudo guardar. {e}"), cx.theme().danger),
-            _ if self.notice.is_some() => (self.notice.clone().unwrap(), cx.theme().danger),
-            _ => return None,
+    pub(super) fn banner(&self, w: &Window, cx: &Context<Self>) -> Option<AnyElement> {
+        let error = match self.book.read(cx).state() {
+            SaveState::Error(message) => Some(message.to_owned()),
+            _ => None,
+        };
+        if error.is_none() && self.notice.is_none() {
+            return None;
+        }
+
+        // A failed rescue must stay visible alongside the original save error.
+        // Dismissing the secondary notice never dismisses the pending changes.
+        let compact = content_size(w).width < w.rem_size() * 46.;
+        let color = cx.theme().danger;
+        let line = |id: &'static str, message: String| {
+            div()
+                .id(id)
+                .role(Role::Alert)
+                .aria_label(message.clone())
+                .test_support()
+                .flex_1()
+                .min_w_0()
+                .text_sm()
+                .text_color(color)
+                .line_clamp(3)
+                .child(message)
+        };
+        let panel = v_flex()
+            .w_full()
+            .flex_none()
+            .px_3()
+            .py_1p5()
+            .gap_1()
+            .bg(color.opacity(0.08));
+        let panel = if let Some(message) = error {
+            let warning = h_flex()
+                .gap_2()
+                .min_w_0()
+                .when(!compact, |v| v.flex_1())
+                .when(compact, |v| v.w_full())
+                .child(icon("circle-alert").flex_none().text_color(color))
+                .child(line(
+                    "save-error",
+                    format!("Cambios sin guardar. {message}"),
+                ));
+            let actions = h_flex()
+                .gap_2()
+                .flex_none()
+                .child(
+                    Button::new("save")
+                        .primary()
+                        .when(compact, |b| b.small())
+                        .label("Reintentar")
+                        .disabled(self.files.active)
+                        .on_click(cx.listener(|s, _, w, cx| s.save(w, cx))),
+                )
+                .child(
+                    Button::new("rescue")
+                        .outline()
+                        .when(compact, |b| b.small())
+                        .label("Guardar copia")
+                        .disabled(self.files.active)
+                        .on_click(cx.listener(|s, _, w, cx| s.file_dialog(Operation::Copy, w, cx))),
+                );
+            panel.child(
+                h_flex()
+                    .w_full()
+                    .gap_2()
+                    .when(compact, |row| row.flex_col().items_start())
+                    .child(warning)
+                    .child(actions),
+            )
+        } else {
+            panel
         };
         Some(
-            h_flex()
-                .w_full()
-                .px_4()
-                .gap_2()
-                .py_1()
-                .flex_none()
-                .bg(color.opacity(0.08))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .text_sm()
-                        .text_color(color)
-                        .line_clamp(3)
-                        .child(msg),
-                )
-                .when(saving_error, |row| {
-                    row.child(self.save_status(cx)).child(
-                        Button::new("rescue")
-                            .outline()
-                            .label("Guardar copia")
-                            .on_click(
-                                cx.listener(|s, _, w, cx| s.file_dialog(Operation::Copy, w, cx)),
-                            ),
+            panel
+                .when_some(self.notice.clone(), |v, notice| {
+                    v.child(
+                        h_flex()
+                            .w_full()
+                            .gap_2()
+                            .child(line("file-notice", notice))
+                            .child(tool("dismiss", "x", "Cerrar aviso").on_click(cx.listener(
+                                |s, _, _, cx| {
+                                    s.notice = None;
+                                    cx.notify();
+                                },
+                            ))),
                     )
-                })
-                .when(!saving_error && !self.files.active, |row| {
-                    row.child(tool("dismiss", "x", "Cerrar aviso").on_click(cx.listener(
-                        |s, _, _, cx| {
-                            s.notice = None;
-                            cx.notify();
-                        },
-                    )))
                 })
                 .into_any_element(),
         )

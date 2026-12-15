@@ -41,6 +41,11 @@ fn small_text_remains_legible_on_editor_surfaces_in_both_themes(cx: &mut TestApp
                 ("selected synopsis", t.muted_foreground, t.sidebar_accent),
                 ("tag", tag, card.blend(tag.opacity(0.09))),
                 ("active tab", t.primary_foreground, t.primary),
+                (
+                    "recovery notice",
+                    t.danger,
+                    t.background.blend(t.danger.opacity(0.08)),
+                ),
             ] {
                 let a = luminance(text);
                 let b = luminance(surface);

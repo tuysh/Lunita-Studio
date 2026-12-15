@@ -552,7 +552,7 @@ impl Render for Studio {
             .on_action(cx.listener(|s, _: &ToggleTheme, _, cx| s.toggle_theme(cx)))
             .on_action(cx.listener(|s, _: &FocusMode, w, cx| s.composition(w, cx)))
             .child(self.top(w, panels, cx))
-            .when_some(self.banner(cx), |v, b| v.child(b))
+            .when_some(self.banner(w, cx), |v, b| v.child(b))
             .child(self.content(w, panels, cx))
     }
 }
