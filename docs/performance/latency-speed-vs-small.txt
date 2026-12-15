@@ -1,0 +1,30 @@
+opt
+50000 words / 12 per paragraph · paste p50 540.85 µs, p95 578.07 µs · one letter p50 0.70 µs, p95 0.77 µs
+50000 words / 100 per paragraph · paste p50 536.37 µs, p95 572.08 µs · one letter p50 0.72 µs, p95 0.77 µs
+50000 words / 50000 per paragraph · paste p50 515.08 µs, p95 545.77 µs · one letter p50 0.69 µs, p95 0.76 µs
+500000 words / 12 per paragraph · paste p50 5178.05 µs, p95 6020.47 µs · one letter p50 0.73 µs, p95 0.79 µs
+size
+50000 words / 12 per paragraph · paste p50 669.01 µs, p95 711.61 µs · one letter p50 0.70 µs, p95 0.76 µs
+50000 words / 100 per paragraph · paste p50 669.21 µs, p95 706.62 µs · one letter p50 0.70 µs, p95 0.76 µs
+50000 words / 50000 per paragraph · paste p50 662.84 µs, p95 685.05 µs · one letter p50 0.70 µs, p95 0.76 µs
+500000 words / 12 per paragraph · paste p50 6538.24 µs, p95 6914.76 µs · one letter p50 0.74 µs, p95 0.79 µs
+size
+50000 words / 12 per paragraph · paste p50 656.75 µs, p95 849.17 µs · one letter p50 0.72 µs, p95 0.78 µs
+50000 words / 100 per paragraph · paste p50 646.89 µs, p95 686.26 µs · one letter p50 0.72 µs, p95 0.77 µs
+50000 words / 50000 per paragraph · paste p50 646.41 µs, p95 713.25 µs · one letter p50 0.70 µs, p95 0.76 µs
+500000 words / 12 per paragraph · paste p50 6465.53 µs, p95 6806.81 µs · one letter p50 0.74 µs, p95 0.80 µs
+opt
+50000 words / 12 per paragraph · paste p50 515.05 µs, p95 596.11 µs · one letter p50 0.70 µs, p95 0.77 µs
+50000 words / 100 per paragraph · paste p50 512.70 µs, p95 563.83 µs · one letter p50 0.69 µs, p95 0.76 µs
+50000 words / 50000 per paragraph · paste p50 512.78 µs, p95 671.85 µs · one letter p50 0.71 µs, p95 0.78 µs
+500000 words / 12 per paragraph · paste p50 5188.21 µs, p95 5422.62 µs · one letter p50 0.73 µs, p95 0.78 µs
+opt
+50000 words / 12 per paragraph · paste p50 536.29 µs, p95 717.46 µs · one letter p50 0.72 µs, p95 0.79 µs
+50000 words / 100 per paragraph · paste p50 534.38 µs, p95 693.59 µs · one letter p50 0.71 µs, p95 0.78 µs
+50000 words / 50000 per paragraph · paste p50 540.39 µs, p95 651.63 µs · one letter p50 0.71 µs, p95 0.77 µs
+500000 words / 12 per paragraph · paste p50 5549.86 µs, p95 6350.67 µs · one letter p50 0.74 µs, p95 0.81 µs
+size
+50000 words / 12 per paragraph · paste p50 667.08 µs, p95 1006.33 µs · one letter p50 0.73 µs, p95 0.78 µs
+50000 words / 100 per paragraph · paste p50 665.82 µs, p95 803.15 µs · one letter p50 0.72 µs, p95 0.77 µs
+50000 words / 50000 per paragraph · paste p50 667.16 µs, p95 805.28 µs · one letter p50 0.72 µs, p95 0.78 µs
+500000 words / 12 per paragraph · paste p50 7154.26 µs, p95 64485.45 µs · one letter p50 0.74 µs, p95 0.83 µs

@@ -145,3 +145,29 @@ Se repitieron las cinco rondas intercaladas con [44cd610](performance/save-44cd6
 | 2.000.000 LF | 44,58 → 34,30 | 229,88 → 217,55 | 224,47 → 196,88 |
 
 El ahorro de memoria adicional al guardar fue del 21 % con 500.000 palabras y del 23 % con dos millones. El tiempo hasta verificar subió en dos casos y bajó en otros dos. Se mantuvo la variante por el ahorro de memoria. Una prueba adicional fuerza un fallo al final del lote, comprueba que tanto el texto como las instantáneas anteriores sobreviven y verifica el reintento tras volver a abrir el archivo.
+
+## Elegir un perfil de compilación
+
+Se probaron dos compilaciones del mismo código [d93e0ba](https://github.com/tuysh/Lunita-Studio/commit/d93e0ba) con Rust 1.100.1. En esta comparación solo cambia `opt-level`. El ejecutable incluye las fuentes y la ilustración. Con los iconos de los controles y los adicionales que usa Lunita, el binario de nivel 3 pesó 54.525.848 bytes. La versión anterior, que incluía el catálogo de iconos completo, pesaba 55.548.056 bytes.
+
+| Mediana de tres procesos | [Nivel 3](performance/profile-speed-d93e0ba.jsonl) | [Nivel s](performance/profile-small-d93e0ba.jsonl) |
+| --- | ---: | ---: |
+| Tamaño sin comprimir | 52,0 MiB | 42,9 MiB |
+| RSS al mostrar Inicio | 183,45 MiB | 172,48 MiB |
+| RSS al abrir 10 escenas | 184,98 MiB | 179,50 MiB |
+| RSS al abrir una escena de 50.000 palabras | 186,78 MiB | 180,19 MiB |
+| Aparición de la primera ilustración | 1.317 ms | 1.414 ms |
+| Escribir una letra, p50 | 14,08 ms | 14,01 ms |
+| Cambiar de escena, p50 | 19,85 ms | 19,79 ms |
+| Primer pegado de 50.000 palabras, párrafos de 12 | 34,10 ms | 36,21 ms |
+
+El [ensayo sin interfaz](performance/latency-speed-vs-small.txt) mostró que optimizar todo para tamaño ralentizaba la inserción de 500.000 palabras de 5,19 a 6,54 ms. Por eso se ensayó un perfil mixto. Mantiene el nivel 3 en el dominio, la aplicación, Ropey y sus índices de texto. Los demás paquetes usan el nivel `s`.
+
+En la [comparación intercalada del núcleo](performance/latency-speed-vs-mixed.txt) la mediana de los tres p50 fue de 5,37 ms con el nivel 3 y 5,17 ms con el perfil mixto. Para una letra en mitad de ese texto se obtuvieron 0,74 y 0,73 µs. Los datos sustentan conservar el rendimiento del núcleo con la combinación elegida. La variación entre ejecuciones impide atribuirle una ventaja de velocidad. Una de las tres rondas del perfil mixto tuvo un p95 de 55,47 ms para 500.000 palabras. Conservamos el dato en el registro y distinguimos estas mediciones de las pruebas de pegado en la ventana.
+
+Para comparar el perfil mixto del repositorio con el nivel 3 en todo el programa se pueden generar dos binarios en carpetas independientes.
+
+```sh
+CARGO_TARGET_DIR=target/mixto cargo build --release --locked
+CARGO_TARGET_DIR=target/velocidad CARGO_PROFILE_RELEASE_OPT_LEVEL=3 cargo build --release --locked
+```

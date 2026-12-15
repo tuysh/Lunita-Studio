@@ -35,3 +35,18 @@ debug = 0
 [profile.release]
 strip = "symbols"
 overflow-checks = true
+opt-level = "s"
+
+# Keep the core text operations fast. The rest of the desktop benefits
+# from a smaller executable and fewer resident code pages on Linux.
+[profile.release.package.lunita-domain]
+opt-level = 3
+
+[profile.release.package.lunita-application]
+opt-level = 3
+
+[profile.release.package.ropey]
+opt-level = 3
+
+[profile.release.package.str_indices]
+opt-level = 3
