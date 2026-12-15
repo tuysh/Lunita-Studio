@@ -316,7 +316,11 @@ impl Heading {
         );
         let mut title_font = font(theme::PROSE);
         title_font.weight = FontWeight::SEMIBOLD;
-        let (style, title_size, rows, padding) = if continuous {
+        // The comparison view owns a persistent heading outside the scrolling page.
+        let (style, title_size, rows, padding) = if page.caption.is_empty() && page.title.is_empty()
+        {
+            (HeadingStyle::None, m.rem, 1, 0.)
+        } else if continuous {
             (HeadingStyle::Division, m.rem * 1.42, 2, 4.5)
         } else if room >= 18. {
             (

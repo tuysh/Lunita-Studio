@@ -1039,3 +1039,107 @@ fn focus_mode_fades_after_an_edit_without_moving_the_page(cx: &mut TestAppContex
     })
     .unwrap();
 }
+
+#[gpui_kit::test]
+fn snapshot_labels_and_restore_survive_a_resize(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let library = Arc::new(LocalLibrary::new(
+        dir.path().join("config"),
+        dir.path().join("data"),
+        dir.path().into(),
+    ));
+    let mut prefs = library.preferences().unwrap();
+    prefs.reduced_motion = true;
+    library.save_preferences(&prefs).unwrap();
+    let path = dir.path().join("El faro.lun");
+    let mut opened = library.create(&path, "El faro").unwrap();
+    let id = opened.active;
+    let mut ws = lunita_application::Workspace::new(opened.project, id, opened.body);
+    ws.edit(id, |draft| draft.insert("Marea alta.", false));
+    ws.snapshot(id, "Antes del cambio").unwrap();
+    ws.edit(id, |draft| draft.insert(" Sopla el viento.", false));
+    opened.repository.save(&ws.pending()).unwrap();
+    let version = opened.repository.versions(id).unwrap()[0].id;
+    drop(opened.repository);
+    let reader = Arc::clone(&library);
+    cx.update(gpui_kit::init);
+    let window = cx.open_window(size(px(1440.), px(928.)), |w, cx: &mut Context<Root>| {
+        let desktop = Desktop::open(library, Some(path.clone()), w, cx);
+        Root::new(desktop, w, cx)
+    });
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        w.press("f9", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        let item = w.find(("version", version));
+        let label = item.label().unwrap();
+        assert!(label.starts_with("Comparar Antes del cambio · "));
+        assert!(label.ends_with(" · 2 palabras"));
+        assert!(!label.contains("UTC"));
+        w.click(("version", version), cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        assert_eq!(
+            w.find(("compare-label", 0usize)).label(),
+            Some("Actual · 5 palabras")
+        );
+        assert_eq!(
+            w.find(("compare-label", 1usize)).label(),
+            Some("Instantánea · 2 palabras")
+        );
+    })
+    .unwrap();
+    cx.simulate_window_resize(window.into(), size(px(700.), px(460.)));
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        for index in [0usize, 1] {
+            w.click(("compare-tab", index), cx);
+            w.render_frame(cx);
+            assert!(w.find("restore").visible());
+        }
+        w.click("restore", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(300));
+    // The Inspector is a drawer at 700 px. Restore desktop width before
+    // checking the saved count in its pinned header.
+    cx.simulate_window_resize(window.into(), size(px(1440.), px(928.)));
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        assert_eq!(w.find("snapshot-count").label(), Some("2 instantáneas"));
+        w.press("ctrl-shift-w", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        assert!(w.find("new-story").visible());
+    })
+    .unwrap();
+    cx.run_until_parked();
+    let reopened = reader.open(&path).unwrap();
+    assert_eq!(reopened.body.text(), "Marea alta.");
+    let versions = reopened.repository.versions(id).unwrap();
+    assert_eq!(versions.len(), 2);
+    assert_eq!(versions[0].name, "Antes de restaurar");
+    assert_eq!(
+        reopened
+            .repository
+            .version(id, versions[0].id)
+            .unwrap()
+            .text(),
+        "Marea alta. Sopla el viento."
+    );
+}

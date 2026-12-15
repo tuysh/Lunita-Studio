@@ -14,7 +14,7 @@ use gpui_kit::{
 use layout::{Frame, Page, Scroll};
 use lunita_application::{Preferences, Workspace};
 use lunita_domain::{Document, Draft, Id, Mark, Selection, Splice};
-pub(crate) use preview::Preview;
+pub(crate) use preview::Comparison;
 use std::{collections::BTreeMap, ops::Range};
 
 #[derive(Debug, Clone, Copy)]

@@ -4,7 +4,7 @@ use super::{
     binder::{meter, status_dot},
     forms::Field,
 };
-use crate::{editor::Preview, theme, widgets::*};
+use crate::{editor::Comparison, theme, widgets::*};
 use gpui_kit::{
     AnyElement, App, Entity, FontWeight, Role, Subscription, Task, TestSupportExt as _, Window,
     component::{
@@ -170,46 +170,52 @@ impl Studio {
         let Some(draft) = b.draft(id) else { return };
         let current = draft.body().clone();
         let title = b.project().node(id).unwrap().title.clone();
-        let diff = old.words().abs_diff(current.words());
-        let sign = if old.words() < current.words() {
-            "−"
-        } else {
-            "+"
-        };
-        let summary = format!(
-            "La versión actual se conservará en «Antes de restaurar». Cambio de {sign}{}.",
-            word_label(diff)
-        );
-        let left = cx.new(|_| Preview::new(current, self.prefs.clone(), title.clone(), "ACTUAL"));
-        let right = cx.new(|_| Preview::new(old.clone(), self.prefs.clone(), title, "INSTANTÁNEA"));
+        let preview = cx.new(|cx| Comparison::new(current, old.clone(), &self.prefs, cx));
         let weak = cx.weak_entity();
         w.open_dialog(cx, move |d, w, cx| {
             let weak = weak.clone();
             let old = old.clone();
+            let area = content_size(w);
+            let short = area.height / w.rem_size() < 23.;
+            let narrow = area.width / w.rem_size() < 33.;
+            let height = (area.height - w.rem_size() * 8.3)
+                .min(area.height * 0.63)
+                .max(w.rem_size() * 4.);
             d.title(
-                div()
+                h_flex()
                     .min_w_0()
-                    .truncate()
-                    .child(format!("Comparar · {name}")),
+                    .gap_3()
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .child(format!("Comparar · {name}")),
+                    )
+                    .when(!narrow, |row| {
+                        row.child(rule(cx)).child(
+                            div()
+                                .min_w_0()
+                                .truncate()
+                                .text_sm()
+                                .text_color(cx.theme().muted_foreground)
+                                .child(title.clone()),
+                        )
+                    }),
             )
             .centered()
-            .w((w.rem_size() * 75.).min(w.viewport_size().width * 0.94))
-            .child(
-                h_flex()
-                    .w_full()
-                    .h(w.viewport_size().height * 0.58)
-                    .gap_0p5()
-                    .bg(cx.theme().border)
-                    .border_1()
-                    .border_color(cx.theme().border)
-                    .child(div().h_full().flex_1().min_w_0().child(left.clone()))
-                    .child(div().h_full().flex_1().min_w_0().child(right.clone())),
-            )
+            .w((w.rem_size() * 75.).min(area.width * 0.94))
+            .child(div().w_full().h(height).flex_none().child(preview.clone()))
             .child(
                 div()
+                    .mt_1()
                     .text_sm()
+                    .when(short, |v| v.text_size(tiny()))
                     .text_color(cx.theme().muted_foreground)
-                    .child(summary.clone()),
+                    .child(if narrow {
+                        "Se conservará la versión actual."
+                    } else {
+                        "Al restaurar, se guardará la versión actual como «Antes de restaurar»."
+                    }),
             )
             .footer(
                 DialogFooter::new()
@@ -218,7 +224,13 @@ impl Studio {
                         DialogAction::new().child(
                             Button::new("restore")
                                 .primary()
-                                .label("Restaurar instantánea"),
+                                .label(if narrow {
+                                    "Restaurar"
+                                } else {
+                                    "Restaurar instantánea"
+                                })
+                                .accessibility_label("Restaurar instantánea")
+                                .tooltip(format!("Restaurar «{name}»")),
                         ),
                     ),
             )
