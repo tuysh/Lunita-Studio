@@ -1,4 +1,6 @@
 mod binder;
+mod inspector;
+use inspector::Inspector;
 mod forms;
 use crate::{
     editor::{Command, Editor, Event},
@@ -77,6 +79,7 @@ pub(super) struct Studio {
     path: PathBuf,
     editor: Entity<Editor>,
     binder: Binder,
+    inspector: Inspector,
     prefs: Preferences,
     _subscriptions: Vec<Subscription>,
     save_timer: Option<Task<()>>,
@@ -104,6 +107,7 @@ impl Studio {
         let book = cx.new(|_| workspace);
         let editor = cx.new(|cx| Editor::new(book.clone(), prefs.clone(), cx));
         let binder = Binder::new(book.read(cx), cx);
+        let inspector = Inspector::new(&book, false, window, cx);
         let sub = cx.subscribe_in(&editor, window, |this, _, event, w, cx| match event {
             Event::Edited => this.changed(w, cx),
             Event::Rename => {
@@ -119,6 +123,7 @@ impl Studio {
             book,
             editor,
             binder,
+            inspector,
             io,
             library,
             path,
@@ -159,6 +164,7 @@ impl Studio {
             return;
         };
         let revision = batch.revision;
+        let captured = !batch.captures.is_empty();
         let io = self.io.clone();
         let book = self.book.clone();
         cx.spawn_in(w, async move |this, cx| {
@@ -169,6 +175,9 @@ impl Studio {
                 }
                 let failed = result.is_err();
                 book.update(cx, |b, _| b.finish_save(revision, result));
+                if !failed && captured && s.inspector.history {
+                    s.read_versions(w, cx);
+                }
                 if failed {
                     s.closing = false;
                 } else if s.closing {
@@ -199,6 +208,7 @@ impl Studio {
             return;
         };
         self.binder.reveal(id, self.book.read(cx));
+        self.sync_inspector(w, cx);
         self.editor.update(cx, |e, cx| e.show(id, cx));
         self.editor.focus_handle(cx).focus(w, cx);
         self.notice = None;
@@ -449,7 +459,10 @@ impl Render for Studio {
                             .when(!self.focus_mode, |v| v.child(self.toolbar(cx)))
                             .child(div().flex_1().min_h_0().child(self.editor.clone()))
                             .when(!self.focus_mode, |v| v.child(self.footer(cx))),
-                    ),
+                    )
+                    .when(!self.focus_mode && self.prefs.inspector, |row| {
+                        row.child(self.panel(cx))
+                    }),
             )
     }
 }

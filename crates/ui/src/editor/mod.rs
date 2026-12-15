@@ -1,6 +1,7 @@
 //! Manuscript input, independent viewport state and native text service bridge.
 mod input;
 mod layout;
+mod preview;
 use gpui_kit::{
     App, ElementInputHandler, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent,
     MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Role, ScrollEvent,
@@ -9,6 +10,7 @@ use gpui_kit::{
 use layout::{Frame, Page, Scroll};
 use lunita_application::{Preferences, Workspace};
 use lunita_domain::{Document, Draft, Id, Mark, Selection};
+pub(crate) use preview::Preview;
 use std::{collections::BTreeMap, ops::Range};
 
 #[derive(Debug, Clone, Copy)]

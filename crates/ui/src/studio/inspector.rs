@@ -1,0 +1,477 @@
+//! Local notes apply to one stable node, even if focus changes before an event arrives.
+use super::{
+    Studio,
+    binder::{meter, status_dot},
+    forms::Field,
+};
+use crate::{editor::Preview, theme, widgets::*};
+use gpui_kit::{
+    AnyElement, App, Entity, FontWeight, Role, Subscription, Task, Window,
+    component::{
+        ActiveTheme, Disableable, Selectable, WindowExt,
+        button::{Button, ButtonVariants},
+        checkbox::Checkbox,
+        dialog::{DialogAction, DialogClose, DialogFooter},
+        h_flex,
+        input::{InputEvent, Textarea, TextareaState},
+        menu::{DropdownMenu, PopupMenuItem},
+        v_flex,
+    },
+    div,
+    prelude::*,
+    rems, uniform_list,
+};
+use lunita_application::{Snapshot, Workspace};
+use lunita_domain::{Details, Document, Id, Status};
+
+pub(super) struct Inspector {
+    id: Id,
+    summary: Entity<TextareaState>,
+    notes: Entity<TextareaState>,
+    _listeners: [Subscription; 2],
+    pub(super) history: bool,
+    versions: Option<Vec<Snapshot>>,
+    job: Option<Task<()>>,
+}
+impl Inspector {
+    pub(super) fn new(
+        book: &Entity<Workspace>,
+        history: bool,
+        w: &mut Window,
+        cx: &mut Context<Studio>,
+    ) -> Self {
+        let b = book.read(cx);
+        let id = b.selected();
+        let details = b.project().node(id).unwrap().details.clone();
+        let mut field = |initial: String, placeholder: &'static str, notes: bool| {
+            let input = cx.new(|cx| {
+                TextareaState::new(w, cx)
+                    .rows(4)
+                    .placeholder(placeholder)
+                    .default_value(initial)
+            });
+            let listener = cx.subscribe_in(&input, w, move |s, field, event, w, cx| {
+                if matches!(event, InputEvent::Change) {
+                    let value = field.read(cx).value().to_string();
+                    s.update_details(id, w, cx, move |d| {
+                        if notes {
+                            d.notes = value;
+                        } else {
+                            d.synopsis = value;
+                        }
+                    });
+                }
+            });
+            (input, listener)
+        };
+        let (summary, a) = field(details.synopsis, "¿Qué pasa en esta escena?", false);
+        let (notes, b) = field(details.notes, "Escribe una nota privada…", true);
+        Self {
+            id,
+            summary,
+            notes,
+            _listeners: [a, b],
+            history,
+            versions: None,
+            job: None,
+        }
+    }
+}
+
+fn section(symbol: &str, title: &'static str, cx: &App) -> impl IntoElement {
+    h_flex()
+        .gap_2()
+        .text_size(rems(0.84))
+        .font_weight(FontWeight::SEMIBOLD)
+        .child(icon(symbol).text_color(cx.theme().muted_foreground))
+        .child(title)
+}
+fn separator(cx: &App) -> impl IntoElement {
+    div().h_px().flex_none().bg(cx.theme().border).w_full()
+}
+
+impl Studio {
+    pub(super) fn update_details(
+        &mut self,
+        id: Id,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+        f: impl FnOnce(&mut Details),
+    ) {
+        match self.book.update(cx, |b, _| b.metadata(id, f)) {
+            Ok(()) => self.changed(w, cx),
+            Err(e) => {
+                self.notice = Some(e.to_string());
+                cx.notify();
+            }
+        }
+    }
+
+    pub(super) fn sync_inspector(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        if self.inspector.id != self.book.read(cx).selected() {
+            self.inspector = Inspector::new(&self.book, self.inspector.history, w, cx);
+            if self.inspector.history {
+                self.read_versions(w, cx);
+            }
+        }
+    }
+    pub(super) fn history(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        self.inspector.history = !self.inspector.history;
+        if self.inspector.history {
+            self.read_versions(w, cx);
+        }
+        cx.notify();
+    }
+    pub(super) fn read_versions(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        let id = self.inspector.id;
+        let io = self.io.clone();
+        self.inspector.job = Some(cx.spawn_in(w, async move |this, cx| {
+            let result = io.run(move |repo| repo.versions(id)).await;
+            _ = this.update(cx, |s, cx| {
+                if s.inspector.id == id {
+                    match result {
+                        Ok(versions) => s.inspector.versions = Some(versions),
+                        Err(e) => s.notice = Some(e.to_string()),
+                    }
+                    cx.notify();
+                }
+            });
+        }));
+    }
+    fn compare(&mut self, version: u64, w: &mut Window, cx: &mut Context<Self>) {
+        let id = self.inspector.id;
+        let io = self.io.clone();
+        self.inspector.job = Some(cx.spawn_in(w, async move |this, cx| {
+            let result = io.run(move |repo| repo.version(id, version)).await;
+            _ = this.update_in(cx, |s, w, cx| {
+                if s.inspector.id != id {
+                    return;
+                }
+                match result {
+                    Ok(body) => s.show_version(id, body, w, cx),
+                    Err(e) => {
+                        s.notice = Some(e.to_string());
+                        cx.notify();
+                    }
+                }
+            });
+        }));
+    }
+    fn show_version(&self, id: Id, old: Document, w: &mut Window, cx: &mut Context<Self>) {
+        let b = self.book.read(cx);
+        let Some(draft) = b.draft(id) else { return };
+        let current = draft.body().clone();
+        let title = b.project().node(id).unwrap().title.clone();
+        let summary = format!(
+            "La versión actual se conservará en «Antes de restaurar». Cambio de {:+} palabras.",
+            old.words() as i64 - current.words() as i64
+        );
+        let left = cx.new(|_| Preview::new(current, self.prefs.clone(), title.clone(), "ACTUAL"));
+        let right = cx.new(|_| Preview::new(old.clone(), self.prefs.clone(), title, "INSTANTÁNEA"));
+        let weak = cx.weak_entity();
+        w.open_dialog(cx, move |d, w, cx| {
+            let weak = weak.clone();
+            let old = old.clone();
+            d.title("Comparar instantánea")
+                .centered()
+                .w((w.rem_size() * 75.).min(w.viewport_size().width * 0.94))
+                .child(
+                    h_flex()
+                        .w_full()
+                        .h(w.viewport_size().height * 0.58)
+                        .gap_0p5()
+                        .bg(cx.theme().border)
+                        .border_1()
+                        .border_color(cx.theme().border)
+                        .child(div().h_full().flex_1().min_w_0().child(left.clone()))
+                        .child(div().h_full().flex_1().min_w_0().child(right.clone())),
+                )
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(summary.clone()),
+                )
+                .footer(
+                    DialogFooter::new()
+                        .child(DialogClose::new().trigger(|b| b.outline().label("Cancelar")))
+                        .child(
+                            DialogAction::new().child(
+                                Button::new("restore")
+                                    .primary()
+                                    .label("Restaurar instantánea"),
+                            ),
+                        ),
+                )
+                .on_ok(move |_, w, cx| {
+                    _ = weak.update(cx, |s, cx| {
+                        match s.book.update(cx, |b, _| b.restore_version(id, old.clone())) {
+                            Ok(()) => {
+                                s.editor.update(cx, |e, cx| e.show(id, cx));
+                                s.save(w, cx);
+                            }
+                            Err(e) => s.notice = Some(e.to_string()),
+                        }
+                        cx.notify();
+                    });
+                    true
+                })
+        });
+    }
+    fn versions(&self, cx: &Context<Self>) -> AnyElement {
+        let id = self.inspector.id;
+        let owner = cx.entity();
+        let count = self.inspector.versions.as_ref().map(Vec::len);
+        v_flex().flex_1().min_h_0().p_4().gap_3()
+            .child(Button::new("snapshot").outline().label("Nueva instantánea").icon(icon("camera"))
+                .disabled(self.book.read(cx).current().is_none())
+                .on_click(cx.listener(move|s,_,w,cx|s.prompt(Field::Snapshot(id),w,cx))))
+            .when(count.unwrap_or_default()==0,|v|v.child(div().text_sm().text_color(cx.theme().muted_foreground)
+                .child(if count.is_some(){"Guarda una versión del texto antes de empezar a revisarlo. Aquí podrás compararla y recuperarla."}
+                    else{"Buscando instantáneas…"})))
+            .child(uniform_list("versions",count.unwrap_or_default(),move |range,_,cx|{
+                let versions=owner.read(cx).inspector.versions.as_deref().unwrap_or_default();
+                range.filter_map(|ix|{
+                    let record=versions.get(ix)?;
+                    let version=record.id;
+                    let weak=owner.downgrade();
+                    let date=jiff::Timestamp::from_second(record.created).map(|t|t.strftime("%d/%m/%Y · %H:%M UTC").to_string()).unwrap_or_default();
+                    Some(v_flex().id(("version",version)).w_full().h_20().justify_center().px_2().rounded_md()
+                        .gap_0p5().text_sm().cursor_pointer().hover(|el|el.bg(cx.theme().list_hover))
+                        .child(div().truncate().font_weight(FontWeight::MEDIUM).child(record.name.clone()))
+                        .child(div().text_size(tiny()).text_color(cx.theme().muted_foreground).child(date))
+                        .child(div().text_size(tiny()).text_color(cx.theme().primary).child(format!("{} palabras · Comparar",number(record.words))))
+                        .on_click(move|_,w,cx|{_=weak.update(cx,|s,cx|s.compare(version,w,cx));}))
+                }).collect::<Vec<_>>()
+            }).flex_1().min_h_0().w_full()).into_any_element()
+    }
+
+    pub(super) fn status_menu(&self, id: Id, cx: &Context<Self>) -> AnyElement {
+        let status = self
+            .book
+            .read(cx)
+            .project()
+            .node(id)
+            .unwrap()
+            .details
+            .status;
+        let weak = cx.weak_entity();
+        let hue = theme::status(status, cx);
+        let fg = if cx.theme().is_dark() {
+            hue
+        } else {
+            cx.theme().foreground
+        };
+        Button::new(("status", id.get()))
+            .ghost()
+            .accessibility_label(format!("Estado · {}", status.label()))
+            .child(
+                h_flex()
+                    .px_2()
+                    .py_1()
+                    .rounded_md()
+                    .gap_1p5()
+                    .bg(hue.opacity(0.13))
+                    .text_size(tiny())
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(fg)
+                    .child(status_dot(status, cx))
+                    .child(status.label())
+                    .child(icon("chevron-down").size_3()),
+            )
+            .dropdown_menu(move |mut menu, _, _| {
+                for option in Status::ALL {
+                    let weak = weak.clone();
+                    menu = menu.item(
+                        PopupMenuItem::new(option.label())
+                            .checked(status == option)
+                            .on_click(move |_, w, cx| {
+                                _ = weak.update(cx, |s, cx| {
+                                    s.update_details(id, w, cx, |d| d.status = option)
+                                });
+                            }),
+                    );
+                }
+                menu
+            })
+            .into_any_element()
+    }
+
+    fn metadata_panel(&self, cx: &Context<Self>) -> AnyElement {
+        let b = self.book.read(cx);
+        let id = b.selected();
+        let node = b.project().node(id).unwrap();
+        let d = &node.details;
+        let t = cx.theme();
+        let goal = d.goal;
+        let label = if d.label.is_empty() {
+            "Añadir".into()
+        } else {
+            d.label.clone()
+        };
+        let row = |name| {
+            h_flex()
+                .w_full()
+                .justify_between()
+                .gap_1()
+                .text_size(rems(0.81))
+                .child(div().text_color(t.muted_foreground).child(name))
+        };
+        let text = |symbol, title, field: &Entity<TextareaState>, height| {
+            v_flex()
+                .flex_none()
+                .gap_3()
+                .child(section(symbol, title, cx))
+                .child(
+                    Textarea::new(field)
+                        .aria_label(title)
+                        .h(rems(height))
+                        .text_sm()
+                        .appearance(false)
+                        .bordered(false)
+                        .text_color(t.sidebar_foreground),
+                )
+        };
+        v_flex()
+            .flex_1()
+            .min_h_0()
+            .id("metadata")
+            .overflow_y_scroll()
+            .px_5()
+            .py_4()
+            .gap_5()
+            .child(text(
+                "text-align-start",
+                "Sinopsis",
+                &self.inspector.summary,
+                7.6,
+            ))
+            .child(separator(cx))
+            .child(
+                v_flex()
+                    .gap_1()
+                    .flex_none()
+                    .child(row("Estado").child(self.status_menu(id, cx)))
+                    .child(
+                        row("Etiqueta").child(
+                            Button::new("tag")
+                                .ghost()
+                                .accessibility_label("Cambiar etiqueta")
+                                .child(
+                                    h_flex()
+                                        .max_w(rems(self.prefs.right_width - 8.))
+                                        .gap_1p5()
+                                        .text_size(tiny())
+                                        .text_color(t.primary)
+                                        .child(icon("tag").size_3p5())
+                                        .child(div().min_w_0().truncate().child(label))
+                                        .child(icon("chevron-down").size_3()),
+                                )
+                                .on_click(
+                                    cx.listener(move |s, _, w, cx| s.prompt(Field::Tag(id), w, cx)),
+                                ),
+                        ),
+                    )
+                    .when(b.project().root(id) == Some(Id::MANUSCRIPT), |panel| {
+                        panel.child(
+                            div().mt_2().child(
+                                Checkbox::new("include")
+                                    .label("Incluir al compilar")
+                                    .checked(d.compile)
+                                    .on_change(cx.listener(move |s, value: &bool, w, cx| {
+                                        s.update_details(id, w, cx, |d| d.compile = *value)
+                                    })),
+                            ),
+                        )
+                    }),
+            )
+            .child(separator(cx))
+            .child(text("sticky-note", "Notas", &self.inspector.notes, 7.15))
+            .child(separator(cx))
+            .child(
+                v_flex()
+                    .id("goal")
+                    .role(Role::Button)
+                    .cursor_pointer()
+                    .gap_3()
+                    .flex_none()
+                    .aria_label("Cambiar meta de palabras")
+                    .hover(|el| el.text_color(t.primary))
+                    .child(
+                        h_flex()
+                            .justify_between()
+                            .child(section("target", "Meta de la escena", cx))
+                            .child(icon("pencil").size_3p5().text_color(t.muted_foreground)),
+                    )
+                    .when(goal > 0, |e| {
+                        e.child(meter(node.words as f32 / goal as f32, cx))
+                    })
+                    .child(
+                        div()
+                            .text_size(tiny())
+                            .text_color(t.muted_foreground)
+                            .child(if goal > 0 {
+                                format!(
+                                    "{} de {} palabras",
+                                    number(node.words),
+                                    number(goal as usize)
+                                )
+                            } else {
+                                "Definir una meta".into()
+                            }),
+                    )
+                    .on_click(cx.listener(move |s, _, w, cx| s.prompt(Field::Goal(id), w, cx))),
+            )
+            .into_any_element()
+    }
+    pub(super) fn panel(&self, cx: &Context<Self>) -> AnyElement {
+        let t = cx.theme();
+        let history = self.inspector.history;
+        v_flex()
+            .h_full()
+            .flex_none()
+            .w(rems(self.prefs.right_width))
+            .bg(t.sidebar.opacity(0.63))
+            .border_l_1()
+            .border_color(t.border)
+            .child(
+                h_flex()
+                    .h_12()
+                    .pl_5()
+                    .pr_3()
+                    .flex_none()
+                    .border_b_1()
+                    .border_color(t.border)
+                    .child(
+                        div()
+                            .text_sm()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(if history {
+                                "Instantáneas"
+                            } else {
+                                "Inspector"
+                            }),
+                    )
+                    .child(div().flex_1())
+                    .child(
+                        tool(
+                            "history",
+                            "camera",
+                            if history {
+                                "Mostrar inspector"
+                            } else {
+                                "Instantáneas"
+                            },
+                        )
+                        .selected(history)
+                        .on_click(cx.listener(|s, _, w, cx| s.history(w, cx))),
+                    ),
+            )
+            .child(if history {
+                self.versions(cx)
+            } else {
+                self.metadata_panel(cx)
+            })
+            .into_any_element()
+    }
+}

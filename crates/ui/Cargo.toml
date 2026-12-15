@@ -10,6 +10,7 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+jiff = { version = "0.2.46", default-features = false, features = ["std"] }
 lunita-domain.workspace = true
 lunita-application.workspace = true
 gpui-kit.workspace = true
