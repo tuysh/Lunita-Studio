@@ -50,11 +50,26 @@ fn switch_views_split_and_return_from_focus(cx: &mut TestAppContext) {
         assert!(w.find("bold").visible());
         select_view(w, cx, "Editor dividido");
         assert_eq!(w.find_all("lock").len(), 2);
+        assert_eq!(
+            w.find("active-pane").label(),
+            Some("Panel activo 2 · El faro dormido")
+        );
+        w.press("ctrl-pagedown", cx);
     })
     .unwrap();
     cx.run_until_parked();
     cx.update_window(window.into(), |_, w, cx| {
         w.render_frame(cx);
+        assert_eq!(
+            w.find("active-pane").label(),
+            Some("Panel activo 2 · La casa azul")
+        );
+        w.press("f8", cx);
+        assert_eq!(
+            w.find("active-pane").label(),
+            Some("Panel activo 1 · El faro dormido")
+        );
+        assert_eq!(w.find_all("pane-title")[0].selected(), Some(true));
         select_view(w, cx, "Concentración");
         assert!(w.find("escape").visible());
         assert!(w.try_find("binder").is_none());
@@ -68,6 +83,7 @@ fn switch_views_split_and_return_from_focus(cx: &mut TestAppContext) {
         w.render_frame(cx);
         select_view(w, cx, "Una escena");
         assert!(w.try_find("lock").is_none());
+        assert!(w.try_find("active-pane").is_none());
         w.press("ctrl-k", cx);
     })
     .unwrap();

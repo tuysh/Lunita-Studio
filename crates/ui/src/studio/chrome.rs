@@ -509,6 +509,17 @@ impl Studio {
         let size = self.prefs.font_size;
         let chars = node.characters;
         let reading = words.div_ceil(220);
+        let pane = self.split.as_ref().map(|p| p.active_left);
+        let title_space = if width < 29. {
+            0.
+        } else {
+            (width * 0.19).min(11.)
+        };
+        let room = if pane.is_some() {
+            width - title_space - 3.
+        } else {
+            width
+        };
         h_flex()
             .w_full()
             .h_10()
@@ -519,8 +530,35 @@ impl Studio {
             .border_t_1()
             .border_color(cx.theme().border)
             .text_color(cx.theme().muted_foreground)
+            .when_some(pane, |row, left| {
+                row.child(
+                    h_flex()
+                        .id("active-pane")
+                        .role(Role::Group)
+                        .aria_label(format!(
+                            "Panel activo {} · {}",
+                            if left { 1 } else { 2 },
+                            node.title
+                        ))
+                        .test_support()
+                        .flex_none()
+                        .gap_1p5()
+                        .child(super::split::pane_number(left, true, cx))
+                        .when(title_space > 0., |label| {
+                            label.child(
+                                div()
+                                    .max_w(rems(title_space))
+                                    .truncate()
+                                    .text_color(cx.theme().sidebar_accent_foreground)
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .child(node.title.clone()),
+                            )
+                        }),
+                )
+                .child(rule(cx))
+            })
             .child(if let Some(stats) = &self.selection {
-                let wide = width >= if small { 48. } else { 37. };
+                let wide = room >= if small { 48. } else { 37. };
                 let label = stats.label(words, wide);
                 h_flex()
                     .id("selection-stats")
@@ -553,18 +591,18 @@ impl Studio {
                     .gap_2()
                     .overflow_hidden()
                     .child(div().flex_none().child(words_text))
-                    .when(width > if small { 38. } else { 26. }, |v| {
+                    .when(room > if small { 38. } else { 26. }, |v| {
                         v.child("·").child(div().flex_none().child(characters_text))
                     })
-                    .when(width > if small { 49. } else { 40. }, |v| {
+                    .when(room > if small { 49. } else { 40. }, |v| {
                         v.child(rule(cx))
                             .child(icon("clock").size_3p5())
                             .child(format!("{} min", number(reading)))
                     })
                     .into_any_element()
             })
-            .when(small && width > 21., |v| v.child(self.save_status(cx)))
-            .when(width > 30., |v| {
+            .when(small && room > 21., |v| v.child(self.save_status(cx)))
+            .when(room > 30., |v| {
                 v.child(
                     tool("smaller", "minus", "Reducir letra · Ctrl+−")
                         .disabled(size == 12)

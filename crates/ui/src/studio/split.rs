@@ -6,7 +6,8 @@ use crate::{
     widgets::*,
 };
 use gpui_kit::{
-    AnyElement, Entity, Focusable, Subscription, Task, Window,
+    AnyElement, App, Entity, Focusable, FontWeight, Role, Subscription, Task, TestSupportExt as _,
+    Window,
     component::{ActiveTheme, Selectable, h_flex, v_flex},
     div,
     prelude::*,
@@ -16,7 +17,25 @@ use gpui_kit::{
 pub(super) struct Split {
     pub(super) other: Entity<Editor>,
     pub(super) other_load: Option<Task<()>>,
-    active_left: bool,
+    pub(super) active_left: bool,
+}
+
+pub(super) fn pane_number(left: bool, active: bool, cx: &App) -> impl IntoElement {
+    let t = cx.theme();
+    h_flex()
+        .flex_none()
+        .size(rems(1.22))
+        .justify_center()
+        .rounded_sm()
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_size(tiny())
+        .bg(if active { t.primary } else { t.muted })
+        .text_color(if active {
+            t.primary_foreground
+        } else {
+            t.muted_foreground
+        })
+        .child(if left { "1" } else { "2" })
 }
 
 impl Studio {
@@ -122,98 +141,102 @@ impl Studio {
             return self.editor.clone().into_any_element();
         };
         let t = cx.theme();
-        let pane =
-            |left: bool| {
-                let active = split.active_left == left;
-                let editor = if active { &self.editor } else { &split.other };
-                let locked = editor.read(cx).locked;
-                let id = editor.read(cx).id;
-                let title = self
-                    .book
-                    .read(cx)
-                    .project()
-                    .node(id)
-                    .map(|n| n.title.clone())
-                    .unwrap_or_default();
-                let ink = if active {
-                    t.primary
-                } else {
-                    t.muted_foreground
-                };
-                v_flex()
-                    .id(if left { "first-pane" } else { "second-pane" })
-                    .min_w_0()
-                    .min_h_0()
-                    .flex_1()
-                    .child(
-                        h_flex()
-                            .h(rems(2.4))
-                            .px_2()
-                            .flex_none()
-                            .gap_1()
-                            .border_b_1()
-                            .border_color(if active { t.primary } else { t.border })
-                            .bg(if active {
-                                t.primary.opacity(0.05)
-                            } else {
-                                t.sidebar
-                            })
-                            .child(
-                                h_flex()
-                                    .id("pane-title")
-                                    .flex_1()
-                                    .min_w_0()
-                                    .pl_2()
-                                    .gap_2()
-                                    .text_color(ink)
-                                    .text_size(tiny())
-                                    .cursor_pointer()
-                                    .child(icon("file-text").size_3p5())
-                                    .child(div().truncate().min_w_0().child(title))
-                                    .on_click(cx.listener(move |s, _, w, cx| {
-                                        if active {
-                                            s.focus_content(w, cx)
-                                        } else {
-                                            s.activate_other(w, cx)
-                                        }
-                                    })),
-                            )
-                            .child(
-                                tool(
-                                    "lock",
-                                    if locked { "lock" } else { "lock-open" },
-                                    if locked {
-                                        "Permitir edición"
+        let pane = |left: bool| {
+            let active = split.active_left == left;
+            let editor = if active { &self.editor } else { &split.other };
+            let locked = editor.read(cx).locked;
+            let id = editor.read(cx).id;
+            let title = self
+                .book
+                .read(cx)
+                .project()
+                .node(id)
+                .map(|n| n.title.clone())
+                .unwrap_or_default();
+            let ink = if active {
+                t.sidebar_accent_foreground
+            } else {
+                t.muted_foreground
+            };
+            v_flex()
+                .id(if left { "first-pane" } else { "second-pane" })
+                .min_w_0()
+                .min_h_0()
+                .flex_1()
+                .child(
+                    h_flex()
+                        .h(rems(2.4))
+                        .px_2()
+                        .flex_none()
+                        .gap_1()
+                        .border_b_1()
+                        .when(active, |v| v.border_b_2())
+                        .border_color(if active { t.primary } else { t.border })
+                        .bg(if active { t.sidebar_accent } else { t.sidebar })
+                        .child(
+                            h_flex()
+                                .id("pane-title")
+                                .role(Role::Button)
+                                .aria_label(format!("Panel {} · {title}", if left { 1 } else { 2 }))
+                                .aria_selected(active)
+                                .test_support()
+                                .flex_1()
+                                .h_full()
+                                .min_w_0()
+                                .pl_2()
+                                .gap_2()
+                                .text_color(ink)
+                                .text_size(rems(0.82))
+                                .when(active, |el| el.font_weight(FontWeight::SEMIBOLD))
+                                .cursor_pointer()
+                                .child(pane_number(left, active, cx))
+                                .child(div().truncate().min_w_0().child(title))
+                                .on_click(cx.listener(move |s, _, w, cx| {
+                                    if active {
+                                        s.focus_content(w, cx)
                                     } else {
-                                        "Solo lectura en este panel"
-                                    },
-                                )
-                                .selected(locked)
-                                .on_click(cx.listener(
-                                    move |s, _, w, cx| {
-                                        if !active {
-                                            s.activate_other(w, cx);
-                                        }
-                                        s.editor.update(cx, |e, cx| {
-                                            e.locked = !e.locked;
-                                            cx.notify();
-                                        });
-                                        s.focus_content(w, cx);
-                                        cx.notify();
-                                    },
-                                )),
+                                        s.activate_other(w, cx)
+                                    }
+                                })),
+                        )
+                        .child(
+                            tool(
+                                "lock",
+                                if locked { "lock" } else { "lock-open" },
+                                if locked {
+                                    "Permitir edición"
+                                } else {
+                                    "Solo lectura en este panel"
+                                },
                             )
-                            .child(tool("close-pane", "x", "Cerrar este panel").on_click(
-                                cx.listener(move |s, _, w, cx| {
+                            .selected(locked)
+                            .on_click(cx.listener(
+                                move |s, _, w, cx| {
+                                    if !active {
+                                        s.activate_other(w, cx);
+                                    }
+                                    s.editor.update(cx, |e, cx| {
+                                        e.locked = !e.locked;
+                                        cx.notify();
+                                    });
+                                    s.focus_content(w, cx);
+                                    cx.notify();
+                                },
+                            )),
+                        )
+                        .child(
+                            tool("close-pane", "x", "Cerrar este panel").on_click(cx.listener(
+                                move |s, _, w, cx| {
                                     if active {
                                         s.activate_other(w, cx);
                                     }
                                     s.stop_split(w, cx);
-                                }),
+                                },
                             )),
-                    )
-                    .child(div().flex_1().min_h_0().child(editor.clone()))
-            };
+                        ),
+                )
+                .child(div().flex_1().min_h_0().child(editor.clone()))
+        };
         div()
             .size_full()
             .flex()
