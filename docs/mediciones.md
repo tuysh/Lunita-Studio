@@ -40,6 +40,33 @@ Cada proceso hizo 400 cambios de selección en dos viajes de ida y vuelta por la
 
 En los 2 400 cambios de selección de Fichas y Esquema, el máximo de lecturas lógicas por recorrido de 400 cambios fue de 0,00 MiB según `/proc/PID/io`, con dos decimales de precisión. Al volver a Escribir, se abrió una escena distinta, se editó y se verificó el guardado de su texto completo.
 
+### Buscar y reemplazar en una escena
+
+El [ensayo de reemplazo](../scripts/measure_replacement.py) escribe una consulta en **Ctrl+H** y pulsa **Reemplazar todo**. Cada diez palabras hay una coincidencia. La búsqueda literal cambia *Vera* por *Irene*. Con **Aa** y **Palabra completa** se cambia *faro* y se conservan *farol* y *FARO*. La expresión regular inserta *ya* entre dos grupos capturados.
+
+| Búsqueda | Palabras | Cambios | Hasta ver las coincidencias | Clic hasta ver el resultado | RSS inicial | RSS al terminar |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Literal | 1 500 | 150 | 182 ms | 32 ms | 177,65 MiB | 179,09 MiB |
+| Literal | 2 000 000 | 200 000 | 348 ms | 514 ms | 188,76 MiB | 199,63 MiB |
+| Mayúsculas y palabra completa | 2 000 000 | 200 000 | 237 ms | 290 ms | 189,77 MiB | 217,03 MiB |
+| Expresión regular con dos grupos | 2 000 000 | 200 000 | 358 ms | 390 ms | 190,16 MiB | 217,01 MiB |
+
+Son medianas de [tres procesos por caso](performance/reemplazo-7c80cd4.jsonl) con la [compilación del buscador](https://github.com/tuysh/Lunita-Studio/commit/7c80cd4) y la escala al 100 %. El primer intervalo incluye la escritura de la consulta y la espera de 120 ms. El segundo termina cuando desaparecen los resaltados, antes de esperar al guardado. El consumo de memoria corresponde al proceso completo en esos instantes.
+
+Cada proceso espera al guardado automático con el diálogo abierto y comprueba el texto íntegro de dos escenas, los recuentos de palabras y caracteres y el formato al principio y al final. Al salir del diálogo se pulsa **Ctrl+Z** una vez. Se vuelve a comprobar el original, se cierra la aplicación y se revisa la integridad de la base de datos.
+
+### Comparar una instantánea
+
+El [ensayo de comparación](../scripts/measure_comparison.py) cambia una palabra a mitad del texto. En la escena breve cambia también la frase final y comprueba que **Siguiente** revela esa segunda diferencia. El tiempo incluye la animación de apertura hasta detectar las marcas en ambos paneles. La última lectura se toma 550 ms después de pulsar Esc.
+
+| Palabras | Párrafos | Marcas visibles | RSS en el historial | RSS al comparar | RSS al cerrar |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1 500 | Cortos | 355 ms | 175,98 MiB | 178,55 MiB | 178,55 MiB |
+| 2 000 000 | Cortos | 441 ms | 191,12 MiB | 212,04 MiB | 192,05 MiB |
+| 2 000 000 | Uno | 392 ms | 191,46 MiB | 213,16 MiB | 193,82 MiB |
+
+Los [nueve registros](performance/comparacion-a7b0319.jsonl) corresponden a la [compilación del comparador](https://github.com/tuysh/Lunita-Studio/commit/a7b0319). Cada fila muestra las medianas de tres procesos. Se comprobaron el texto actual y el de la instantánea después de cancelar. Estos tiempos corresponden a revisiones localizadas. Una reescritura extensa puede mostrar las diferencias por bloques.
+
 ### Reproducir la medición de 1.1.0
 
 Los [51 registros](performance/studio-v1.1.0.jsonl) corresponden a 17 casos con tres procesos independientes por caso. Las tablas muestran la mediana de cada métrica, incluidos los percentiles y picos de cada proceso. Se compiló el [código de la aplicación](https://github.com/tuysh/Lunita-Studio/commit/dd2e226) con Rust 1.100.1 en Debian 13 x86-64. Se usaron cuatro núcleos compartidos, Xvfb de 1440 × 900 y renderizado por software con Mesa lavapipe. Durante parte de esta serie también se compilaron y probaron ajustes de la interfaz. Los tiempos dependen de la carga y el controlador gráfico. Los paquetes publicados se compilan por separado en Ubuntu.
@@ -53,6 +80,27 @@ LUNITA_PRIVATE_XVFB=1 xvfb-run -a -s '-screen 0 1440x900x24' \
   paste-crlf-12-500000 paste-12-2000000 paste-warm-12-50000 paste-warm-12-500000 \
   cards-1000 outline-1000 > mediciones.jsonl
 python3 scripts/summarize_linux.py mediciones.jsonl
+```
+
+### Repetir las pruebas adicionales
+
+Para repetir los ensayos de instantáneas y reemplazo, usa la misma pantalla virtual, con la aplicación recién compilada. Cada proceso recibe su propio proyecto temporal. Estos comandos automatizan el teclado y el puntero dentro de la pantalla virtual.
+
+```sh
+LUNITA_PRIVATE_XVFB=1 xvfb-run -a -s '-screen 0 1440x900x24' \
+  python3 scripts/measure_comparison.py target/release/lunita-studio --runs 3 > comparar.jsonl
+LUNITA_PRIVATE_XVFB=1 xvfb-run -a -s '-screen 0 1440x900x24' \
+  python3 scripts/measure_replacement.py target/release/lunita-studio --runs 3 > reemplazar.jsonl
+```
+
+Para la [comparación de dos compilaciones](#comparar-dos-compilaciones), proporciona las rutas locales de ambas versiones. Este ejemplo usa ocho vueltas y comienza por la 1.1.0. Usa dos archivos de resultados nuevos.
+
+```sh
+LUNITA_PRIVATE_XVFB=1 xvfb-run -a -s '-screen 0 1440x900x24' \
+  python3 scripts/measure_linux.py /ruta/1.1.0/lunita-studio \
+  --compare /ruta/1.0.0/lunita-studio --comparison-output alternada-100.jsonl \
+  --runs 8 --cases paste-12-2000000 typing-5hz paste-12-500000 > alternada-110.jsonl
+python3 scripts/summarize_linux.py alternada-100.jsonl alternada-110.jsonl
 ```
 
 ## Lunita Studio 1.0.0
