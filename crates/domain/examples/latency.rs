@@ -3,6 +3,10 @@ use lunita_domain::{Document, Draft, Selection};
 use std::{hint::black_box, time::Instant};
 
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("--replace") {
+        replace_selection();
+        return;
+    }
     for (count, width) in [(50_000, 12), (50_000, 100), (50_000, 50_000), (500_000, 12)] {
         let s = manuscript(count, width);
         let mut paste = vec![];
@@ -51,4 +55,49 @@ fn manuscript(count: usize, width: usize) -> String {
         }
     }
     s
+}
+
+fn replace_selection() {
+    for count in [50_000, 500_000, 2_000_000] {
+        let source = Document::from(manuscript(count, 12).as_str());
+        let other = manuscript(count, 100);
+        for (border, replacement) in [(0, "mar"), (100, "mar"), (0, other.as_str())] {
+            let range = border..source.len() - border;
+            let expected = if border == 0 {
+                if replacement == "mar" { 1 } else { count }
+            } else {
+                Document::from(
+                    format!(
+                        "{}{}{}",
+                        source.slice(0..border),
+                        replacement,
+                        source.slice(range.end..source.len())
+                    )
+                    .as_str(),
+                )
+                .words()
+            };
+            let mut durations = vec![];
+            for _ in 0..31 {
+                let mut draft = Draft::new(source.clone());
+                draft.select(Selection {
+                    anchor: range.start,
+                    head: range.end,
+                });
+                let start = Instant::now();
+                draft.insert(black_box(replacement), false);
+                durations.push(start.elapsed().as_nanos());
+                assert_eq!(draft.body().words(), expected);
+                draft.undo();
+                assert_eq!(draft.body().words(), count);
+                assert_eq!(draft.selection().range(), range);
+                black_box(draft);
+            }
+            println!(
+                "{count} words, keep {border} chars per side, insert {} bytes · {}",
+                replacement.len(),
+                summary(durations)
+            );
+        }
+    }
 }
