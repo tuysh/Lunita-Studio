@@ -215,3 +215,74 @@ fn rich_paste_validates_before_editing_and_preserves_adjacent_styles() {
     draft.redo();
     assert_eq!(draft.body().text(), "La luna 🌙 roja");
 }
+
+#[test]
+fn every_selection_and_splice_matches_a_standalone_recount() {
+    for text in [
+        "",
+        "n",
+        "  ¡Luz! ",
+        "a\u{301}rbol\nnoche🌙azul",
+        "七月 海岸\n😀2.3",
+    ] {
+        let body = Document::from(text);
+        for start in 0..=body.len() {
+            for end in start..=body.len() {
+                let selected = body.slice(start..end);
+                assert_eq!(
+                    body.words_in(start..end),
+                    Document::from(selected.as_str()).words()
+                );
+                for replacement in ["", "ña", " X ", "—🌙"] {
+                    let mut draft = Draft::new(body.clone());
+                    draft.select(Selection {
+                        anchor: end,
+                        head: start,
+                    });
+                    draft.insert(replacement, false);
+                    let expected = format!(
+                        "{}{}{}",
+                        body.slice(0..start),
+                        replacement,
+                        body.slice(end..body.len())
+                    );
+                    assert_eq!(
+                        draft.body().words(),
+                        Document::from(expected.as_str()).words(),
+                        "{text:?} {start}..{end} {replacement:?}"
+                    );
+                    assert_eq!(draft.body().text(), expected);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn long_replacement_retains_styles_at_the_edges_and_undo_restores_the_selection() {
+    let text = "Árbol luna 🌙 y mar\n".repeat(5000);
+    let mut body = Document::from(text.as_str());
+    let end = body.len() - 2;
+    body.format(0..body.len(), Mark::Bold, true);
+    body.format(15..end - 10, Mark::Italic, true);
+    let selection = Selection {
+        anchor: end,
+        head: 1,
+    };
+    assert_eq!(body.words_in(0..body.len()), 20_000);
+    assert_eq!(body.words_in(selection.range()), 20_000);
+    let mut draft = Draft::new(body);
+    draft.select(selection);
+    draft.paste_formatted(" mar ", vec![]).unwrap();
+    assert_eq!(draft.body().text(), "Á mar r\n");
+    assert_eq!(draft.body().words(), 3);
+    assert!(draft.body().style_at(0).has(Mark::Bold));
+    assert!(!draft.body().style_at(3).has(Mark::Bold));
+    assert!(draft.body().style_at(6).has(Mark::Bold));
+    draft.undo();
+    assert_eq!(draft.body().text(), text);
+    assert_eq!(draft.selection(), selection);
+    assert!(draft.body().style_at(100).has(Mark::Italic));
+    draft.redo();
+    assert_eq!(draft.body().text(), "Á mar r\n");
+}

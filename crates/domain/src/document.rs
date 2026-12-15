@@ -143,6 +143,36 @@ impl Document {
     pub fn words(&self) -> usize {
         self.words
     }
+    /// Count words as if the selected fragment were a separate document.
+    /// A word cut by the left edge still belongs to the fragment.
+    pub fn words_in(&self, range: Range<usize>) -> usize {
+        let end = range.end.min(self.len());
+        if range.start >= end {
+            return 0;
+        }
+        let left = range.start != 0 && word(self.rope.char(range.start - 1));
+        let partial = left && word(self.rope.char(range.start));
+        self.word_starts(range.start..end, left) + usize::from(partial)
+    }
+
+    /// Count actual word starts in the original document. The cached total
+    /// makes replacing an entire manuscript independent of its old length.
+    fn word_starts(&self, range: Range<usize>, left: bool) -> usize {
+        let count = |part: Range<usize>, inside| {
+            if part.is_empty() {
+                0
+            } else {
+                starts(self.rope.slice(part).chunks().flat_map(str::chars), inside)
+            }
+        };
+        let len = self.len();
+        if range.len() <= len / 2 {
+            return count(range, left);
+        }
+        let inside = range.end < len && word(self.rope.char(range.end - 1));
+        self.words - count(0..range.start, false) - count(range.end..len, inside)
+    }
+
     pub fn spans(&self) -> &[Span] {
         &self.spans
     }
@@ -314,12 +344,11 @@ impl Document {
         {
             return;
         }
-        let mut spans = Vec::with_capacity(self.spans.len() + replacement.len());
-        for s in self
-            .spans
-            .iter()
-            .take_while(|s| s.range.start < range.start)
-        {
+        let before = self.spans.partition_point(|s| s.range.start < range.start);
+        let after = self.spans.partition_point(|s| s.range.end <= range.end);
+        let retained = before + (self.spans.len() - after);
+        let mut spans = Vec::with_capacity(retained + replacement.len());
+        for s in &self.spans[..before] {
             push(
                 &mut spans,
                 s.range.start..s.range.end.min(range.start),
@@ -330,8 +359,7 @@ impl Document {
             push(&mut spans, s.range, s.style);
         }
         let tail = range.start + new_len;
-        let ix = self.spans.partition_point(|s| s.range.end <= range.end);
-        for s in &self.spans[ix..] {
+        for s in &self.spans[after..] {
             push(
                 &mut spans,
                 tail + s.range.start.saturating_sub(range.end)..tail + (s.range.end - range.end),
@@ -358,7 +386,11 @@ impl Document {
         let start = range.start;
         let left = start != 0 && word(self.rope.char(start - 1));
         let right = self.rope.get_char(range.end);
-        let removed = starts(self.rope.slice(range.clone()).chars().chain(right), left);
+        let removed = if range.is_empty() {
+            usize::from(!left && right.is_some_and(word))
+        } else {
+            self.word_starts(start..range.end + usize::from(right.is_some()), left)
+        };
         let inserted = starts(text.chars().chain(right), left);
         self.words = self.words - removed + inserted;
         if !range.is_empty() {
