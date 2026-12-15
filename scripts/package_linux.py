@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Build a portable archive and, optionally, a native Debian package. No installation."""
+"""Package a native release. Use --release for AppImage, RPM, DEB and SHA256SUMS."""
 import argparse
 import gzip
 from hashlib import sha256
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tarfile
@@ -59,6 +60,7 @@ def notices(meta, path):
                 texts.setdefault(text, []).append(f"{pkg['name']} {pkg['version']} ({f.name})")
     for font in ("inter", "source-serif"):
         texts[(ART / font / "OFL.txt").read_text().strip()] = [font]
+    texts[(ART / "LICENSE-LUCIDE").read_text().strip()] = ["Lucide"]
     with path.open("w", encoding="utf-8") as doc:
         print("Lunita Studio · Componentes externos", file=doc)
         print("Las fuentes de cada dependencia están en la versión enlazada en crates.io.", file=doc)
@@ -81,26 +83,37 @@ def archive(files, destination, stamp):
         tar.add(files, arcname=files.name, filter=normalize)
 
 
-def debian(tmp, files, version, stamp):
+def install_tree(root, files):
+    targets = {
+        files / NAME: f"bin/{NAME}",
+        files / "LEEME.md": f"share/doc/{NAME}/LEEME.md",
+        files / "TERCEROS.txt": f"share/doc/{NAME}/copyright",
+        ART / "lunita.svg": f"share/icons/hicolor/scalable/apps/{APP_ID}.svg",
+        LINUX / f"{APP_ID}.desktop": f"share/applications/{APP_ID}.desktop",
+        LINUX / f"{APP_ID}.xml": f"share/mime/packages/{APP_ID}.xml",
+    }
+    for source, relative in targets.items():
+        dest = root / "usr" / relative
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, dest)
+        dest.chmod(0o755 if source == files / NAME else 0o644)
+    for item in [root, *root.rglob("*")]:
+        if item.is_dir():
+            item.chmod(0o755)
+    desktop = root / "usr/share/applications" / f"{APP_ID}.desktop"
+    subprocess.run(["desktop-file-validate", desktop], check=True)
+
+
+def debian(tmp, tree, dest, version, stamp):
     arch = output("dpkg", "--print-architecture")
-    dest = DIST / f"{NAME}_{version}_{arch}.deb"
+    package = dest / f"{NAME}_{version}_{arch}.deb"
     root = tmp / "debian" / NAME
-    folders = (root / d for d in ["usr/bin", "usr/share/doc/" + NAME,
-                                  "usr/share/applications", "usr/share/mime/packages",
-                                  "usr/share/icons/hicolor/scalable/apps", "DEBIAN"])
-    binary, docs, apps, mime, icons, control = folders
-    for d in (binary, docs, apps, mime, icons, control):
-        d.mkdir(parents=True)
-    shutil.copy2(files / NAME, binary)
-    shutil.copy2(files / "LEEME.md", docs)
-    shutil.copy2(files / "TERCEROS.txt", docs / "copyright")
-    shutil.copyfile(ART / "lunita.svg", icons / f"{APP_ID}.svg")
-    for ext, folder in (("desktop", apps), ("xml", mime)):
-        shutil.copyfile(LINUX / f"{APP_ID}.{ext}", folder / f"{APP_ID}.{ext}")
-    if shutil.which("desktop-file-validate"):
-        subprocess.run(["desktop-file-validate", apps / f"{APP_ID}.desktop"], check=True)
+    shutil.copytree(tree, root)
+    control = root / "DEBIAN"
+    control.mkdir()
+    control.chmod(0o755)
     (tmp / "debian/control").touch()
-    deps = output("dpkg-shlibdeps", "-O", "-e" + str(binary / NAME), cwd=tmp)
+    deps = output("dpkg-shlibdeps", "-O", "-e" + str(root / "usr/bin" / NAME), cwd=tmp)
     deps = deps.removeprefix("shlibs:Depends=")
     installed = sum((p.stat().st_size + 1023) // 1024 for p in root.rglob("*") if p.is_file())
     (control / "control").write_text(f"""Package: {NAME}
@@ -116,25 +129,120 @@ Recommends: xdg-desktop-portal, vulkan-icd, fonts-dejavu-core
 Description: Editor de escritorio para organizar y escribir historias
  Proyectos locales .lun con escenas, fichas, esquema e instantáneas.
 """, encoding="utf-8")
-    for item in [root, *root.rglob("*")]:
-        item.chmod(0o755 if item.is_dir() or item == binary / NAME else 0o644)
-    env = dict(os.environ, SOURCE_DATE_EPOCH=str(stamp))
-    subprocess.run(["dpkg-deb", "--root-owner-group", "--build", root, dest],
-                   check=True, env=env)
-    return dest
+    (control / "control").chmod(0o644)
+    subprocess.run(["dpkg-deb", "--root-owner-group", "--build", root, package],
+                   check=True, env=dict(os.environ, SOURCE_DATE_EPOCH=str(stamp)))
+    return package
+
+
+def rpm(tmp, tree, dest, version, stamp):
+    top = tmp / "rpmbuild"
+    definitions = {
+        "_topdir": str(top),
+        "_tmppath": str(tmp),
+        "_dbpath": str(tmp / "rpmdb"),
+        "_sourcedir": str(tree),
+        "lunita_version": version,
+        "use_source_date_epoch_as_buildtime": 1,
+        "clamp_mtime_to_source_date_epoch": 1,
+        "_buildhost": "lunita-studio",
+    }
+    command = ["rpmbuild", "-bb"]
+    for key, value in definitions.items():
+        command.extend(["--define", f"{key} {value}"])
+    subprocess.run([*command, LINUX / f"{NAME}.spec"], check=True, cwd=tmp,
+                   env=dict(os.environ, SOURCE_DATE_EPOCH=str(stamp)))
+    filename = f"{NAME}-{version}-1.x86_64.rpm"
+    shutil.copyfile(top / "RPMS/x86_64" / filename, dest / filename)
+    return dest / filename
+
+
+def checked_tool(tmp, name, url, digest):
+    """Allow an offline path, but require identical bytes before executing anything."""
+    source = os.getenv(name)
+    path = Path(source).resolve() if source else tmp / name
+    if not source:
+        subprocess.run(["curl", "--fail", "--silent", "--show-error", "--location",
+                        "--proto", "=https", "--retry", "3", "--output", path, url], check=True)
+    if checksum(path) != digest:
+        raise RuntimeError(f"Unexpected SHA-256 for {name}. Refusing to package {path}")
+    if not source:
+        path.chmod(0o755)
+    return path
+
+
+def appimage(tmp, tree, dest, version, stamp):
+    # Pinned releases, including the runtime that appimagetool normally fetches.
+    tool = checked_tool(tmp, "APPIMAGETOOL",
+                        "https://github.com/AppImage/appimagetool/releases/download/"
+                        "1.9.1/appimagetool-x86_64.AppImage",
+                        "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0")
+    runtime = checked_tool(tmp, "APPIMAGE_RUNTIME",
+                           "https://github.com/AppImage/type2-runtime/releases/download/"
+                           "20251108/runtime-x86_64",
+                           "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d")
+    app = tmp / "Lunita.AppDir"
+    shutil.copytree(tree, app)
+    desktop = (LINUX / f"{APP_ID}.desktop").read_text().replace(f"TryExec={NAME}\n", "")
+    (app / f"{APP_ID}.desktop").write_text(desktop)
+    (app / f"{APP_ID}.svg").symlink_to(f"usr/share/icons/hicolor/scalable/apps/{APP_ID}.svg")
+    (app / ".DirIcon").symlink_to(f"{APP_ID}.svg")
+    shutil.copyfile(LINUX / "AppRun", app / "AppRun")
+    (app / "AppRun").chmod(0o755)
+    # Include optional XKB libraries, keeping the host's graphics stack and glibc.
+    lib = app / "usr/lib"
+    lib.mkdir()
+    docs = app / "usr/share/doc" / NAME
+    shutil.copyfile(LINUX / "LICENSE-AppImage-runtime", docs / "LICENSE-AppImage-runtime")
+    for soname, package in (("libxkbcommon.so.0", "libxkbcommon0"),
+                            ("libxkbcommon-x11.so.0", "libxkbcommon-x11-0"),
+                            ("libxcb-xkb.so.1", "libxcb-xkb1")):
+        paths = output("dpkg-query", "-L", package).splitlines()
+        source = next(Path(p) for p in paths if p.endswith("/" + soname))
+        shutil.copyfile(source, lib / soname)
+        shutil.copyfile(Path("/usr/share/doc") / package / "copyright", docs / f"LICENSE-{package}")
+    for file in app.rglob("*"):
+        if not file.is_symlink() and not os.access(file, os.X_OK):
+            file.chmod(0o644)
+    lib.chmod(0o755)
+    package = dest / f"Lunita-Studio-{version}-x86_64.AppImage"
+    env = dict(os.environ, ARCH="x86_64", VERSION=version, SOURCE_DATE_EPOCH=str(stamp))
+    subprocess.run([tool, "--appimage-extract-and-run", "--no-appstream",
+                    "--runtime-file", runtime, app, package], env=env, cwd=tmp, check=True)
+    package.chmod(0o755)
+    return package
+
+
+def checksum(path):
+    value = sha256()
+    with path.open("rb") as file:
+        for chunk in iter(lambda: file.read(1024 * 1024), b""):
+            value.update(chunk)
+    return value.hexdigest()
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--deb", action="store_true", help="also produce a .deb using dpkg-dev")
+    parser.add_argument("--deb", action="store_true", help="also produce a Debian package")
+    parser.add_argument("--rpm", action="store_true", help="also produce an RPM")
+    parser.add_argument("--appimage", action="store_true", help="also produce an AppImage")
+    parser.add_argument("--release", action="store_true", help="only DEB, RPM, AppImage and hashes")
+    parser.add_argument("--tag", help="require an exact vMAJOR.MINOR.PATCH match with Cargo")
+    parser.add_argument("--output", type=Path, default=DIST)
     args = parser.parse_args()
     host = output("rustc", "--print", "host-tuple")
     if not host.endswith("-linux-gnu"):
         parser.error("Run on a native Linux GNU target")
+    if (args.release or args.rpm or args.appimage) and host != "x86_64-unknown-linux-gnu":
+        parser.error("The AppImage runtime and RPM specification require x86_64 GNU/Linux")
     meta = json.loads(output("cargo", "metadata", "--format-version", "1", "--locked",
                              "--filter-platform", host))
-    pkg = next(p for p in meta["packages"] if p["name"] == NAME)
-    version = pkg["version"]
+    members = [p for p in meta["packages"] if p["id"] in meta["workspace_members"]]
+    version = next(p["version"] for p in members if p["name"] == NAME)
+    if not re.fullmatch(r"\d+\.\d+\.\d+", version) or any(p["version"] != version for p in members):
+        parser.error("All Lunita crates must share the same stable release version")
+    if args.tag is not None and args.tag != "v" + version:
+        parser.error(f"Expected v{version} from Cargo, got {args.tag!r}")
     stamp = int(os.environ.get("SOURCE_DATE_EPOCH", 0))
     if not stamp and (ROOT / ".git").exists():
         stamp = int(output("git", "log", "-1", "--format=%ct"))
@@ -143,10 +251,13 @@ def main():
     binary = Path(meta["target_directory"]) / "release" / NAME
     if output(binary, "--version") != f"Lunita Studio {version}":
         raise RuntimeError("Wrong binary version")
-    name = f"{NAME}-{version}-linux-{host.split('-')[0]}"
-    DIST.mkdir(exist_ok=True)
+    dest = args.output.resolve()
+    dest.mkdir(exist_ok=True, parents=True)
+    artifacts = []
     with tempfile.TemporaryDirectory(prefix="lunita-package-") as tmp:
-        files = Path(tmp) / name
+        tmp = Path(tmp)
+        name = f"{NAME}-{version}-linux-{host.split('-')[0]}"
+        files = tmp / name
         files.mkdir()
         files.chmod(0o755)
         shutil.copyfile(binary, files / NAME)
@@ -155,14 +266,21 @@ def main():
         notices(meta, files / "TERCEROS.txt")
         for doc in (files / "TERCEROS.txt", files / "LEEME.md"):
             doc.chmod(0o644)
-        artifacts = [DIST / f"{name}.tar.gz"]
-        archive(files, artifacts[0], stamp)
-        if args.deb:
-            artifacts.append(debian(Path(tmp), files, version, stamp))
-    with (DIST / "SHA256SUMS").open("w", encoding="utf-8") as checksums:
+        if not args.release:
+            artifacts.append(dest / f"{name}.tar.gz")
+            archive(files, artifacts[0], stamp)
+        if args.release or args.deb or args.rpm or args.appimage:
+            tree = tmp / "tree"
+            install_tree(tree, files)
+            for build, enabled in [(debian, args.deb), (rpm, args.rpm), (appimage, args.appimage)]:
+                if args.release or enabled:
+                    artifacts.append(build(tmp, tree, dest, version, stamp))
+    with (dest / "SHA256SUMS").open("w", encoding="utf-8") as checksums:
         for path in artifacts:
-            print(sha256(path.read_bytes()).hexdigest(), path.name, sep="  ", file=checksums)
+            path.chmod(0o755 if path.suffix == ".AppImage" else 0o644)
+            print(checksum(path), path.name, sep="  ", file=checksums)
             print(path)
+    (dest / "SHA256SUMS").chmod(0o644)
 
 
 if __name__ == "__main__":

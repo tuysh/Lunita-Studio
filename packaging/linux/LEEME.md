@@ -2,8 +2,11 @@
 
 Esta es una versión inicial. Conserva una copia de tus textos importantes.
 
-- En el paquete portátil, abre una terminal en la carpeta extraída y ejecuta `./lunita-studio`. Para abrir un manuscrito directamente, usa `./lunita-studio "Mi historia.lun"`.
+- En el AppImage para Linux x86-64, activa el permiso de ejecución desde las propiedades del archivo. Al abrirlo se ejecuta sin instalarse. Si el sistema no tiene FUSE, usa `./Lunita-Studio-1.0.0-x86_64.AppImage --appimage-extract-and-run`. También se puede proporcionar la ruta de un .lun.
+- El paquete RPM añade el programa al menú en Fedora y distribuciones compatibles. Puedes instalar la ruta local con `sudo dnf install ./lunita-studio-1.0.0-1.x86_64.rpm`.
+- En el archivo .tar.gz para desarrolladores, abre una terminal en la carpeta extraída y ejecuta `./lunita-studio`. Para abrir un manuscrito directamente, usa `./lunita-studio "Mi historia.lun"`.
 - El paquete Debian añade Lunita Studio al menú de aplicaciones y permite elegirlo para abrir archivos `.lun`. Puedes instalar el archivo `.deb` con el instalador de software del sistema. Para desinstalarlo, quita el paquete `lunita-studio`.
+- Las tres descargas de la release incluyen el mismo ejecutable. Descarga también `SHA256SUMS` y ejecuta `sha256sum --ignore-missing --check SHA256SUMS` para verificar la que elegiste.
 - La interfaz requiere Vulkan y una sesión X11 o Wayland. En equipos sin un controlador de hardware compatible, Mesa puede usar renderizado por software.
 - Al abrir, elige **Nueva historia**, **Abrir historia**, **Importar manuscrito** o el libro de ejemplo. Para volver a Inicio desde el editor, pulsa el logotipo de la luna o Ctrl+Mayús+W.
 - Pulsa F1 para ver y personalizar los atajos. F5 activa la escritura continua, F9 abre las instantáneas y F11 permite escribir en modo de concentración.
