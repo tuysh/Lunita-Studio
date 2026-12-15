@@ -4,6 +4,7 @@ use gpui_kit::{
     component::{
         ActiveTheme, Icon,
         button::{Button, ButtonVariants},
+        menu::PopupMenu,
     },
     div,
     prelude::*,
@@ -30,6 +31,15 @@ pub fn tool(id: impl Into<ElementId>, name: &str, label: impl Into<SharedString>
         .icon(icon(name))
         .accessibility_label(title.clone())
         .tooltip(title)
+}
+
+/// The toolkit only enables scrolling automatically above twenty entries.
+/// Fewer can still overflow the usable area at high interface scales.
+pub fn fit_menu(menu: PopupMenu, w: &gpui_kit::Window) -> PopupMenu {
+    let area = content_size(w);
+    menu.scrollable(true)
+        .max_h(area.height * 0.72)
+        .max_w((area.width - w.rem_size()).min(w.rem_size() * 31.25))
 }
 
 pub fn rule(cx: &App) -> Div {

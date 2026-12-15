@@ -580,22 +580,28 @@ impl Studio {
                             _ = owner.update(cx, |s, cx| s.file_dialog(operation, w, cx));
                         })
                 };
+                // A second menu over the first would intercept wheel events
+                // before users could reach Save or Quit on a narrow window.
+                let inline_recent = !recent.is_empty() && space <= 46.;
+                let home_label = if inline_recent {
+                    "Inicio y recientes"
+                } else {
+                    "Volver a Inicio"
+                };
                 let home = owner.clone();
-                m = m
-                    .item(
-                        PopupMenuItem::new("Volver a Inicio")
-                            .icon(icon("house"))
-                            .on_click(move |_, w, cx| {
-                                _ = home.update(cx, |s, cx| s.home(w, cx));
-                            }),
-                    )
+                m = fit_menu(m, w)
+                    .item(PopupMenuItem::new(home_label).icon(icon("house")).on_click(
+                        move |_, w, cx| {
+                            _ = home.update(cx, |s, cx| s.home(w, cx));
+                        },
+                    ))
                     .separator()
                     .item(op("Nueva historia…", "book-plus", Operation::New))
                     .item(op("Abrir proyecto…", "folder-open", Operation::Open));
-                if !recent.is_empty() {
+                if !recent.is_empty() && !inline_recent {
                     let owner = owner.clone();
                     let recent = recent.clone();
-                    m = m.submenu("Recientes", w, cx, move |mut menu, _, _| {
+                    m = m.submenu("Recientes", w, cx, move |mut menu, w, _| {
                         for path in &recent {
                             let owner = owner.clone();
                             let path = path.clone();
@@ -615,7 +621,7 @@ impl Studio {
                                     });
                                 }));
                         }
-                        menu
+                        fit_menu(menu, w).max_w(w.rem_size() * 24.)
                     });
                 }
                 m.separator()

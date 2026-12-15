@@ -293,8 +293,8 @@ impl Studio {
                     s.plan.focus.focus(w, cx);
                 });
             })
-            .context_menu(move |m, _, cx| match menu.upgrade() {
-                Some(owner) => Self::item_menu(&owner, id, m, cx),
+            .context_menu(move |m, w, cx| match menu.upgrade() {
+                Some(owner) => Self::item_menu(&owner, id, fit_menu(m, w), cx),
                 _ => m,
             });
         div()

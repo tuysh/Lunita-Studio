@@ -509,8 +509,8 @@ impl Studio {
             .on_drop(move |src: &Drag, w, cx| {
                 _ = drop.update(cx, |s, cx| s.drop_item(src.id, id, w, cx));
             })
-            .context_menu(move |menu, _, cx| match context.upgrade() {
-                Some(owner) => Self::item_menu(&owner, id, menu, cx),
+            .context_menu(move |menu, w, cx| match context.upgrade() {
+                Some(owner) => Self::item_menu(&owner, id, fit_menu(menu, w), cx),
                 _ => menu,
             });
         div()

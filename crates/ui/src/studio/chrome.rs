@@ -86,7 +86,7 @@ impl Studio {
         let p = &self.prefs;
         let (dark, steady, typewriter, scale) = (p.dark, p.reduced_motion, p.typewriter, p.scale);
         tool("settings", "settings-2", "Preferencias")
-            .dropdown_menu(move |mut m, _, _| {
+            .dropdown_menu(move |mut m, w, _| {
                 let toggle = |label, checked, f: fn(&mut Preferences)| {
                     let owner = owner.clone();
                     PopupMenuItem::new(label)
@@ -96,7 +96,7 @@ impl Studio {
                         })
                 };
                 let keys = owner.clone();
-                m = m
+                m = fit_menu(m, w)
                     .item(
                         PopupMenuItem::new("Atajos de teclado · F1")
                             .icon(icon("keyboard"))
@@ -150,7 +150,7 @@ impl Studio {
                 b.label(label).child(icon("chevron-down").size_3p5())
             })
             .when(space <= 38., |b| b.icon(icon("panels-top-left")))
-            .dropdown_menu(move |mut m, _, _| {
+            .dropdown_menu(move |mut m, w, _| {
                 let layout =
                     |label,
                      symbol,
@@ -164,8 +164,7 @@ impl Studio {
                                 _ = owner.update(cx, |s, cx| action(s, w, cx));
                             })
                     };
-                m = m
-                    .scrollable(true)
+                m = fit_menu(m, w)
                     .check_side(gpui_kit::component::Side::Right)
                     .label("Editor")
                     .item(layout(
@@ -352,7 +351,7 @@ impl Studio {
             .label(theme::family(face))
             .child(icon("chevron-down").size_3p5())
             .tooltip("Tipografía del editor")
-            .dropdown_menu(move |mut menu, _, _| {
+            .dropdown_menu(move |mut menu, w, _| {
                 for option in [Typeface::Serif, Typeface::Sans, Typeface::Mono] {
                     let owner = owner.clone();
                     menu = menu.item(
@@ -364,7 +363,7 @@ impl Studio {
                             }),
                     );
                 }
-                menu
+                fit_menu(menu, w)
             })
             .into_any_element()
     }
@@ -376,7 +375,7 @@ impl Studio {
             .label(size.to_string())
             .child(icon("chevron-down").size_3p5())
             .tooltip("Tamaño de la letra")
-            .dropdown_menu(move |mut menu, _, _| {
+            .dropdown_menu(move |mut menu, w, _| {
                 for value in [12, 14, 16, 17, 18, 19, 20, 21, 22, 24, 26, 28, 32, 36, 38] {
                     let owner = owner.clone();
                     menu = menu.item(
@@ -388,7 +387,7 @@ impl Studio {
                             }),
                     );
                 }
-                menu
+                fit_menu(menu, w)
             })
             .into_any_element()
     }
@@ -396,7 +395,7 @@ impl Studio {
         let owner = cx.weak_entity();
         let spacing = self.prefs.line_spacing;
         tool("spacing", "list-chevrons-up-down", "Interlineado")
-            .dropdown_menu(move |mut menu, _, _| {
+            .dropdown_menu(move |mut menu, w, _| {
                 menu = menu.label("Interlineado");
                 for value in [1.25, 1.4, 1.5, 1.65, 1.8, 2.] {
                     let owner = owner.clone();
@@ -410,7 +409,7 @@ impl Studio {
                             }),
                     );
                 }
-                menu
+                fit_menu(menu, w)
             })
             .into_any_element()
     }
