@@ -34,6 +34,13 @@ pub(super) struct Inspector {
     job: Option<Task<()>>,
 }
 impl Inspector {
+    // Entering the bin hides the inspector even if the same scene is
+    // restored later. Cancel any pending comparison for the previous page.
+    pub(super) fn suspend(&mut self) {
+        self.job = None;
+        self.versions = None;
+    }
+
     pub(super) fn new(
         book: &Entity<Workspace>,
         history: bool,
@@ -110,9 +117,9 @@ impl Studio {
     pub(super) fn sync_inspector(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         if self.inspector.id != self.book.read(cx).selected() {
             self.inspector = Inspector::new(&self.book, self.inspector.history, w, cx);
-            if self.inspector.history {
-                self.read_versions(w, cx);
-            }
+        }
+        if self.inspector.history && self.inspector.job.is_none() {
+            self.read_versions(w, cx);
         }
     }
     pub(super) fn history(&mut self, w: &mut Window, cx: &mut Context<Self>) {

@@ -512,7 +512,9 @@ impl Editor {
             && let Some(top) = frame.caret(&doc, 0)
             && e.position.y < top.y
         {
-            cx.emit(Event::Rename);
+            if !self.read_only(cx) {
+                cx.emit(Event::Rename);
+            }
             return;
         }
         let at = frame.hit(e.position);

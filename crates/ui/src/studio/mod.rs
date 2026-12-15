@@ -275,7 +275,7 @@ impl Studio {
         };
         self.save_timer = None;
         let revision = batch.revision;
-        let captured = !batch.captures.is_empty();
+        let history_changed = !batch.captures.is_empty() || batch.recovered_trash.is_some();
         let io = self.io.clone();
         let book = self.book.clone();
         cx.spawn_in(w, async move |this, cx| {
@@ -289,7 +289,7 @@ impl Studio {
                     s.controls_hidden = false;
                 }
                 book.update(cx, |b, _| b.finish_save(revision, result));
-                if !failed && captured && s.inspector.history && !s.in_trash(cx) {
+                if !failed && history_changed && s.inspector.history && !s.in_trash(cx) {
                     s.read_versions(w, cx);
                 }
                 if s.files.active {
@@ -345,6 +345,8 @@ impl Studio {
         let trash = self.in_trash(cx);
         if trash {
             self.focus_mode = false;
+            self.inspector.suspend();
+            self.selection = None;
             self.stop_continuous(cx);
             self.trash
                 .remember(self.editor.read(cx).id, self.book.read(cx));

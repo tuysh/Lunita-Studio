@@ -23,6 +23,10 @@ struct Story {
 
 impl Story {
     fn new(cx: &mut TestAppContext, compact: bool) -> Self {
+        Self::open(cx, compact, false)
+    }
+
+    fn open(cx: &mut TestAppContext, compact: bool, legacy: bool) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let library = Arc::new(LocalLibrary::new(
             dir.path().join("config"),
@@ -49,6 +53,11 @@ impl Story {
         book.snapshot(scene, "Una noche").unwrap();
         opened.repository.save(&book.pending()).unwrap();
         drop(opened.repository);
+        if legacy {
+            let db = rusqlite::Connection::open(&opened.path).unwrap();
+            db.execute_batch("UPDATE nodes SET metadata=json_set(metadata,'$.notes','Nota anterior') WHERE id=3;
+                 INSERT INTO versions(item, title, words, text, marks) VALUES(3, 'Papelera previa', 1, 'Mar', '[]');").unwrap();
+        }
         cx.update(gpui_kit::init);
         let local = Arc::clone(&library);
         let dims = if compact {
@@ -109,6 +118,13 @@ fn trash_root_is_a_list_and_preview_is_read_only_until_restore(cx: &mut TestAppC
     });
     story.act(cx, |w, cx| {
         assert!(w.find("purge-item").visible());
+        double_click_heading(w, cx);
+    });
+    story.act(cx, |w, cx| {
+        assert!(
+            w.try_find("accept").is_none(),
+            "discarded titles cannot be changed"
+        );
         assert!(w.find(("restore-trash", story.scene)).visible());
         for key in [
             "f11",
@@ -153,6 +169,11 @@ fn trash_root_is_a_list_and_preview_is_read_only_until_restore(cx: &mut TestAppC
         assert!(w.find("inspector").visible());
         w.press("ctrl-home", cx);
         w.input("Después. ", cx);
+        double_click_heading(w, cx);
+    });
+    story.act(cx, |w, cx| {
+        assert!(w.find("accept").visible());
+        w.press("escape", cx);
     });
     story.close(cx);
     let file = story.library.example().unwrap();
@@ -295,4 +316,45 @@ fn previewing_a_folder_shows_its_contents_and_restores_the_whole_section(cx: &mu
     assert_eq!(scene.get(), story.scene);
     assert_eq!(file.repository.load(scene).unwrap().text(), story.initial);
     assert_eq!(file.repository.versions(scene).unwrap().len(), 1);
+}
+
+fn double_click_heading(w: &mut Window, cx: &mut App) {
+    use gpui_kit::{InputEvent, MouseButton, MouseDownEvent, point};
+    w.dispatch_event(
+        MouseDownEvent {
+            button: MouseButton::Left,
+            position: point(px(730.), px(193.)),
+            click_count: 2,
+            modifiers: Default::default(),
+            first_mouse: false,
+        }
+        .to_platform_input(),
+        cx,
+    );
+    w.render_frame(cx);
+}
+
+#[gpui_kit::test]
+fn recovery_refreshes_an_already_open_history_after_the_save_commits(cx: &mut TestAppContext) {
+    let story = Story::open(cx, false, true);
+    story.act(cx, |w, cx| {
+        w.press("f9", cx);
+        w.click(("tree-item", story.trash), cx);
+    });
+    story.act(cx, |w, cx| {
+        assert!(w.try_find("empty-trash").is_none());
+        w.click("recover-trash-document", cx);
+    });
+    story.act(cx, |w, _| {
+        assert!(w.find("snapshot-count").visible());
+        assert!(w.find(("version", 2u64)).visible());
+    });
+    story.close(cx);
+    let file = story.library.example().unwrap();
+    let node = file.project.node(file.active).unwrap();
+    assert_eq!(node.details.notes, "Nota anterior");
+    assert_eq!(
+        file.repository.versions(file.active).unwrap()[0].name,
+        "Papelera previa"
+    );
 }
