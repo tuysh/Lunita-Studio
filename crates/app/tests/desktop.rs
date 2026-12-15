@@ -416,6 +416,36 @@ fn smallest_window_at_double_scale_keeps_primary_actions_and_selected_card_visib
         cx.executor()
             .advance_clock(std::time::Duration::from_millis(300));
     }
+    cx.update_window(window.into(), |_, w, cx| {
+        w.press("ctrl-1", cx);
+        w.press("ctrl-alt-d", cx);
+        w.render_frame(cx);
+        let headers = w.find_all("pane-title");
+        assert_eq!(headers.len(), 2);
+        // Even at 200% each pane has space for two complete default lines.
+        let text_height = headers[1].bounds().top() - headers[0].bounds().bottom();
+        assert!(text_height >= w.rem_size() * 3.92);
+        assert!(w.try_find("bold").is_none());
+        assert_eq!(w.find_all("pane-format").len(), 1);
+        w.click("pane-format", cx);
+        w.render_frame(cx);
+        assert!(w.find_by_label("Negrita").visible());
+        assert!(w.find_by_label("Resaltar").visible());
+        w.press("escape", cx);
+        w.press("f11", cx);
+        assert!(w.find("escape").visible());
+        w.input("Vera", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        // With reduced motion no animation clock needs to advance.
+        assert!(w.try_find("escape").is_none());
+        w.press("escape", cx);
+        assert!(w.find("pane-format").visible());
+    })
+    .unwrap();
 }
 
 #[gpui_kit::test]

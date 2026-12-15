@@ -8,7 +8,7 @@ use crate::{
 use gpui_kit::{
     AnyElement, App, Entity, Focusable, FontWeight, Role, Subscription, Task, TestSupportExt as _,
     Window,
-    component::{ActiveTheme, Selectable, h_flex, v_flex},
+    component::{ActiveTheme, Selectable, Sizable, h_flex, v_flex},
     div,
     prelude::*,
     rems,
@@ -139,7 +139,7 @@ impl Studio {
         self.plan.transition += 1;
         self.activate_other(w, cx);
     }
-    pub(super) fn manuscripts(&self, width: f32, cx: &Context<Self>) -> AnyElement {
+    pub(super) fn manuscripts(&self, width: f32, tight: bool, cx: &Context<Self>) -> AnyElement {
         let Some(split) = self.split.as_ref().filter(|_| !self.focus_mode) else {
             return self.editor.clone().into_any_element();
         };
@@ -168,7 +168,7 @@ impl Studio {
                 .flex_1()
                 .child(
                     h_flex()
-                        .h(rems(2.4))
+                        .h(rems(if tight { 1.85 } else { 2.4 }))
                         .px_2()
                         .flex_none()
                         .gap_1()
@@ -202,6 +202,7 @@ impl Studio {
                                     }
                                 })),
                         )
+                        .when(tight && active, |row| row.child(self.pane_format(cx)))
                         .child(
                             tool(
                                 "lock",
@@ -212,6 +213,7 @@ impl Studio {
                                     "Solo lectura en este panel"
                                 },
                             )
+                            .when(tight, |b| b.small())
                             .selected(locked)
                             .on_click(cx.listener(
                                 move |s, _, w, cx| {
@@ -228,14 +230,14 @@ impl Studio {
                             )),
                         )
                         .child(
-                            tool("close-pane", "x", "Cerrar este panel").on_click(cx.listener(
-                                move |s, _, w, cx| {
+                            tool("close-pane", "x", "Cerrar este panel")
+                                .when(tight, |b| b.small())
+                                .on_click(cx.listener(move |s, _, w, cx| {
                                     if active {
                                         s.activate_other(w, cx);
                                     }
                                     s.stop_split(w, cx);
-                                },
-                            )),
+                                })),
                         ),
                 )
                 .child(div().flex_1().min_h_0().child(editor.clone()))

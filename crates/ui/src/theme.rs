@@ -60,6 +60,7 @@ icon_assets!(
         Target,
         TextAlignStart,
         Trash,
+        Type,
         Underline,
         X,
     ]

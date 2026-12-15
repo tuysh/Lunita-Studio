@@ -10,7 +10,7 @@ use gpui_kit::{
     Animation, AnimationExt as _, AnyElement, Div, Focusable, FontWeight, Role,
     TestSupportExt as _, Window,
     component::{
-        ActiveTheme, Disableable, Selectable,
+        ActiveTheme, Disableable, Selectable, Sizable,
         button::{Button, ButtonVariants},
         h_flex,
         menu::{DropdownMenu, PopupMenuItem},
@@ -23,6 +23,19 @@ use gpui_kit::{
 use lunita_application::{Preferences, SaveState, Typeface};
 use lunita_domain::Mark;
 use std::time::Duration;
+
+const FORMATS: [(Mark, &str, &str, &str); 5] = [
+    (Mark::Bold, "bold", "Negrita", "Negrita · Ctrl+B"),
+    (Mark::Italic, "italic", "Cursiva", "Cursiva · Ctrl+I"),
+    (
+        Mark::Underline,
+        "underline",
+        "Subrayado",
+        "Subrayado · Ctrl+U",
+    ),
+    (Mark::Strike, "strikethrough", "Tachado", "Tachado"),
+    (Mark::Highlight, "highlighter", "Resaltar", "Resaltar"),
+];
 
 impl Studio {
     pub(super) fn focus_content(&self, w: &mut Window, cx: &mut Context<Self>) {
@@ -440,6 +453,30 @@ impl Studio {
             })
             .into_any_element()
     }
+    pub(super) fn pane_format(&self, cx: &Context<Self>) -> AnyElement {
+        let editor = self.editor.downgrade();
+        let draft = self.book.read(cx).current();
+        let style = draft.map(|d| d.style()).unwrap_or_default();
+        tool("pane-format", "type", "Formato de texto")
+            .small()
+            .disabled(self.editor.read(cx).locked || draft.is_none())
+            .dropdown_menu(move |mut menu, w, _| {
+                for (mark, symbol, name, _) in FORMATS {
+                    let editor = editor.clone();
+                    menu = menu.item(
+                        PopupMenuItem::new(name)
+                            .icon(icon(symbol))
+                            .checked(style.has(mark))
+                            .on_click(move |_, w, cx| {
+                                _ = editor
+                                    .update(cx, |e, cx| e.command(Command::Toggle(mark), w, cx));
+                            }),
+                    );
+                }
+                fit_menu(menu, w)
+            })
+            .into_any_element()
+    }
     fn toolbar(&self, width: f32, short: bool, cx: &Context<Self>) -> AnyElement {
         h_flex()
             .w_full()
@@ -469,33 +506,14 @@ impl Studio {
             .when(width > 24., |v| {
                 v.child(self.font_sizes(cx)).child(rule(cx))
             })
-            .child(self.edit_tool(Command::Toggle(Mark::Bold), "bold", "Negrita · Ctrl+B", cx))
-            .child(self.edit_tool(
-                Command::Toggle(Mark::Italic),
-                "italic",
-                "Cursiva · Ctrl+I",
-                cx,
-            ))
-            .child(self.edit_tool(
-                Command::Toggle(Mark::Underline),
-                "underline",
-                "Subrayado · Ctrl+U",
-                cx,
-            ))
-            .when(width > 21., |v| {
-                v.child(self.edit_tool(
-                    Command::Toggle(Mark::Strike),
-                    "strikethrough",
-                    "Tachado",
-                    cx,
-                ))
-                .child(self.edit_tool(
-                    Command::Toggle(Mark::Highlight),
-                    "highlighter",
-                    "Resaltar",
-                    cx,
-                ))
-            })
+            .children(
+                FORMATS
+                    .into_iter()
+                    .take(if width > 21. { 5 } else { 3 })
+                    .map(|(mark, symbol, _, hint)| {
+                        self.edit_tool(Command::Toggle(mark), symbol, hint, cx)
+                    }),
+            )
             .when(width > 27., |v| v.child(rule(cx)).child(self.spacing(cx)))
             .child(div().flex_1())
             .when(width > 44., |v| v.child(div().w(rems(4.125)).flex_none()))
@@ -674,13 +692,19 @@ impl Studio {
         let width = panels.center;
         let short = content_size(w).height / w.rem_size() < 22.;
         let writing = self.plan.mode == Mode::Write || self.focus_mode;
+        let tight_split = short && width < 50. && self.split.is_some();
         let surface = if writing {
             v_flex()
                 .size_full()
-                .when(!self.focus_mode, |v| {
+                .when(!self.focus_mode && !tight_split, |v| {
                     v.child(self.toolbar(width, short, cx))
                 })
-                .child(div().flex_1().min_h_0().child(self.manuscripts(width, cx)))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_h_0()
+                        .child(self.manuscripts(width, tight_split, cx)),
+                )
                 .when(!self.focus_mode && !(short && self.split.is_some()), |v| {
                     v.child(self.footer(width, title_width(w) <= 72., cx))
                 })
@@ -712,5 +736,17 @@ impl Studio {
             })
             .when_some(panels.drawer, |r, side| r.child(self.drawer(side, w, cx)))
             .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_compact_format_menu_bundles_its_icons() {
+        // icon() checks the application's actual asset source in unit tests.
+        let _ = super::icon("type");
+        for (_, symbol, _, _) in super::FORMATS {
+            let _ = super::icon(symbol);
+        }
     }
 }
