@@ -1,8 +1,12 @@
+mod binder;
+mod forms;
 use crate::{
     editor::{Command, Editor, Event},
     theme,
     widgets::*,
 };
+use binder::Binder;
+use forms::Field;
 use gpui_kit::{
     App, Entity, Focusable, KeyBinding, Subscription, Task, Window, actions,
     component::{
@@ -21,11 +25,26 @@ use std::{path::PathBuf, time::Duration};
 
 actions!(
     studio,
-    [Save, Quit, NextScene, PreviousScene, ToggleTheme, FocusMode]
+    [
+        Save,
+        Quit,
+        NextScene,
+        PreviousScene,
+        ToggleTheme,
+        FocusMode,
+        NewScene,
+        NewFolder,
+        ToggleBinder,
+        FocusTree
+    ]
 );
 
 pub(super) fn bind(cx: &mut App) {
     cx.bind_keys([
+        KeyBinding::new("ctrl-n", NewScene, Some("Studio")),
+        KeyBinding::new("ctrl-alt-n", NewFolder, Some("Studio")),
+        KeyBinding::new("ctrl-shift-b", ToggleBinder, Some("Studio")),
+        KeyBinding::new("f6", FocusTree, Some("Studio")),
         KeyBinding::new("ctrl-s", Save, Some("Studio")),
         KeyBinding::new("ctrl-q", Quit, Some("Studio")),
         KeyBinding::new("ctrl-w", Quit, Some("Studio")),
@@ -57,6 +76,7 @@ pub(super) struct Studio {
     library: SharedLibrary,
     path: PathBuf,
     editor: Entity<Editor>,
+    binder: Binder,
     prefs: Preferences,
     _subscriptions: Vec<Subscription>,
     save_timer: Option<Task<()>>,
@@ -83,15 +103,22 @@ impl Studio {
         window.set_window_title(&format!("{} · Lunita Studio", workspace.project().title()));
         let book = cx.new(|_| workspace);
         let editor = cx.new(|cx| Editor::new(book.clone(), prefs.clone(), cx));
+        let binder = Binder::new(book.read(cx), cx);
         let sub = cx.subscribe_in(&editor, window, |this, _, event, w, cx| match event {
             Event::Edited => this.changed(w, cx),
-            Event::Rename => {}
+            Event::Rename => {
+                let id = this.book.read(cx).selected();
+                if !id.is_root() {
+                    this.prompt(Field::Rename(id), w, cx)
+                }
+            }
             Event::Focused | Event::Selection => cx.notify(),
         });
         editor.focus_handle(cx).focus(window, cx);
         let mut view = Self {
             book,
             editor,
+            binder,
             io,
             library,
             path,
@@ -108,7 +135,7 @@ impl Studio {
     }
 
     fn save_preferences(&mut self, cx: &mut Context<Self>) {
-        let library = self.library.clone();
+        let library = std::sync::Arc::clone(&self.library);
         let prefs = self.prefs.clone();
         cx.background_spawn(async move {
             if let Err(err) = library.save_preferences(&prefs) {
@@ -171,6 +198,7 @@ impl Studio {
         let Ok(request) = self.book.update(cx, |b, _| b.select(id)) else {
             return;
         };
+        self.binder.reveal(id, self.book.read(cx));
         self.editor.update(cx, |e, cx| e.show(id, cx));
         self.editor.focus_handle(cx).focus(w, cx);
         self.notice = None;
@@ -353,7 +381,7 @@ impl Studio {
 }
 
 impl Render for Studio {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let error = match self.book.read(cx).state() {
             SaveState::Error(err) => Some(err.to_string()),
             _ => self.notice.clone(),
@@ -364,6 +392,26 @@ impl Render for Studio {
             .text_color(cx.theme().foreground)
             .font_family(theme::UI)
             .key_context("Studio")
+            .on_action(
+                cx.listener(|s, _: &NewScene, w, cx| s.add_here(lunita_domain::Kind::Text, w, cx)),
+            )
+            .on_action(
+                cx.listener(|s, _: &NewFolder, w, cx| {
+                    s.add_here(lunita_domain::Kind::Folder, w, cx)
+                }),
+            )
+            .on_action(cx.listener(|s, _: &ToggleBinder, w, cx| {
+                s.prefs.binder = !s.prefs.binder;
+                s.editor.focus_handle(cx).focus(w, cx);
+                s.save_preferences(cx);
+                cx.notify();
+            }))
+            .on_action(cx.listener(|s, _: &FocusTree, w, cx| {
+                s.prefs.binder = true;
+                s.focus_mode = false;
+                s.binder.focus.focus(w, cx);
+                cx.notify();
+            }))
             .on_action(cx.listener(|s, _: &Save, w, cx| s.save(w, cx)))
             .on_action(cx.listener(|s, _: &Quit, w, cx| {
                 if s.should_close(w, cx) {
@@ -385,8 +433,23 @@ impl Render for Studio {
                         .child(self.save_status(cx)),
                 )
             })
-            .when(!self.focus_mode, |v| v.child(self.toolbar(cx)))
-            .child(div().flex_1().min_h_0().child(self.editor.clone()))
-            .when(!self.focus_mode, |v| v.child(self.footer(cx)))
+            .child(
+                h_flex()
+                    .items_stretch()
+                    .flex_1()
+                    .min_h_0()
+                    .when(!self.focus_mode && self.prefs.binder, |row| {
+                        row.child(self.tree(w, cx))
+                    })
+                    .child(
+                        v_flex()
+                            .h_full()
+                            .flex_1()
+                            .min_w_0()
+                            .when(!self.focus_mode, |v| v.child(self.toolbar(cx)))
+                            .child(div().flex_1().min_h_0().child(self.editor.clone()))
+                            .when(!self.focus_mode, |v| v.child(self.footer(cx))),
+                    ),
+            )
     }
 }

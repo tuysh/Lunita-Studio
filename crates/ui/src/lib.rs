@@ -62,7 +62,7 @@ impl Desktop {
         cx: &mut Context<Self>,
     ) {
         self.error = None;
-        let library = self.library.clone();
+        let library = std::sync::Arc::clone(&self.library);
         let start = cx.background_spawn(async move {
             let prefs = library.preferences().unwrap_or_default();
             let source = path.or_else(|| prefs.recent.first().cloned());
@@ -78,7 +78,7 @@ impl Desktop {
                 theme::apply(&prefs, cx);
                 match session {
                     Ok(session) => {
-                        let library = this.library.clone();
+                        let library = std::sync::Arc::clone(&this.library);
                         this.studio =
                             Some(cx.new(|cx| Studio::new(library, session, prefs, w, cx)));
                     }
