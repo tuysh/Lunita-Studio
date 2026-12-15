@@ -20,6 +20,7 @@ Elige **Nueva historia** y escribe un título. Decide dónde guardar el archivo 
 - **Planifica** con las fichas agrupadas por parte. En [Esquema](docs/img/esquema.png) puedes plegar una carpeta sin perder su recuento de palabras. La indicación **Parcial** distingue las metas que solo cubren parte del texto. Las escenas conservan el mismo orden en las tres vistas.
 - **Escribe** en una escena, recorre el libro en continuo o abre dos paneles desde [Vista](docs/img/vista.png). El pie identifica el panel activo y cuenta las palabras de la escena o de la selección. En **Concentración** los controles desaparecen al escribir y vuelven al mover el puntero.
 - **Corrige** nombres o frases con [Buscar y reemplazar](docs/guia.md#buscar-y-reemplazar). Puedes avanzar aparición por aparición o cambiarlas todas en la escena y deshacer el lote en un paso. Los filtros distinguen mayúsculas, palabras completas y expresiones regulares.
+- **Recupera** escenas y carpetas desde la [Papelera](docs/guia.md#recupera-una-escena). Puedes leer y copiar el texto antes de restaurarlo. La papelera se vacía únicamente cuando lo confirmas.
 - **Revisa** la sinopsis y las notas en el Inspector. El reloj muestra cuántas [instantáneas](docs/img/historial.png) tiene cada escena. Al [comparar dos versiones](docs/img/comparar.png) puedes saltar entre las frases añadidas y retiradas y ver cuánto varió el recuento de palabras. Al restaurar, Lunita conserva el texto que reemplazas.
 
 | Fichas | Dos escenas en modo oscuro |
@@ -31,6 +32,8 @@ Elige **Nueva historia** y escribe un título. Decide dónde guardar el archivo 
 | Abrir el ejemplo desde Inicio | Ctrl+E |
 | Crear una escena o una carpeta | Ctrl+N o Ctrl+Alt+N |
 | Cambiar entre Escribir, Fichas y Esquema | Ctrl+1, Ctrl+2 o Ctrl+3 |
+| Enviar la selección del árbol a Papelera | Supr |
+| Volver de una vista previa a Papelera | Esc |
 | Abrir el buscador de proyecto | Ctrl+K |
 | Buscar o reemplazar en la escena | Ctrl+F o Ctrl+H |
 | Activar la escritura continua | F5 |
@@ -44,7 +47,7 @@ Elige **Nueva historia** y escribe un título. Decide dónde guardar el archivo 
 
 ## Archivos y compatibilidad
 
-Lunita 1.1.0 abre los archivos `.lun` de la versión 1.0.0. Conserva una copia independiente de tus manuscritos. El guardado automático se activa al hacer una pausa de medio segundo, al cambiar de ventana o cada diez segundos si sigues escribiendo. **Guardar una copia** permite elegir otro archivo sin interrumpir la edición del original.
+Lunita 1.1.1 abre los archivos `.lun` de las versiones 1.0.0 y 1.1.0. Conserva una copia independiente de tus manuscritos. El guardado automático se activa al hacer una pausa de medio segundo, al cambiar de ventana o cada diez segundos si sigues escribiendo. **Guardar una copia** permite elegir otro archivo sin interrumpir la edición del original.
 
 **Importar manuscrito** crea un proyecto independiente a partir de TXT, RTF, OpenWriting o un proyecto descomprimido de Scrivener. La conversión desde Scrivener es parcial y experimental. Se ha probado con datos sintéticos. Lee los [formatos admitidos y los límites de conversión](docs/formato-lun.md) antes de importar. Los archivos adjuntos se quedan en el original.
 
@@ -71,8 +74,8 @@ Si falla el controlador Vulkan, usa **Abrir con OpenGL** en el menú contextual 
 
 ```sh
 python3 scripts/package_linux.py
-python3 scripts/package_linux.py --release --tag v1.1.0
-python3 scripts/verify_linux.py --tag v1.1.0 --smoke
+python3 scripts/package_linux.py --release --tag v1.1.1
+python3 scripts/verify_linux.py --tag v1.1.1 --smoke
 ```
 
 El primer comando crea un archivo `.tar.gz` para la arquitectura del equipo. El segundo crea AppImage, RPM y DEB para Linux x86-64 en `dist/` con sus sumas SHA-256. El tercero verifica los paquetes y los ejecuta en pantallas virtuales. En Ubuntu se necesitan `curl`, `dpkg-dev`, `rpm`, `cpio`, `desktop-file-utils`, `shared-mime-info` y las [dependencias de las pruebas gráficas](docs/mediciones.md). La [guía de publicación](docs/publicacion.md) explica el ensayo en GitHub Actions y la publicación automática al subir una etiqueta.

@@ -21,7 +21,23 @@ Selecciona *Parte I · La isla*. Solo *El faro dormido* tiene una meta, de 450 p
 
 ![Esquema con sinopsis, palabras y metas por parte](img/esquema.png)
 
-Al desplegar más carpetas, el faro deja sitio a las filas del árbol. Vuelve a aparecer si hay espacio. Guarda fichas de personajes, ideas y referencias en **Investigación**. Si retiras una escena, la encontrarás en **Papelera**. Abre su menú con el botón derecho y elige **Restaurar** para recuperarla.
+Al desplegar más carpetas, el faro deja sitio a las filas del árbol. Vuelve a aparecer si hay espacio. Guarda fichas de personajes, ideas y referencias en **Investigación**.
+
+## Recupera una escena
+
+Selecciona *La casa azul* en el árbol **Proyecto** y pulsa **Supr**. También puedes arrastrarla a **Papelera** o elegir **Mover a la papelera** con el botón derecho. La escena deja de contar para la meta del manuscrito y queda dentro del mismo archivo `.lun`. **La papelera nunca se vacía automáticamente.**
+
+![La Papelera de Lunita con cinco elementos, una carpeta desplegada y acciones para restaurar](img/papelera.png)
+
+1. Abre **Papelera**. El número incluye las carpetas y todo lo que contienen. Lo último que enviaste aparece arriba.
+2. Abre una escena para leerla. Puedes buscar con **Ctrl+F** o seleccionar un pasaje y copiarlo con **Ctrl+C**. **Esc** vuelve a la lista. Si pulsas **Esc** de nuevo, regresas al proyecto.
+3. Pulsa **Restaurar** para volver a escribir. Al restaurar una carpeta recuperas también su contenido. Si prefieres rescatar una sola escena, pulsa **Restaurar** en su fila. Pasa el puntero por el botón para consultar el destino. Si la ubicación original ya no existe, Lunita usa **Manuscrito**.
+
+![Vista previa de la escena La casa azul en modo de solo lectura](img/papelera-lectura.png)
+
+**Eliminar…** actúa sobre el elemento abierto. **Vaciar papelera…** afecta a todos los elementos de la papelera de esa historia. Ambas acciones piden confirmación e indican cuántos elementos e instantáneas se perderán. Pulsa **Cancelar** o **Esc** para conservarlos. El borrado definitivo no se puede deshacer.
+
+Si una versión anterior te dejó escribir en la propia carpeta **Papelera**, verás **Texto anterior de Papelera**. Ese contenido se conserva incluso después de vaciarla. **Recuperar en Investigación** lo mueve a un documento editable con su formato, sinopsis, notas e instantáneas.
 
 ## Lee una transición y escribe sin distracciones
 

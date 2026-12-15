@@ -31,6 +31,12 @@ Las marcas son ternas `[inicio, fin, bits]` ordenadas y sin solapamientos. Se cu
 
 Los metadatos indican si el nodo es carpeta, su título, sinopsis, notas, etiqueta y estado (0 idea, 1 borrador, 2 en revisión, 3 finalizado). Incluyen su meta, la opción de compilar, los recuentos y la ubicación anterior cuando se mueve a la papelera.
 
+## Papelera y recuperación
+
+Desde la versión 1.1.1, la interfaz muestra la raíz 3 como lista y protege la edición de todos sus descendientes. Los elementos conservan su cuerpo, metadatos y versiones hasta que se confirme su eliminación. Vaciar la papelera quita los descendientes en una transacción. El nodo 3 se conserva. No hay caducidad.
+
+Los proyectos anteriores pueden tener texto o instantáneas en la propia raíz 3. **Recuperar en Investigación** crea un texto en la raíz 2, mueve allí el contenido y los metadatos y reasigna las instantáneas sin cambiar sus fechas. El formato sigue en `user_version = 1`. Abrir el proyecto no inicia una migración.
+
 ## Guardado y privacidad
 
 Lunita solicita un bloqueo exclusivo del archivo al abrirlo. Usa transacciones, sincronización completa y un diario temporal de SQLite. Si ves un archivo `-journal` después de una interrupción, consérvalo junto al proyecto para permitir su recuperación. La opción **Guardar una copia** incluye los cambios pendientes y nunca reemplaza un destino existente.
