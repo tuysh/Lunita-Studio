@@ -2,12 +2,13 @@ Lunita Studio 1.1.0 da más espacio a las escenas y permite revisar el peso de c
 
 ### Novedades
 
-- **Ventana e Inicio.** Minimiza, maximiza o cierra desde la barra de la ventana. Al cerrar con cambios pendientes, Lunita espera a que se guarden. Inicio dedica el espacio a tus ocho historias recientes y deja el ejemplo en **Abrir ejemplo**.
-- **Proyecto.** Al desplegar carpetas, el faro se retira si le quita espacio al árbol. El objetivo del manuscrito se compacta en ventanas bajas.
-- **Fichas y Esquema.** Las fichas conservan las secciones del libro. En el esquema puedes plegar una parte y seguir viendo su total de palabras y su meta. Si fijas una meta para la carpeta, tiene prioridad sobre la suma de las metas de sus hijos.
-- **Editor.** El menú **Vista** reúne la escritura continua, la división y la concentración. En la vista dividida, el número del panel activo se repite junto al recuento. En concentración, **Salir · F11** queda a la vista.
-- **Inspector.** Sinopsis y Notas tienen campos editables. El reloj indica cuántas instantáneas tiene la escena. Pulsa **F9** para crear una, compararla o recuperarla.
-- **Lectura.** Mejor contraste en el tema oscuro, etiquetas neutras y numeración de escenas coherente entre el editor y las fichas. El tema se cambia en **Preferencias** o con **Ctrl+Mayús+L**.
+- **Inicio** muestra la fecha de modificación de hasta ocho historias. Pasa el puntero por una fila o usa Tab para ver la × que la retira de Recientes. El ejemplo queda disponible en **Abrir ejemplo**.
+- Los **controles de ventana** permiten minimizar, maximizar y cerrar la aplicación. Lunita espera a que se guarden los cambios al cerrar. Si el archivo está en uso, puedes reintentar o guardar una copia. Si también falla la copia, ambos avisos permanecen visibles.
+- **Proyecto** cede espacio a las escenas. El faro se repliega al crecer el árbol y la meta del manuscrito se compacta en ventanas bajas.
+- **Fichas y Esquema** conservan las partes del libro. Puedes plegar una parte y seguir viendo su total de palabras. Cuando la meta es parcial, el Inspector muestra cuántas escenas cubre y calcula el progreso solo con esas palabras.
+- **Vista** reúne escritura continua, editor dividido y concentración. El pie identifica el panel activo. En concentración, los controles se desvanecen al escribir y vuelven al mover el puntero. Sal con **F11** o **Esc**.
+- **Inspector** distingue las áreas editables de Sinopsis y Notas. El reloj indica cuántas instantáneas tiene la escena. Pulsa **F9** para verlas en hora local y comparar dos versiones en paralelo o, en ventanas estrechas, en pestañas.
+- El **tema oscuro** gana contraste y resalta el panel activo. Las etiquetas usan tonos neutros y los recuentos comparten el mismo separador de miles. Cambia el tema en **Preferencias** o con **Ctrl+Mayús+L**.
 
 [Ver capturas y guía de uso](https://github.com/tuysh/Lunita-Studio/blob/v1.1.0/docs/guia.md) · [Mediciones de Linux](https://github.com/tuysh/Lunita-Studio/blob/v1.1.0/docs/mediciones.md)
 
