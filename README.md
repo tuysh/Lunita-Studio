@@ -52,7 +52,7 @@ La compilación básica reúne las escenas marcadas en texto, Markdown o HTML. L
 
 ## Consumo de recursos
 
-En la [prueba de la versión 1.0.0](docs/mediciones.md#lunita-studio-100) con renderizado por software, Lunita usó 180 MiB de RAM en Inicio y 179 MiB con 1 000 escenas. Con ese proyecto en reposo consumió el 0,33 % de un núcleo. Al pegar dos millones de palabras en párrafos cortos, la mediana hasta ver el texto fue de 108 ms y la del pico de memoria fue de 211 MiB. Las cifras cambian según el equipo y el controlador gráfico.
+En la [prueba de la versión 1.1.0](docs/mediciones.md#lunita-studio-110) con renderizado por software, Lunita usó 179 MiB de RAM en Inicio y 167 MiB con 1 000 escenas. Con ese proyecto en reposo consumió el 0,57 % de un núcleo. Al pegar dos millones de palabras en párrafos cortos, la mediana hasta ver el texto fue de 142 ms y la del pico de memoria fue de 210 MiB. Las cifras cambian según el equipo y el controlador gráfico.
 
 ## Compilar y ejecutar en Linux
 

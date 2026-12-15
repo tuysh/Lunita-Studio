@@ -1,5 +1,60 @@
 # Medir el editor en Linux
 
+## Lunita Studio 1.1.0
+
+Con un manuscrito de **1 000 escenas**, Lunita usó **167,36 MiB** de memoria residente (RSS) al abrir y el **0,57 % de un núcleo** en reposo. Después de 400 cambios de escena, el proceso ocupaba 173,45 MiB.
+
+| Al abrir | Primer contenido visible | RSS | PSS | CPU en reposo durante 30 s |
+| --- | ---: | ---: | ---: | ---: |
+| Inicio | 1,81 s | 178,54 MiB | 168,55 MiB | 0,50 % |
+| 10 escenas | 1,40 s | 177,26 MiB | 167,27 MiB | 0,43 % |
+| 1 000 escenas | 1,52 s | 167,36 MiB | 157,36 MiB | 0,57 % |
+| 1 000 escenas y 64 MiB de datos sin abrir | 1,57 s | 166,39 MiB | 156,40 MiB | 0,73 % |
+
+En el recorrido de Inicio al ejemplo y de vuelta, la quinta apertura de *La última marea* ocupó 188,43 MiB. Al regresar a Inicio se midieron 196,20 MiB. La memoria de las cachés permanece durante la sesión.
+
+### Escribir y pegar
+
+Al teclear cinco veces por segundo sobre una escena de 50 000 palabras, el proceso usó el 22,20 % de un núcleo, incluido el dibujo por software. La mediana desde la tecla hasta el cambio visible fue de 24 ms y el percentil 95 fue de 73 ms. En la prueba de escritura continua, el guardado automático ya había registrado 50 de las 60 letras antes de la pausa. Se verificaron las 60 a los 511 ms de la última tecla.
+
+| Pegado en una escena corta | Texto visible | Guardado y verificado desde Ctrl+V | Pico de RSS |
+| --- | ---: | ---: | ---: |
+| 50 000 palabras, párrafos de 12 | 52 ms | 85 ms | 179,50 MiB |
+| 50 000 palabras, párrafos de 100 | 58 ms | 102 ms | 177,83 MiB |
+| 50 000 palabras en un párrafo | 47 ms | 64 ms | 177,30 MiB |
+| 500 000 palabras, párrafos de 12 | 65 ms | 120 ms | 186,18 MiB |
+| 500 000 palabras, párrafos de 12 con saltos CRLF | 61 ms | 144 ms | 186,67 MiB |
+| 2 000 000 de palabras, párrafos de 12 | 142 ms | 333 ms | 210,14 MiB |
+
+El texto más largo tenía 10 837 607 caracteres. En los **144 pegados** se comprobó el contenido completo en SQLite, se deshizo la operación y se verificó la recuperación del original. El mayor pico registrado fue de 211,45 MiB. La serie incluye dos casos de pegado repetido. En cada uno se hicieron 20 repeticiones por proceso después del primer pegado. Las medianas de los percentiles 50 y 95 de esas repeticiones fueron 26 y 57 ms con 50 000 palabras, y 42 y 64 ms con 500 000.
+
+### Recorrer mil escenas
+
+Cada proceso hizo 400 cambios de selección en dos viajes de ida y vuelta por las primeras 101 escenas. En Fichas y Esquema, esas 101 escenas tenían 50 000 palabras de prosa cada una. En Escribir se usó el proyecto de apertura con textos cortos. Los tiempos miden el cambio visible del texto en Escribir y de la sinopsis en el Inspector en las otras vistas.
+
+| Vista | Mediana | Percentil 95 | RSS inicial | Tras 200 cambios | Tras 400 cambios |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Escribir | 20 ms | 36 ms | 167,36 MiB | 173,45 MiB | 173,45 MiB |
+| Fichas | 20 ms | 40 ms | 174,57 MiB | 174,57 MiB | 174,57 MiB |
+| Esquema | 20 ms | 33 ms | 175,81 MiB | 175,82 MiB | 175,82 MiB |
+
+En los 2 400 cambios de selección de Fichas y Esquema, el máximo de lecturas lógicas por recorrido de 400 cambios fue de 0,00 MiB según `/proc/PID/io`, con dos decimales de precisión. Al volver a Escribir, se abrió una escena distinta, se editó y se verificó el guardado de su texto completo.
+
+### Reproducir la medición de 1.1.0
+
+Los [51 registros](performance/studio-v1.1.0.jsonl) corresponden a 17 casos con tres procesos independientes por caso. Las tablas muestran la mediana de cada métrica, incluidos los percentiles y picos de cada proceso. Se compiló el [código de la aplicación](https://github.com/tuysh/Lunita-Studio/commit/dd2e226) con Rust 1.100.1 en Debian 13 x86-64. Se usaron cuatro núcleos compartidos, Xvfb de 1440 × 900 y renderizado por software con Mesa lavapipe. Durante parte de esta serie también se compilaron y probaron ajustes de la interfaz. Los tiempos dependen de la carga y el controlador gráfico. Los paquetes publicados se compilan por separado en Ubuntu.
+
+```sh
+cargo build --release --locked
+LUNITA_PRIVATE_XVFB=1 xvfb-run -a -s '-screen 0 1440x900x24' \
+  python3 scripts/measure_linux.py target/release/lunita-studio --runs 3 --idle 30 \
+  --cases autosave paste-12-50000 paste-100-50000 paste-50000-50000 \
+  paste-12-500000 typing scenes-10 scenes-1000 scenes-1000-blob home typing-5hz \
+  paste-crlf-12-500000 paste-12-2000000 paste-warm-12-50000 paste-warm-12-500000 \
+  cards-1000 outline-1000 > mediciones.jsonl
+python3 scripts/summarize_linux.py mediciones.jsonl
+```
+
 ## Lunita Studio 1.0.0
 
 En un proyecto con 1 000 escenas, Lunita usó **179,41 MiB de RAM** (RSS) y **0,33 % de un núcleo** en reposo. Tras 400 cambios de escena, el proceso marcó 179,53 MiB. Con cinco pulsaciones por segundo en una escena de 50 000 palabras usó un 14,43 % de un núcleo, incluido el dibujo por software. La mediana desde la tecla hasta el cambio visible fue de 21 ms y el percentil 95 fue de 45 ms.
