@@ -53,7 +53,8 @@ def show(path):
         if case == "home":
             home.append([case, len(trials), value("first_art_ms"), value("home.rss"),
                          value("home.pss"), value("transitions.0.editor.rss"),
-                         value("transitions.4.editor.rss"), value("transitions.4.home.rss")])
+                         value("transitions.4.editor.rss"), value("transitions.4.home.rss"),
+                         value("idle_percent_one_core") if "idle_percent_one_core" in trials[0] else "—"])
             continue
         resources.append([
             case, len(trials), value("first_text_ms"), value("settled.rss"), value("settled.pss"),
@@ -71,13 +72,14 @@ def show(path):
             planning.append([case, value("switch.n"), value("switch.p50_ms"), value("switch.p95_ms"),
                              value("plan_start.rss"), value("after_roundtrips.0.rss"),
                              value("after_roundtrips.1.rss"), value("logical_read_mib")])
-        elif case.startswith("scenes-") or case == "typing":
+        elif case.startswith("scenes-") or case in ("typing", "typing-5hz"):
             switches = "switch" in trials[0]
             name = "switch" if switches else "typing"
             timings.append([case, value(name + ".n"), value(name + ".p50_ms"),
                             value(name + ".p95_ms"),
                             value("after_roundtrips.0.rss") if switches else "—",
-                            value("after_roundtrips.1.rss") if switches else "—"])
+                            value("after_roundtrips.1.rss") if switches else "—",
+                            value("typing_percent_one_core") if "typing_percent_one_core" in trials[0] else "—"])
     table(["Caso", "Procesos", "Primer texto (ms)", "RSS (MiB)", "PSS (MiB)", "CPU en reposo (%)"], resources)
     table(["Caso", "Visible (ms)", "Verificado (ms)", "Δ pico antes de guardar (MiB)",
            "Δ RSS al guardar (MiB)", "Pico total (MiB)"], pastes)
@@ -86,9 +88,10 @@ def show(path):
            "Pico (MiB)"], warm)
     table(["Caso", "Cambios", "p50 (ms)", "p95 (ms)", "RSS inicio (MiB)",
            "RSS vuelta 1 (MiB)", "RSS vuelta 2 (MiB)", "Lecturas lógicas (MiB)"], planning)
-    table(["Caso", "Pulsaciones", "p50 (ms)", "p95 (ms)", "RSS vuelta 1 (MiB)", "RSS vuelta 2 (MiB)"], timings)
+    table(["Caso", "Pulsaciones", "p50 (ms)", "p95 (ms)", "RSS vuelta 1 (MiB)", "RSS vuelta 2 (MiB)",
+           "CPU al teclear (%)"], timings)
     table(["Caso", "Procesos", "Ilustración (ms)", "RSS (MiB)", "PSS (MiB)", "Editor 1 (MiB)",
-           "Editor 5 (MiB)", "Inicio 5 (MiB)"], home)
+           "Editor 5 (MiB)", "Inicio 5 (MiB)", "CPU en reposo (%)"], home)
 
 
 if __name__ == "__main__":

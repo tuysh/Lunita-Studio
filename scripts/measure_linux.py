@@ -265,17 +265,35 @@ def plan(display, path, pid, count, cards):
     return dict(samples, plan_start=before, logical_read_mib=round(reads / 1024**2, 2), exact=True)
 
 
-def typing(display, path):
+def idle_usage(pid, seconds):
+    if seconds <= 0:
+        return {}
+    before = cpu_seconds(pid)
+    begin = NOW()
+    time.sleep(seconds)
+    percent = 100 * (cpu_seconds(pid) - before) / (NOW() - begin)
+    return dict(idle_seconds=seconds, idle_percent_one_core=round(percent, 3))
+
+
+def typing(display, path, pid, paced):
     samples = []
+    before = cpu_seconds(pid)
+    begin = NOW()
     for _ in range(36):
+        key_start = NOW()
         samples.append(display.timed_key((385, 269, 615, 42), "x", False))
-        time.sleep(.018)
+        # Include the rest of the interval up to the next key, including
+        # the final key. Never send catch-up bursts on a slower machine.
+        time.sleep(max(0, key_start + .2 - NOW()) if paced else .018)
+    elapsed = NOW() - begin
+    used = cpu_seconds(pid) - before
     display.key("s")
     verify(path, "x"*36+"0001 · "+manuscript(50_000, 100))
-    return dict(typing=percentiles(samples), exact=True)
+    return dict(typing=percentiles(samples), exact=True, typing_seconds=round(elapsed, 3),
+                typing_cpu_seconds=round(used, 3), typing_percent_one_core=round(100 * used / elapsed, 3))
 
 
-def welcome(display, pid, start):
+def welcome(display, pid, start, idle):
     # Golden moon and dark sky in the Home illustration. The same region
     # is a pale solid background and purple text in the sample project.
     def moon():
@@ -285,6 +303,7 @@ def welcome(display, pid, start):
     result = dict(first_art_ms=round((NOW() - start)*1000, 2))
     time.sleep(.7)
     result["home"] = proc_memory(pid)
+    result.update(idle_usage(pid, idle))
     transitions = []
     for _ in range(5):
         begin = NOW()
@@ -310,7 +329,7 @@ def run(binary, case, display, idle, cycle):
         count = int(case.split("-")[1]) if planning or case.startswith("scenes-") else 1
         path = folder/"Test.lun"
         fixture(path, count, inert_mib=64 if case.endswith("-blob") else 0,
-                long=case=="typing", planning=planning)
+                long=case in ("typing", "typing-5hz"), planning=planning)
         env = dict(os.environ, HOME=home, XDG_DATA_HOME=home, XDG_CONFIG_HOME=home)
         start = NOW()
         app = sp.Popen([binary] if case == "home" else [binary, path], env=env)
@@ -318,7 +337,7 @@ def run(binary, case, display, idle, cycle):
             locate(display, home=case=="home")
             record = dict(case=case, cycle=cycle)
             if case == "home":
-                record.update(welcome(display, app.pid, start))
+                record.update(welcome(display, app.pid, start, idle))
             else:
                 record["first_text_ms"] = round((NOW()-start)*1000, 2)
                 time.sleep(.7)
@@ -334,15 +353,10 @@ def run(binary, case, display, idle, cycle):
                     record.update(paste(display, path, app.pid, text, case.startswith("paste-crlf-")))
             elif planning:
                 record.update(plan(display, path, app.pid, count, case.startswith("cards-")))
-            elif case=="typing":
-                record.update(typing(display, path))
+            elif case in ("typing", "typing-5hz"):
+                record.update(typing(display, path, app.pid, paced=case == "typing-5hz"))
             elif case.startswith("scenes-"):
-                if idle > 0:
-                    before = cpu_seconds(app.pid)
-                    begin = NOW()
-                    time.sleep(idle)
-                    record["idle_percent_one_core"] = round(100*(cpu_seconds(app.pid)-before)/(NOW()-begin), 3)
-                    record["idle_seconds"] = idle
+                record.update(idle_usage(app.pid, idle))
                 record.update(travel(display, app.pid, count))
             elif case != "home":
                 raise ValueError(f"Unknown case: {case}")
