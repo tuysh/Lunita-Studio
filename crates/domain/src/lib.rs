@@ -1,1 +1,6 @@
-//! Manuscript structure and editing rules, independent of storage and desktop APIs.
+//! Editing and manuscript rules. No GUI runtime, serialization or file system.
+mod document;
+mod draft;
+
+pub use document::{Document, InvalidSpan, Mark, Span, Style};
+pub use draft::{Draft, Selection};
