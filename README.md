@@ -47,6 +47,10 @@ Esta es una versión inicial. Conserva una copia independiente de tus manuscrito
 
 La compilación básica reúne las escenas marcadas en texto, Markdown o HTML. La maquetación de portadas y páginas y la personalización del PDF quedan para la última etapa del proyecto.
 
+## Consumo de recursos
+
+En la [prueba de la versión 1.0.0](docs/mediciones.md#lunita-studio-100) con renderizado por software, Lunita usó 180 MiB de RAM en Inicio y 179 MiB con 1.000 escenas. Con ese proyecto en reposo consumió el 0,33 % de un núcleo. Al pegar dos millones de palabras en párrafos cortos, la mediana hasta ver el texto fue de 108 ms y la del pico de memoria fue de 211 MiB. Las cifras cambian según el equipo y el controlador gráfico.
+
 ## Compilar y ejecutar en Linux
 
 Se usa Rust estable con edición 2024. El mínimo declarado es 1.95 y se ha probado con 1.100.1. Hace falta una sesión gráfica X11 o Wayland, un controlador Vulkan y las bibliotecas de desarrollo de la plataforma. En Debian o Ubuntu, una base para compilar es la siguiente.

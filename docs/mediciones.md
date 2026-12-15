@@ -1,5 +1,44 @@
 # Medir el editor en Linux
 
+## Lunita Studio 1.0.0
+
+En un proyecto con 1.000 escenas, Lunita usó **179,41 MiB de RAM** (RSS) y **0,33 % de un núcleo** en reposo. Tras 400 cambios de escena, el proceso marcó 179,53 MiB. Con cinco pulsaciones por segundo en una escena de 50.000 palabras usó un 14,43 % de un núcleo, incluido el dibujo por software. La mediana desde la tecla hasta el cambio visible fue de 21 ms y el percentil 95 fue de 45 ms.
+
+| Al abrir | Primer contenido visible | RSS | PSS | CPU en reposo durante 30 s |
+| --- | ---: | ---: | ---: | ---: |
+| Inicio | 1,52 s | 180,38 MiB | 170,33 MiB | 0,43 % |
+| 10 escenas | 1,25 s | 176,59 MiB | 166,54 MiB | 0,40 % |
+| 1.000 escenas | 1,22 s | 179,41 MiB | 169,35 MiB | 0,33 % |
+| 1.000 escenas y 64 MiB de datos sin abrir | 1,36 s | 180,60 MiB | 170,54 MiB | 0,43 % |
+
+En otro recorrido, al abrir el ejemplo y volver a Inicio cinco veces el proceso llegó a 197,38 MiB. El ejemplo abierto por quinta vez usó 189,61 MiB. Las cachés de la sesión afectan al consumo.
+
+| Pegado en una escena corta | Primer texto visible | Guardado y comprobado desde Ctrl+V | Mediana del pico de RSS |
+| --- | ---: | ---: | ---: |
+| 50.000 palabras, párrafos de 12 | 35 ms | 49 ms | 179,28 MiB |
+| 50.000 palabras en un solo párrafo | 87 ms | 105 ms | 178,68 MiB |
+| 500.000 palabras, párrafos de 12 | 55 ms | 98 ms | 188,39 MiB |
+| 2.000.000 de palabras, párrafos de 12 | 108 ms | 213 ms | 210,89 MiB |
+
+La muestra más grande contiene 10.837.607 caracteres. El mayor pico observado en los 144 pegados fue de 212,77 MiB. Para cada uno se comparó el texto guardado con el contenido esperado, se deshizo la operación y se comprobó la recuperación del original. En las series de 20 repeticiones tras el primer pegado, el p50 y el p95 hasta ver el texto fueron 20 y 49 ms con 50.000 palabras y 29 y 43 ms con 500.000. La prueba de escritura ininterrumpida guardó 50 o 51 de las 60 teclas antes de la pausa final. Tras la última tecla, el archivo completo se verificó en 512 ms de mediana.
+
+### Cómo repetir esta serie
+
+Los [45 registros](performance/studio-v1.0.0.jsonl) corresponden a 15 casos con tres procesos por caso. Se muestra la mediana de los tres procesos para cada métrica, incluidos los percentiles por proceso. Se utilizó la [versión 1.0.0 del código de la aplicación](https://github.com/tuysh/Lunita-Studio/commit/8d5a497) compilada localmente con Rust 1.100.1 en Debian 13 x86-64 y un límite de cuatro núcleos. La pantalla fue Xvfb de 1440 × 900 con Mesa lavapipe. Otras tareas compartieron la máquina durante parte de la prueba. Estos resultados dependen del controlador y de la carga del equipo. Los paquetes de GitHub se compilan por separado en Ubuntu.
+
+```sh
+cargo build --release --locked
+LUNITA_PRIVATE_XVFB=1 xvfb-run -a -s '-screen 0 1440x900x24' \
+  python3 scripts/measure_linux.py target/release/lunita-studio --runs 3 --idle 30 \
+  --cases autosave paste-12-50000 paste-100-50000 paste-50000-50000 \
+  paste-12-500000 typing scenes-10 scenes-1000 scenes-1000-blob home typing-5hz \
+  paste-crlf-12-500000 paste-12-2000000 paste-warm-12-50000 paste-warm-12-500000 \
+  > mediciones.jsonl
+python3 scripts/summarize_linux.py mediciones.jsonl
+```
+
+## Qué mide cada prueba
+
 La prueba de integración ejecuta un proceso nuevo de Lunita por caso y repetición, con su propio proyecto y configuración temporales. Requiere Xvfb, xauth, xdotool, xclip, libX11, libXtst, Python 3.10 o superior y Vulkan. En Linux sin GPU, Mesa proporciona lavapipe.
 
 Usa siempre una pantalla virtual privada. La prueba introduce pulsaciones y modifica su portapapeles.
