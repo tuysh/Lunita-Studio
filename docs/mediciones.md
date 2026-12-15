@@ -37,6 +37,25 @@ LUNITA_PRIVATE_XVFB=1 xvfb-run -a -s '-screen 0 1440x900x24' \
 python3 scripts/summarize_linux.py mediciones.jsonl
 ```
 
+### Pruebas del AppImage
+
+En la [serie local de 18 procesos](performance/appimage-local-v1.0.0.jsonl), el AppImage compilado en Debian 13 con el [cambio de compatibilidad gráfica](https://github.com/tuysh/Lunita-Studio/commit/ae70cfb) se ejecutó con `APPIMAGE_EXTRACT_AND_RUN=1`. El lanzador ocupó 1,08 MiB de RSS mediano, aparte de la ventana. El proceso de la ventana usó 180,02 MiB en Inicio y 181,72 MiB con 1.000 escenas. Al pegar dos millones de palabras en párrafos de 12, el pico mediano fue de 211,97 MiB. Los tiempos de presentación variaron entre series, incluso en la misma máquina.
+
+En [tres pruebas individuales](performance/appimage-stress-v1.0.0.jsonl) se comprobó el guardado y se deshizo el pegado de dos millones de palabras en un solo párrafo, de medio millón de párrafos de una palabra y de dos millones de palabras con finales de línea de Windows.
+
+La [prueba de escritura tras pegar](../scripts/smoke_paste.py) envía seis letras con una separación de 8 ms desde Ctrl+V. Se guarda de inmediato, se comprueba el contenido, se cierra la aplicación y se vuelve a abrir el archivo por su ruta. Se añaden 36 letras al inicio y se cierra con ediciones pendientes. La prueba compara el texto completo y comprueba la integridad de SQLite. En los [tres casos](performance/escritura-tras-pegar-v1.0.0.txt) se conservaron todas las pulsaciones.
+
+```sh
+app=dist/v1.0.0/Lunita-Studio-1.0.0-x86_64.AppImage
+export APPIMAGE_EXTRACT_AND_RUN=1 LUNITA_PRIVATE_XVFB=1
+xvfb-run -a -s '-screen 0 1440x900x24' python3 scripts/measure_linux.py "$app" \
+  --runs 3 --idle 30 --cases home scenes-1000 typing-5hz \
+  paste-12-50000 paste-12-500000 paste-12-2000000 > appimage.jsonl
+xvfb-run -a -s '-screen 0 1440x900x24' python3 scripts/measure_linux.py "$app" \
+  --runs 1 --idle 0 --cases paste-2000000-2000000 paste-1-500000 paste-crlf-100-2000000
+xvfb-run -a -s '-screen 0 1440x900x24' python3 scripts/smoke_paste.py "$app"
+```
+
 ## Qué mide cada prueba
 
 La prueba de integración ejecuta un proceso nuevo de Lunita por caso y repetición, con su propio proyecto y configuración temporales. Requiere Xvfb, xauth, xdotool, xclip, libX11, libXtst, Python 3.10 o superior y Vulkan. En Linux sin GPU, Mesa proporciona lavapipe.
