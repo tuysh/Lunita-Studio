@@ -48,6 +48,7 @@ def show(path):
 
     print(f"## {path.name}\n")
     resources, pastes, timings, home, warm, planning = [], [], [], [], [], []
+    saving = []
     for case, trials in groups.items():
         value = reduce(trials)
         if case == "home":
@@ -60,7 +61,11 @@ def show(path):
             case, len(trials), value("first_text_ms"), value("settled.rss"), value("settled.pss"),
             value("idle_percent_one_core") if "idle_percent_one_core" in trials[0] else "—",
         ])
-        if case.startswith("paste-warm-"):
+        if case == "autosave":
+            saving.append([case, value("typed"), value("maximum_gap_ms"),
+                           value("saved_while_typing"), value("final_save_ms"),
+                           value("typing_percent_one_core")])
+        elif case.startswith("paste-warm-"):
             warm.append([case, value("warm.n"), value("cold.paste_ms"), value("warm.p50_ms"),
                          value("warm.p95_ms"), value("saved.p50_ms"), value("cold.after.rss"),
                          value("last.rss"), value("last.peak")])
@@ -90,6 +95,8 @@ def show(path):
            "RSS vuelta 1 (MiB)", "RSS vuelta 2 (MiB)", "Lecturas lógicas (MiB)"], planning)
     table(["Caso", "Pulsaciones", "p50 (ms)", "p95 (ms)", "RSS vuelta 1 (MiB)", "RSS vuelta 2 (MiB)",
            "CPU al teclear (%)"], timings)
+    table(["Caso", "Teclas", "Intervalo mayor (ms)", "Guardadas en curso",
+           "Última tecla a verificación (ms)", "CPU al teclear (%)"], saving)
     table(["Caso", "Procesos", "Ilustración (ms)", "RSS (MiB)", "PSS (MiB)", "Editor 1 (MiB)",
            "Editor 5 (MiB)", "Inicio 5 (MiB)", "CPU en reposo (%)"], home)
 

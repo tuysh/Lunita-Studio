@@ -192,3 +192,31 @@ LUNITA_PRIVATE_XVFB=1 xvfb-run -a -s '-screen 0 1440x900x24' \
   --runs 3 --idle 0 --cases outline-1000 cards-1000 > plan.jsonl
 python3 scripts/summarize_linux.py plan.jsonl
 ```
+
+## Reemplazar una selección muy grande
+
+Medimos el tiempo de `Draft::insert` sobre texto ya seleccionado, con una versión anterior del documento disponible para deshacer. El ensayo incluye crear el paso de historial y actualizar los recuentos. Quedan fuera el portapapeles, la presentación, el guardado y el tiempo de deshacer. Tras cada inserción se comprueban las palabras y, después de deshacer, la selección y el recuento original.
+
+```sh
+cargo run --release --locked -p lunita-domain --example latency -- --replace
+```
+
+Se ejecutaron tres rondas intercaladas con el mismo perfil mixto de Rust 1.100.1 y 31 muestras por operación. La tabla presenta la mediana de los p50 en milisegundos del [registro completo](performance/selection-2eeabdd-a6053cb.txt).
+
+| Selección y sustitución | [2eeabdd](https://github.com/tuysh/Lunita-Studio/commit/2eeabdd) | [a6053cb](https://github.com/tuysh/Lunita-Studio/commit/a6053cb) |
+| --- | ---: | ---: |
+| 50.000 palabras por otras 50.000 | 1,789 | 0,511 |
+| 500.000 palabras por otras 500.000 | 17,930 | 5,290 |
+| 2.000.000 de palabras por otras 2.000.000 | 73,159 | 22,228 |
+| Todo el texto de 2.000.000 de palabras por «mar» | 50,970 | < 0,001 |
+| El mismo texto por «mar» conservando 100 caracteres a cada lado | 51,946 | 0,005 |
+
+El cambio aprovecha el recuento total de cada documento y recorre la parte más corta, la selección o los extremos que quedan fuera. Se corrige el inicio de una palabra partida por la selección. En el pie de la ventana, seleccionar todo permite consultar la cifra de inmediato. Cuando ambos lados superan los 8.192 caracteres se calcula en segundo plano tras 75 ms de pausa. Solo se muestra el resultado si coinciden la escena, su revisión y el intervalo.
+
+## Primera medición con el perfil mixto
+
+El [registro de 321a8cb](performance/studio-321a8cb.jsonl) contiene 42 procesos con Linux x86-64, Xvfb a 1440 × 900, Mesa lavapipe y Rust 1.100.1. El ejecutable pesaba 45.054.360 bytes. Se obtuvo un RSS mediano de 177,82 MiB en Inicio y 180,18 MiB al abrir 1.000 escenas. Tras dos recorridos de 200 cambios el segundo valor quedó en 180,30 MiB. Se observó un 0,467 % de un núcleo en reposo en ese proyecto y 14,154 % al introducir cinco letras por segundo en un texto de 50.000 palabras. El pico mediano en las pruebas de pegado de dos millones de palabras fue de 210,87 MiB. La máquina se compartía con trabajo de desarrollo. Esta compilación es anterior a los cambios de autoguardado y selección.
+
+### Guardado sin interrumpir la escritura
+
+El caso `autosave` introduce 60 letras a cinco pulsaciones por segundo sobre una escena de 50.000 palabras. Antes de la pausa de medio segundo se lee el archivo en modo de solo lectura y se exige que el cuerpo contenga una revisión intermedia completa. A continuación se espera la persistencia exacta de las 60 letras. No hay guardado manual. Si alguna espera entre teclas alcanza 500 ms, el ensayo falla. La columna de tiempo final incluye la verificación de SQLite.

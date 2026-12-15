@@ -293,6 +293,37 @@ def typing(display, path, pid, paced):
                 typing_cpu_seconds=round(used, 3), typing_percent_one_core=round(100 * used / elapsed, 3))
 
 
+def uninterrupted_typing(display, path, pid):
+    """Keep every gap below the debounce time. Read the persisted text before stopping."""
+    before = cpu_seconds(pid)
+    start = NOW()
+    last = start
+    longest = 0
+    for _ in range(60):
+        now = NOW()
+        longest = max(longest, now - last)
+        last = now
+        display.key("x", False)
+        time.sleep(max(0, now + .2 - NOW()))
+    elapsed = NOW() - start
+    used = cpu_seconds(pid) - before
+    if max(longest, NOW() - last) >= .5:
+        raise AssertionError("Writing cadence interrupted by the host")
+    db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    try:
+        text, = db.execute("SELECT text FROM bodies WHERE id=4").fetchone()
+    finally:
+        db.close()
+    original = "0001 · " + manuscript(50_000, 100)
+    committed = len(text) - len(original)
+    if not (0 < committed < 60 and text == "x"*committed + original):
+        raise AssertionError("No consistent intermediate save while typing")
+    verify(path, "x"*60+original)
+    return dict(typed=60, maximum_gap_ms=round(longest*1000, 2),
+                saved_while_typing=committed, final_save_ms=round((NOW()-last)*1000, 2),
+                typing_percent_one_core=round(100*used/elapsed, 3), exact=True)
+
+
 def welcome(display, pid, start, idle):
     # Golden moon and dark sky in the Home illustration. The same region
     # is a pale solid background and purple text in the sample project.
@@ -329,7 +360,7 @@ def run(binary, case, display, idle, cycle):
         count = int(case.split("-")[1]) if planning or case.startswith("scenes-") else 1
         path = folder/"Test.lun"
         fixture(path, count, inert_mib=64 if case.endswith("-blob") else 0,
-                long=case in ("typing", "typing-5hz"), planning=planning)
+                long=case in ("typing", "typing-5hz", "autosave"), planning=planning)
         env = dict(os.environ, HOME=home, XDG_DATA_HOME=home, XDG_CONFIG_HOME=home)
         start = NOW()
         app = sp.Popen([binary] if case == "home" else [binary, path], env=env)
@@ -353,6 +384,8 @@ def run(binary, case, display, idle, cycle):
                     record.update(paste(display, path, app.pid, text, case.startswith("paste-crlf-")))
             elif planning:
                 record.update(plan(display, path, app.pid, count, case.startswith("cards-")))
+            elif case == "autosave":
+                record.update(uninterrupted_typing(display, path, app.pid))
             elif case in ("typing", "typing-5hz"):
                 record.update(typing(display, path, app.pid, paced=case == "typing-5hz"))
             elif case.startswith("scenes-"):

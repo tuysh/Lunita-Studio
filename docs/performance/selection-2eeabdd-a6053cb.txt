@@ -1,0 +1,60 @@
+before
+50000 words, keep 0 chars per side, insert 3 bytes · p50 1249.29 µs, p95 1503.95 µs
+50000 words, keep 100 chars per side, insert 3 bytes · p50 1288.53 µs, p95 2022.15 µs
+50000 words, keep 0 chars per side, insert 264530 bytes · p50 1789.29 µs, p95 2087.02 µs
+500000 words, keep 0 chars per side, insert 3 bytes · p50 12915.52 µs, p95 39584.15 µs
+500000 words, keep 100 chars per side, insert 3 bytes · p50 12735.88 µs, p95 13938.66 µs
+500000 words, keep 0 chars per side, insert 2683755 bytes · p50 18254.05 µs, p95 19235.37 µs
+2000000 words, keep 0 chars per side, insert 3 bytes · p50 52222.43 µs, p95 89555.62 µs
+2000000 words, keep 100 chars per side, insert 3 bytes · p50 51946.43 µs, p95 84760.28 µs
+2000000 words, keep 0 chars per side, insert 10837607 bytes · p50 74278.91 µs, p95 132446.83 µs
+after
+50000 words, keep 0 chars per side, insert 3 bytes · p50 0.44 µs, p95 0.82 µs
+50000 words, keep 100 chars per side, insert 3 bytes · p50 2.92 µs, p95 4.25 µs
+50000 words, keep 0 chars per side, insert 264530 bytes · p50 503.06 µs, p95 542.36 µs
+500000 words, keep 0 chars per side, insert 3 bytes · p50 0.43 µs, p95 0.72 µs
+500000 words, keep 100 chars per side, insert 3 bytes · p50 4.15 µs, p95 5.32 µs
+500000 words, keep 0 chars per side, insert 2683755 bytes · p50 5273.31 µs, p95 6503.41 µs
+2000000 words, keep 0 chars per side, insert 3 bytes · p50 0.37 µs, p95 0.75 µs
+2000000 words, keep 100 chars per side, insert 3 bytes · p50 5.01 µs, p95 7.80 µs
+2000000 words, keep 0 chars per side, insert 10837607 bytes · p50 22227.69 µs, p95 26358.63 µs
+after
+50000 words, keep 0 chars per side, insert 3 bytes · p50 0.45 µs, p95 0.77 µs
+50000 words, keep 100 chars per side, insert 3 bytes · p50 3.04 µs, p95 4.36 µs
+50000 words, keep 0 chars per side, insert 264530 bytes · p50 510.57 µs, p95 711.81 µs
+500000 words, keep 0 chars per side, insert 3 bytes · p50 0.45 µs, p95 2.49 µs
+500000 words, keep 100 chars per side, insert 3 bytes · p50 4.26 µs, p95 20.36 µs
+500000 words, keep 0 chars per side, insert 2683755 bytes · p50 5290.22 µs, p95 11620.17 µs
+2000000 words, keep 0 chars per side, insert 3 bytes · p50 0.41 µs, p95 0.75 µs
+2000000 words, keep 100 chars per side, insert 3 bytes · p50 5.08 µs, p95 17.93 µs
+2000000 words, keep 0 chars per side, insert 10837607 bytes · p50 21677.66 µs, p95 23531.71 µs
+before
+50000 words, keep 0 chars per side, insert 3 bytes · p50 1264.54 µs, p95 1688.62 µs
+50000 words, keep 100 chars per side, insert 3 bytes · p50 1223.82 µs, p95 1448.22 µs
+50000 words, keep 0 chars per side, insert 264530 bytes · p50 1821.40 µs, p95 2074.64 µs
+500000 words, keep 0 chars per side, insert 3 bytes · p50 12630.22 µs, p95 19228.97 µs
+500000 words, keep 100 chars per side, insert 3 bytes · p50 12598.96 µs, p95 13422.76 µs
+500000 words, keep 0 chars per side, insert 2683755 bytes · p50 17930.45 µs, p95 29734.08 µs
+2000000 words, keep 0 chars per side, insert 3 bytes · p50 50970.41 µs, p95 61247.39 µs
+2000000 words, keep 100 chars per side, insert 3 bytes · p50 53762.74 µs, p95 58938.20 µs
+2000000 words, keep 0 chars per side, insert 10837607 bytes · p50 73159.45 µs, p95 194053.08 µs
+before
+50000 words, keep 0 chars per side, insert 3 bytes · p50 1226.17 µs, p95 1506.16 µs
+50000 words, keep 100 chars per side, insert 3 bytes · p50 1224.05 µs, p95 1445.75 µs
+50000 words, keep 0 chars per side, insert 264530 bytes · p50 1778.35 µs, p95 2071.72 µs
+500000 words, keep 0 chars per side, insert 3 bytes · p50 12603.81 µs, p95 13176.08 µs
+500000 words, keep 100 chars per side, insert 3 bytes · p50 12421.96 µs, p95 13255.57 µs
+500000 words, keep 0 chars per side, insert 2683755 bytes · p50 17744.17 µs, p95 21121.11 µs
+2000000 words, keep 0 chars per side, insert 3 bytes · p50 50705.42 µs, p95 98304.29 µs
+2000000 words, keep 100 chars per side, insert 3 bytes · p50 51288.06 µs, p95 65248.78 µs
+2000000 words, keep 0 chars per side, insert 10837607 bytes · p50 73004.01 µs, p95 94824.77 µs
+after
+50000 words, keep 0 chars per side, insert 3 bytes · p50 0.44 µs, p95 0.85 µs
+50000 words, keep 100 chars per side, insert 3 bytes · p50 2.98 µs, p95 4.28 µs
+50000 words, keep 0 chars per side, insert 264530 bytes · p50 513.48 µs, p95 609.42 µs
+500000 words, keep 0 chars per side, insert 3 bytes · p50 0.43 µs, p95 0.79 µs
+500000 words, keep 100 chars per side, insert 3 bytes · p50 4.21 µs, p95 5.39 µs
+500000 words, keep 0 chars per side, insert 2683755 bytes · p50 5367.35 µs, p95 6087.20 µs
+2000000 words, keep 0 chars per side, insert 3 bytes · p50 0.37 µs, p95 0.73 µs
+2000000 words, keep 100 chars per side, insert 3 bytes · p50 5.21 µs, p95 6.97 µs
+2000000 words, keep 0 chars per side, insert 10837607 bytes · p50 22444.06 µs, p95 32770.07 µs
