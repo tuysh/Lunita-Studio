@@ -1,0 +1,172 @@
+use lunita_application::{Header, Library, Opened, Preferences, Result, Typeface, WriteBatch};
+use lunita_domain::{Document, Id, Kind, Project};
+use serde::{Deserialize, Serialize};
+use std::{
+    env, fs,
+    io::Write,
+    path::{Path, PathBuf},
+};
+
+use super::{disk, import, sample, sqlite};
+
+#[derive(Debug)]
+pub struct LocalLibrary {
+    config: PathBuf,
+    data: PathBuf,
+    documents: PathBuf,
+}
+
+impl LocalLibrary {
+    pub fn new(config: PathBuf, data: PathBuf, documents: PathBuf) -> Self {
+        Self {
+            config,
+            data,
+            documents,
+        }
+    }
+
+    pub fn discover() -> Self {
+        let home = env::var_os("HOME")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("."));
+        let dir = |var, fallback: &str| {
+            env::var_os(var)
+                .map(PathBuf::from)
+                .filter(|p| p.is_absolute())
+                .unwrap_or_else(|| home.join(fallback))
+                .join("lunita-studio")
+        };
+        let documents = ["Documentos", "Documents"]
+            .into_iter()
+            .map(|d| home.join(d))
+            .find(|p| p.is_dir())
+            .unwrap_or_else(|| home.clone());
+        Self::new(
+            dir("XDG_CONFIG_HOME", ".config"),
+            dir("XDG_DATA_HOME", ".local/share"),
+            documents,
+        )
+    }
+}
+
+pub(crate) fn initial(
+    mut p: Project,
+    active: Id,
+    mut content: std::collections::BTreeMap<Id, Document>,
+) -> Result<WriteBatch> {
+    let ids = p.nodes().map(|n| n.id).collect::<Vec<_>>();
+    let mut bodies = Vec::new();
+    for id in ids {
+        let doc = content.remove(&id).unwrap_or_default();
+        p.update_counts(id, doc.words(), doc.len())?;
+        bodies.push((id, doc));
+    }
+    Ok(WriteBatch {
+        header: Header::new(&p, active),
+        revision: 0,
+        nodes: p.nodes().cloned().collect(),
+        bodies,
+        removed: vec![],
+        captures: vec![],
+    })
+}
+
+#[derive(Serialize, Deserialize)]
+struct Settings {
+    recent: Vec<PathBuf>,
+    dark: bool,
+    reduced_motion: bool,
+    font: String,
+    size: u8,
+    spacing: f32,
+    typewriter: bool,
+    binder: bool,
+    inspector: bool,
+    left_width: f32,
+    right_width: f32,
+    scale: f32,
+}
+
+impl Library for LocalLibrary {
+    fn default_dir(&self) -> PathBuf {
+        self.documents.clone()
+    }
+    fn preferences(&self) -> Result<Preferences> {
+        let mut value = Preferences::default();
+        let file = self.config.join("preferencias.json");
+        if file.try_exists().map_err(disk)? {
+            let settings: Settings =
+                serde_json::from_slice(&fs::read(file).map_err(disk)?).map_err(disk)?;
+            value.recent = settings.recent;
+            value.recent.truncate(8);
+            value.dark = settings.dark;
+            value.reduced_motion = settings.reduced_motion;
+            value.typeface = match settings.font.as_str() {
+                "sans" => Typeface::Sans,
+                "mono" => Typeface::Mono,
+                _ => Typeface::Serif,
+            };
+            value.font_size = settings.size.clamp(12, 38);
+            value.line_spacing = settings.spacing.clamp(1.2, 2.2);
+            value.typewriter = settings.typewriter;
+            value.binder = settings.binder;
+            value.inspector = settings.inspector;
+            value.left_width = settings.left_width.clamp(13., 24.);
+            value.right_width = settings.right_width.clamp(15., 26.);
+            value.scale = settings.scale.clamp(0.85, 2.);
+        }
+        Ok(value)
+    }
+    fn save_preferences(&self, p: &Preferences) -> Result<()> {
+        let settings = Settings {
+            recent: p.recent.clone(),
+            dark: p.dark,
+            reduced_motion: p.reduced_motion,
+            font: match p.typeface {
+                Typeface::Serif => "serif",
+                Typeface::Sans => "sans",
+                Typeface::Mono => "mono",
+            }
+            .into(),
+            size: p.font_size,
+            spacing: p.line_spacing,
+            typewriter: p.typewriter,
+            binder: p.binder,
+            inspector: p.inspector,
+            left_width: p.left_width,
+            right_width: p.right_width,
+            scale: p.scale,
+        };
+        fs::create_dir_all(&self.config).map_err(disk)?;
+        let mut temp = tempfile::NamedTempFile::new_in(&self.config).map_err(disk)?;
+        temp.write_all(&serde_json::to_vec_pretty(&settings).map_err(disk)?)
+            .map_err(disk)?;
+        temp.as_file().sync_all().map_err(disk)?;
+        temp.persist(self.config.join("preferencias.json"))
+            .map_err(disk)?;
+        Ok(())
+    }
+
+    fn create(&self, path: &Path, title: &str) -> Result<Opened> {
+        let mut p = Project::new(title)?;
+        let id = p.add(Id::MANUSCRIPT, Kind::Text, "Capítulo 1")?;
+        sqlite::create(path, &initial(p, id, Default::default())?)?;
+        self.open(path)
+    }
+    fn open(&self, path: &Path) -> Result<Opened> {
+        sqlite::open(path)
+    }
+    fn example(&self) -> Result<Opened> {
+        fs::create_dir_all(&self.data).map_err(disk)?;
+        let path = self.data.join("La última marea.lun");
+        if !path.try_exists().map_err(disk)? {
+            sqlite::create(&path, &sample::story()?)?;
+        }
+        self.open(&path)
+    }
+    fn import(&self, source: &Path, destination: &Path) -> Result<Opened> {
+        let batch = import::read(source)?;
+        sqlite::create(destination, &batch)?;
+        self.open(destination)
+    }
+}

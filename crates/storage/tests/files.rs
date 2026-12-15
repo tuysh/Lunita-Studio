@@ -1,0 +1,204 @@
+use lunita_application::{Failure, Library, Output, Workspace};
+use lunita_domain::{Document, Id, Kind, Location, Mark, Selection};
+use lunita_storage::LocalLibrary;
+use rusqlite::Connection;
+use std::fs;
+use tempfile::TempDir;
+
+fn library() -> (TempDir, LocalLibrary) {
+    let dir = TempDir::new().unwrap();
+    let p = dir.path();
+    let lib = LocalLibrary::new(p.join("config"), p.join("data"), p.into());
+    (dir, lib)
+}
+
+#[test]
+fn edit_save_reopen_snapshot_restore_and_purge() {
+    let (dir, lib) = library();
+    let path = dir.path().join("Mañana.lun");
+    let mut opened = lib.create(&path, "Mañana").unwrap();
+    assert!(matches!(lib.open(&path), Err(Failure::Locked)));
+    let id = opened.active;
+    let mut w = Workspace::new(opened.project, id, opened.body);
+    w.edit(id, |d| {
+        d.insert("El día 🌅", false);
+        d.select(Selection { anchor: 3, head: 6 });
+        d.toggle(Mark::Bold);
+    });
+    w.snapshot(id, "Antes").unwrap();
+    w.edit(id, |d| d.insert("mar", false));
+    w.metadata(id, |d| d.notes = "texto privado".into())
+        .unwrap();
+    let b = w.begin_save().unwrap();
+    opened.repository.save(&b).unwrap();
+    w.finish_save(b.revision, Ok(()));
+    let list = opened.repository.versions(id).unwrap();
+    assert_eq!(list.len(), 1);
+    let earlier = opened.repository.version(id, list[0].id).unwrap();
+    assert!(earlier.style_at(3).has(Mark::Bold));
+    w.restore_version(id, earlier).unwrap();
+    let b = w.begin_save().unwrap();
+    opened.repository.save(&b).unwrap();
+    w.finish_save(b.revision, Ok(()));
+    assert_eq!(opened.repository.versions(id).unwrap().len(), 2);
+    drop(opened.repository);
+    let mut reopened = lib.open(&path).unwrap();
+    assert_eq!(reopened.body.text(), "El día 🌅");
+    assert!(reopened.body.style_at(3).has(Mark::Bold));
+    assert_eq!(
+        reopened.project.node(id).unwrap().details.notes,
+        "texto privado"
+    );
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+    w.relocate(id, Location::end(Id::TRASH)).unwrap();
+    w.purge(id).unwrap();
+    reopened.repository.save(&w.pending()).unwrap();
+    assert_eq!(reopened.repository.versions(id).unwrap().len(), 0);
+    assert!(reopened.repository.load(id).is_err());
+}
+
+#[test]
+fn failed_transaction_rolls_back_and_copy_contains_pending_changes() {
+    let (dir, lib) = library();
+    let path = dir.path().join("S.lun");
+    let dest = dir.path().join("T.lun");
+    let mut doc = lib.create(&path, "Original").unwrap();
+    let mut w = Workspace::new(doc.project, doc.active, doc.body);
+    w.edit(doc.active, |d| d.insert("Pendiente", true));
+    w.title("Copia").unwrap();
+    let mut invalid = w.pending();
+    invalid.bodies.push((Id::new(999), Document::default()));
+    assert!(doc.repository.save(&invalid).is_err());
+    assert!(doc.repository.load(doc.active).unwrap().is_empty());
+    doc.repository.copy(&dest, &w.pending()).unwrap();
+    assert!(matches!(
+        doc.repository.copy(&dest, &w.pending()),
+        Err(Failure::Exists)
+    ));
+    let copy = lib.open(&dest).unwrap();
+    assert_eq!(copy.body.text(), "Pendiente");
+    assert_eq!(copy.project.title(), "Copia");
+    drop(doc.repository);
+    assert_eq!(lib.open(&path).unwrap().project.title(), "Original");
+}
+
+#[test]
+fn reject_foreign_and_future_files_without_touching_them() {
+    let (dir, lib) = library();
+    let p = dir.path().join("otro.lun");
+    fs::write(&p, b"no es un proyecto").unwrap();
+    assert!(lib.open(&p).is_err());
+    assert!(lib.create(&p, "nuevo").is_err());
+    assert_eq!(fs::read(&p).unwrap(), b"no es un proyecto");
+    let future = dir.path().join("futuro.lun");
+    drop(lib.create(&future, "Futuro").unwrap());
+    Connection::open(&future)
+        .unwrap()
+        .execute_batch("PRAGMA user_version=99")
+        .unwrap();
+    let before = fs::read(&future).unwrap();
+    assert!(matches!(lib.open(&future), Err(Failure::Future)));
+    assert_eq!(fs::read(&future).unwrap(), before);
+}
+
+#[test]
+fn compile_filters_research_trash_and_exclusions_and_escapes_html() {
+    let (dir, lib) = library();
+    let mut book = lib.example().unwrap();
+    let mut w = Workspace::new(book.project, book.active, book.body);
+    let a = w.add(Id::MANUSCRIPT, Kind::Text, "<script>").unwrap();
+    w.edit(a, |d| d.insert("<ola> & azul", false));
+    let b = w.add(Id::MANUSCRIPT, Kind::Text, "EXCLUIDO").unwrap();
+    w.metadata(b, |d| d.compile = false).unwrap();
+    let c = w.add(Id::MANUSCRIPT, Kind::Text, "DESCARTADO").unwrap();
+    w.relocate(c, Location::end(Id::TRASH)).unwrap();
+    book.repository.save(&w.pending()).unwrap();
+    for (fmt, filename) in [
+        (Output::Plain, "a.txt"),
+        (Output::Markdown, "a.md"),
+        (Output::Html, "a.html"),
+    ] {
+        let file = dir.path().join(filename);
+        book.repository.export(&file, fmt).unwrap();
+        let s = fs::read_to_string(&file).unwrap();
+        assert!(s.contains("El faro dormido"));
+        assert!(
+            !s.contains("EXCLUIDO") && !s.contains("DESCARTADO") && !s.contains("Mapa de la isla")
+        );
+        if fmt == Output::Html {
+            assert!(s.contains("&lt;ola&gt; &amp; azul") && !s.contains("<script>"));
+            assert!(s.contains("<em>Vuelve"));
+        }
+        assert!(matches!(
+            book.repository.export(&file, fmt),
+            Err(Failure::Exists)
+        ));
+    }
+    assert_eq!(
+        book.repository.search("TRANsBORDADOR").unwrap()[0].id,
+        book.active
+    );
+    assert!(book.repository.search("descartado").unwrap().is_empty());
+}
+
+#[test]
+fn empty_and_large_imports_are_safe_and_preserve_encoding() {
+    let (dir, lib) = library();
+    let source = dir.path().join("cuento.txt");
+    let text = "Vera contó doce olas y guardó la última en su libreta azul.\r\n".repeat(4167);
+    fs::write(&source, &text).unwrap();
+    let book = lib.import(&source, &dir.path().join("cuento.lun")).unwrap();
+    assert_eq!(book.body.text(), text.replace("\r\n", "\n"));
+    assert_eq!(book.body.words(), 12 * 4167);
+    assert_eq!(fs::read_to_string(&source).unwrap(), text);
+    fs::write(&source, "").unwrap();
+    assert!(
+        lib.import(&source, &dir.path().join("vacío.lun"))
+            .unwrap()
+            .body
+            .is_empty()
+    );
+}
+
+#[test]
+fn openwriting_import_is_read_only_and_translates_basic_marks() {
+    let (dir, lib) = library();
+    let source = dir.path().join("origen.lun");
+    let manifest = serde_json::json!({"formatVersion":1,"format":"openwriting.project","title":"Agua","roots":[
+        {"id":"d","rootRole":"draft","kind":"folder","children":[
+            {"id":"a","kind":"text","title":"Noche","metadata":{"notes":"Prueba"},"children":[]}]},
+        {"id":"r","rootRole":"research","kind":"folder","children":[]},
+        {"id":"t","rootRole":"trash","kind":"folder","children":[]}]});
+    let delta = serde_json::json!({"formatVersion":1,"itemId":"a","ops":[{"insert":"Río","attributes":{"italic":true}},{"insert":"\n"}]});
+    {
+        let db = Connection::open(&source).unwrap();
+        db.execute_batch(
+            "PRAGMA application_id=0x4c554e41; PRAGMA user_version=2;
+            CREATE TABLE manifest(id INTEGER PRIMARY KEY,json TEXT);
+            CREATE TABLE documents(item_id TEXT PRIMARY KEY,json TEXT);
+            CREATE TABLE snapshots(item_id TEXT,json TEXT);",
+        )
+        .unwrap();
+        db.execute("INSERT INTO manifest VALUES(1,?1)", [manifest.to_string()])
+            .unwrap();
+        db.execute("INSERT INTO documents VALUES('a',?1)", [delta.to_string()])
+            .unwrap();
+    }
+    let before = fs::read(&source).unwrap();
+    assert!(matches!(lib.open(&source), Err(Failure::Legacy)));
+    let imported = lib
+        .import(&source, &dir.path().join("destino.lun"))
+        .unwrap();
+    assert_eq!(imported.body.text(), "Río");
+    assert!(imported.body.style_at(1).has(Mark::Italic));
+    assert_eq!(
+        imported
+            .project
+            .node(imported.active)
+            .unwrap()
+            .details
+            .notes,
+        "Prueba"
+    );
+    assert_eq!(fs::read(&source).unwrap(), before);
+}

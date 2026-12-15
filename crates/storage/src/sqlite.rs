@@ -1,0 +1,310 @@
+use super::{disk, output, wire};
+use lunita_application::{
+    Failure, Header, Hit, Opened, Output, Repository, Result, Snapshot, WriteBatch,
+};
+use lunita_domain::{Document, Id, Project};
+use rusqlite::{Connection, OpenFlags, config::DbConfig, params};
+use std::{
+    fs::{File, OpenOptions},
+    path::Path,
+    time::Duration,
+};
+use tempfile::NamedTempFile;
+
+pub(crate) const LEGACY: i32 = 0x4c554e41;
+const ID: i32 = 0x4c554e53;
+const VERSION: i32 = 1;
+
+pub(crate) struct FileStore {
+    db: Connection,
+    // Held until SQLite closes. The lock is advisory and never creates a sidecar.
+    _lock: File,
+}
+
+pub(crate) fn temporary(path: &Path) -> Result<NamedTempFile> {
+    if path.try_exists().map_err(disk)? {
+        return Err(Failure::Exists);
+    }
+    let parent = path.parent().ok_or(Failure::Foreign)?;
+    NamedTempFile::new_in(if parent.as_os_str().is_empty() {
+        Path::new(".")
+    } else {
+        parent
+    })
+    .map_err(disk)
+}
+
+pub(crate) fn publish(temp: NamedTempFile, path: &Path) -> Result<()> {
+    temp.as_file().sync_all().map_err(disk)?;
+    temp.persist_noclobber(path).map_err(|e| {
+        if e.error.kind() == std::io::ErrorKind::AlreadyExists {
+            Failure::Exists
+        } else {
+            disk(e)
+        }
+    })?;
+    #[cfg(unix)]
+    if let Some(dir) = path.parent()
+        && let Ok(parent) = File::open(dir)
+    {
+        parent.sync_all().map_err(disk)?;
+    }
+    Ok(())
+}
+
+pub(crate) fn connection(path: &Path, write: bool) -> Result<Connection> {
+    let mode = if write {
+        OpenFlags::SQLITE_OPEN_READ_WRITE
+    } else {
+        OpenFlags::SQLITE_OPEN_READ_ONLY
+    };
+    let db =
+        Connection::open_with_flags(path, mode | OpenFlags::SQLITE_OPEN_NO_MUTEX).map_err(disk)?;
+    db.busy_timeout(Duration::from_millis(800)).map_err(disk)?;
+    db.set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
+        .map_err(disk)?;
+    db.execute_batch(
+        "PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON;
+        PRAGMA cell_size_check=ON; PRAGMA cache_size=-1024;",
+    )
+    .map_err(disk)?;
+    Ok(db)
+}
+
+fn configure(db: &Connection) -> Result<()> {
+    db.execute_batch("PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL;")
+        .map_err(disk)
+}
+
+pub(crate) fn signature(db: &Connection) -> Result<i32> {
+    db.pragma_query_value(None, "application_id", |r| r.get(0))
+        .map_err(|_| Failure::Foreign)
+}
+
+fn verify(db: &Connection) -> Result<()> {
+    match signature(db)? {
+        ID => (),
+        LEGACY => return Err(Failure::Legacy),
+        _ => return Err(Failure::Foreign),
+    }
+    let version: i32 = db
+        .pragma_query_value(None, "user_version", |r| r.get(0))
+        .map_err(disk)?;
+    if version > VERSION {
+        return Err(Failure::Future);
+    }
+    if version != VERSION {
+        return Err(Failure::Corrupt);
+    }
+    for query in [
+        "SELECT id,title,goal,next_id,active FROM project",
+        "SELECT id,metadata FROM nodes",
+        "SELECT id,text,marks FROM bodies",
+        "SELECT id,item,title,words,created,text,marks FROM versions",
+    ] {
+        db.prepare(query).map_err(|_| Failure::Corrupt)?;
+    }
+    Ok(())
+}
+
+pub(crate) fn create(path: &Path, batch: &WriteBatch) -> Result<()> {
+    let temp = temporary(path)?;
+    {
+        let mut db = connection(temp.path(), true)?;
+        configure(&db)?;
+        db.execute_batch(include_str!("schema.sql")).map_err(disk)?;
+        write(&mut db, batch)?;
+        verify(&db)?;
+        read_tree(&db)?;
+    }
+    publish(temp, path)
+}
+
+pub(crate) fn open(path: &Path) -> Result<Opened> {
+    let path = path.canonicalize().map_err(disk)?;
+    let file = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(&path)
+        .map_err(disk)?;
+    if !file.metadata().map_err(disk)?.is_file() {
+        return Err(Failure::Foreign);
+    }
+    file.try_lock().map_err(|e| match e {
+        std::fs::TryLockError::WouldBlock => Failure::Locked,
+        std::fs::TryLockError::Error(err) => disk(err),
+    })?;
+    let db = connection(&path, true)?;
+    verify(&db)?;
+    let (project, active) = read_tree(&db)?;
+    let body = read_body(&db, active)?;
+    configure(&db)?;
+    Ok(Opened {
+        path,
+        project,
+        active,
+        body,
+        repository: Box::new(FileStore { db, _lock: file }),
+    })
+}
+
+pub(crate) fn read_tree(db: &Connection) -> Result<(Project, Id)> {
+    let header = db
+        .query_row(
+            "SELECT title,goal,next_id,active FROM project WHERE id=1",
+            [],
+            |r| {
+                Ok(Header {
+                    title: r.get(0)?,
+                    goal: r.get(1)?,
+                    next_id: r.get(2)?,
+                    active: Id::new(r.get(3)?),
+                })
+            },
+        )
+        .map_err(|_| Failure::Corrupt)?;
+    let mut stmt = db
+        .prepare("SELECT n.id,n.metadata,b.id FROM nodes n LEFT JOIN bodies b ON b.id=n.id")
+        .map_err(disk)?;
+    let mut rows = stmt.query([]).map_err(disk)?;
+    let mut nodes = Vec::new();
+    while let Some(row) = rows.next().map_err(disk)? {
+        let id = row.get::<_, u64>(0).map_err(|_| Failure::Corrupt)?;
+        if row.get::<_, Option<u64>>(2).map_err(disk)? != Some(id) {
+            return Err(Failure::Corrupt);
+        }
+        nodes.push(wire::decode(
+            Id::new(id),
+            row.get_ref(1).map_err(disk)?.as_str().map_err(disk)?,
+        )?);
+    }
+    let project = Project::rebuild(&header.title, header.goal, header.next_id, nodes)?;
+    if project.node(header.active).is_none() {
+        return Err(Failure::Corrupt);
+    }
+    Ok((project, header.active))
+}
+
+fn read_doc(row: &rusqlite::Row<'_>) -> rusqlite::Result<Result<Document>> {
+    Ok(wire::document(
+        row.get_ref(0)?.as_str()?,
+        row.get_ref(1)?.as_str()?,
+    ))
+}
+
+pub(crate) fn read_body(db: &Connection, id: Id) -> Result<Document> {
+    db.query_row(
+        "SELECT text,marks FROM bodies WHERE id=?1",
+        [id.get()],
+        read_doc,
+    )
+    .map_err(|_| Failure::Corrupt)?
+}
+
+fn write(db: &mut Connection, batch: &WriteBatch) -> Result<()> {
+    let tx = db.transaction().map_err(disk)?;
+    let h = &batch.header;
+    tx.execute(
+        "INSERT INTO project VALUES (1,?1,?2,?3,?4)
+        ON CONFLICT(id) DO UPDATE SET title=excluded.title,goal=excluded.goal,
+            next_id=excluded.next_id,active=excluded.active",
+        params![h.title, h.goal, h.next_id, h.active.get()],
+    )
+    .map_err(disk)?;
+    for id in &batch.removed {
+        tx.execute("DELETE FROM nodes WHERE id=?1", [id.get()])
+            .map_err(disk)?;
+    }
+    {
+        let mut node = tx
+            .prepare_cached(
+                "INSERT INTO nodes VALUES (?1,?2)
+            ON CONFLICT(id) DO UPDATE SET metadata=excluded.metadata",
+            )
+            .map_err(disk)?;
+        for n in &batch.nodes {
+            node.execute(params![n.id.get(), wire::encode(n)?])
+                .map_err(disk)?;
+        }
+        let mut body = tx
+            .prepare_cached(
+                "INSERT INTO bodies VALUES (?1,?2,?3)
+            ON CONFLICT(id) DO UPDATE SET text=excluded.text,marks=excluded.marks",
+            )
+            .map_err(disk)?;
+        for (id, doc) in &batch.bodies {
+            body.execute(params![id.get(), doc.text(), wire::marks(doc)?])
+                .map_err(disk)?;
+        }
+    }
+    for capture in &batch.captures {
+        tx.execute(
+            "INSERT INTO versions(item,title,words,text,marks) VALUES (?1,?2,?3,?4,?5)",
+            params![
+                capture.item.get(),
+                capture.name,
+                capture.body.words(),
+                capture.body.text(),
+                wire::marks(&capture.body)?
+            ],
+        )
+        .map_err(disk)?;
+    }
+    tx.commit().map_err(disk)
+}
+
+impl Repository for FileStore {
+    fn load(&self, id: Id) -> Result<Document> {
+        read_body(&self.db, id)
+    }
+    fn save(&mut self, batch: &WriteBatch) -> Result<()> {
+        write(&mut self.db, batch)
+    }
+    fn copy(&self, destination: &Path, pending: &WriteBatch) -> Result<()> {
+        let temp = temporary(destination)?;
+        {
+            let mut dst = connection(temp.path(), true)?;
+            rusqlite::backup::Backup::new(&self.db, &mut dst)
+                .map_err(disk)?
+                .run_to_completion(256, Duration::from_millis(1), None)
+                .map_err(disk)?;
+            configure(&dst)?;
+            write(&mut dst, pending)?;
+            verify(&dst)?;
+            read_tree(&dst)?;
+        }
+        publish(temp, destination)
+    }
+    fn versions(&self, id: Id) -> Result<Vec<Snapshot>> {
+        let mut stmt = self
+            .db
+            .prepare("SELECT id,title,words,created FROM versions WHERE item=?1 ORDER BY id DESC")
+            .map_err(disk)?;
+        stmt.query_map([id.get()], |row| {
+            Ok(Snapshot {
+                id: row.get(0)?,
+                name: row.get(1)?,
+                words: row.get(2)?,
+                created: row.get(3)?,
+            })
+        })
+        .map_err(disk)?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(disk)
+    }
+    fn version(&self, id: Id, version: u64) -> Result<Document> {
+        self.db
+            .query_row(
+                "SELECT text,marks FROM versions WHERE item=?1 AND id=?2",
+                [id.get(), version],
+                read_doc,
+            )
+            .map_err(disk)?
+    }
+    fn export(&self, path: &Path, format: Output) -> Result<()> {
+        output::compile(&self.db, path, format)
+    }
+    fn search(&self, query: &str) -> Result<Vec<Hit>> {
+        output::search(&self.db, query)
+    }
+}
