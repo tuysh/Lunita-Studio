@@ -1,5 +1,10 @@
-use lunita_domain::{Details, Document, Draft, Id, Kind, Location, Project, Selection, TreeError};
-use std::collections::{BTreeMap, BTreeSet};
+use lunita_domain::{
+    Details, Document, Draft, Id, Kind, Location, Project, SectionTotals, Selection, TreeError,
+};
+use std::{
+    cell::OnceCell,
+    collections::{BTreeMap, BTreeSet},
+};
 
 use crate::{Capture, Header, Result, WriteBatch};
 
@@ -37,6 +42,8 @@ pub struct Workspace {
     removed: BTreeMap<Id, u64>,
     captures: Vec<(u64, Capture)>,
     snapshot_counts: BTreeMap<Id, usize>,
+    sections: OnceCell<BTreeMap<Id, SectionTotals>>,
+    tree_revision: u64,
     revision: u64,
     durable: u64,
     saving: Option<u64>,
@@ -66,6 +73,8 @@ impl Workspace {
             removed: BTreeMap::new(),
             captures: vec![],
             snapshot_counts: BTreeMap::new(),
+            sections: OnceCell::new(),
+            tree_revision: 0,
             revision: 0,
             durable: 0,
             saving: None,
@@ -80,6 +89,20 @@ impl Workspace {
     }
     pub fn snapshot_count(&self, id: Id) -> usize {
         self.snapshot_counts.get(&id).copied().unwrap_or_default()
+    }
+    /// Build folder summaries only when a view needs them. Typing in a
+    /// synopsis or changing the selection does not invalidate this cache.
+    pub fn section(&self, id: Id) -> Option<SectionTotals> {
+        if !self.project.node(id)?.is_folder() {
+            return None;
+        }
+        self.sections
+            .get_or_init(|| self.project.section_totals())
+            .get(&id)
+            .copied()
+    }
+    pub fn tree_revision(&self) -> u64 {
+        self.tree_revision
     }
     pub fn project(&self) -> &Project {
         &self.project
@@ -189,6 +212,11 @@ impl Workspace {
             self.dirty.insert(*id, self.revision);
         }
     }
+    fn tree_changed(&mut self, ids: &[Id]) {
+        self.touch(ids);
+        self.tree_revision = self.revision;
+        self.sections.take();
+    }
     /// Selection-only changes never schedule a write or a full recount.
     pub fn edit(&mut self, id: Id, f: impl FnOnce(&mut Draft)) -> bool {
         let Some(buffer) = self.buffers.get_mut(&id) else {
@@ -196,9 +224,13 @@ impl Workspace {
         };
         let draft = &mut buffer.draft;
         let before = draft.revision();
+        let words = draft.body().words();
         f(draft);
         if draft.revision() == before {
             return false;
+        }
+        if draft.body().words() != words {
+            self.sections.take();
         }
         self.project
             .update_counts(id, draft.body().words(), draft.body().len())
@@ -208,7 +240,12 @@ impl Workspace {
         true
     }
     pub fn metadata(&mut self, id: Id, f: impl FnOnce(&mut Details)) -> Result<()> {
-        f(self.project.details_mut(id)?);
+        let details = self.project.details_mut(id)?;
+        let before = details.goal;
+        f(details);
+        if details.goal != before {
+            self.sections.take();
+        }
         self.touch(&[id]);
         Ok(())
     }
@@ -219,6 +256,7 @@ impl Workspace {
     }
     pub fn goal(&mut self, words: u32) {
         self.project.set_goal(words);
+        self.sections.take();
         self.touch(&[]);
     }
     pub fn rename(&mut self, id: Id, value: &str) -> Result<()> {
@@ -228,7 +266,7 @@ impl Workspace {
     }
     pub fn add(&mut self, parent: Id, kind: Kind, title: &str) -> Result<Id> {
         let id = self.project.add(parent, kind, title)?;
-        self.touch(&[parent, id]);
+        self.tree_changed(&[parent, id]);
         self.bodies.insert(id, self.revision);
         self.cache(id, Document::default());
         Ok(id)
@@ -239,7 +277,7 @@ impl Workspace {
         if self.last_moves.len() > 100 {
             self.last_moves.remove(0);
         }
-        self.touch(&[id, old.parent, dest.parent]);
+        self.tree_changed(&[id, old.parent, dest.parent]);
         Ok(())
     }
     pub fn has_move(&self) -> bool {
@@ -251,20 +289,20 @@ impl Workspace {
         };
         let old = self.project.relocate(id, dest)?;
         self.last_moves.pop();
-        self.touch(&[id, old.parent, dest.parent]);
+        self.tree_changed(&[id, old.parent, dest.parent]);
         Ok(Some(id))
     }
     pub fn restore(&mut self, id: Id) -> Result<()> {
         let old = self.project.restore(id)?;
         let now = self.project.location(id).ok_or(TreeError::Missing)?;
         self.last_moves.push((id, old));
-        self.touch(&[id, old.parent, now.parent]);
+        self.tree_changed(&[id, old.parent, now.parent]);
         Ok(())
     }
     pub fn purge(&mut self, id: Id) -> Result<Option<Load>> {
         let old = self.project.location(id).ok_or(TreeError::Root)?;
         let removed = self.project.purge(id)?;
-        self.touch(&[old.parent]);
+        self.tree_changed(&[old.parent]);
         self.last_moves.clear();
         for id in removed {
             self.buffers.remove(&id);

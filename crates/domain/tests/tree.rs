@@ -103,3 +103,38 @@ fn reading_order_includes_folder_text_and_stops_at_project_sections() {
     assert_eq!(p.text_neighbors(first, true).next(), Some(last));
     assert_eq!(p.text_neighbors(part, true).next(), Some(scene));
 }
+
+#[test]
+fn section_targets_roll_up_once_and_folders_can_contain_prose() {
+    use lunita_domain::SectionTotals;
+    let mut p = Project::new("Mareas").unwrap();
+    let part = p.add(Id::MANUSCRIPT, Kind::Folder, "I").unwrap();
+    let chapter = p.add(part, Kind::Folder, "En el faro").unwrap();
+    let a = p.add(chapter, Kind::Text, "La señal").unwrap();
+    let b = p.add(part, Kind::Text, "La luz").unwrap();
+    p.update_counts(chapter, 3, 10).unwrap();
+    p.update_counts(a, 210, 970).unwrap();
+    p.update_counts(b, 370, 1900).unwrap();
+    p.details_mut(a).unwrap().goal = 300;
+    p.details_mut(b).unwrap().goal = 400;
+    let sections = p.section_totals();
+    assert_eq!(
+        sections[&part],
+        SectionTotals {
+            words: 583,
+            goal: 700,
+            scenes: 2
+        }
+    );
+    assert_eq!(sections[&chapter].words, 213);
+    assert!(!sections.contains_key(&a));
+    p.details_mut(chapter).unwrap().goal = 550;
+    assert_eq!(p.section_totals()[&part].goal, 950);
+    p.set_goal(2400);
+    assert_eq!(p.section_totals()[&Id::MANUSCRIPT].goal, 2400);
+    p.relocate(chapter, Location::end(Id::RESEARCH)).unwrap();
+    let sections = p.section_totals();
+    assert_eq!(sections[&part].words, 370);
+    assert_eq!(sections[&Id::RESEARCH].words, 213);
+    assert_eq!(sections[&Id::TRASH], SectionTotals::default());
+}

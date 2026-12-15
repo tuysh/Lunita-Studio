@@ -125,3 +125,30 @@ fn snapshot_counts_follow_committed_batches_even_after_a_retry() {
     w.purge(scene).unwrap();
     assert_eq!(w.snapshot_count(scene), 0);
 }
+
+#[test]
+fn section_totals_follow_edits_moves_and_undo_without_rebuilding_the_view_for_notes() {
+    let (mut w, a, _) = story();
+    let part = w.add(Id::MANUSCRIPT, Kind::Folder, "La isla").unwrap();
+    let tree = w.tree_revision();
+    assert_eq!(w.section(part).unwrap().words, 0);
+    w.edit(a, |d| d.insert("La luz vuelve", false));
+    w.metadata(a, |d| {
+        d.goal = 100;
+        d.notes = "Final".into();
+    })
+    .unwrap();
+    assert_eq!(w.tree_revision(), tree);
+    assert_eq!(w.section(Id::MANUSCRIPT).unwrap().words, 3);
+    assert_eq!(w.section(Id::MANUSCRIPT).unwrap().goal, 100);
+    w.relocate(a, Location::end(part)).unwrap();
+    assert!(w.tree_revision() > tree);
+    assert_eq!(w.section(part).unwrap().words, 3);
+    w.metadata(a, |d| d.goal = 150).unwrap();
+    assert_eq!(w.section(part).unwrap().goal, 150);
+    w.edit(a, |d| d.insert(" al fin", false));
+    assert_eq!(w.section(part).unwrap().words, 5);
+    w.undo_move().unwrap();
+    assert_eq!(w.section(part).unwrap().words, 0);
+    assert!(w.section(a).is_none());
+}

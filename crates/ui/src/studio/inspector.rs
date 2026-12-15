@@ -315,7 +315,23 @@ impl Studio {
         let node = b.project().node(id).unwrap();
         let d = &node.details;
         let t = cx.theme();
-        let goal = d.goal;
+        let (words, goal) = b
+            .section(id)
+            .map_or((node.words, d.goal as usize), |section| {
+                (section.words, section.goal)
+            });
+        let inherited = node.is_folder()
+            && goal > 0
+            && if id == Id::MANUSCRIPT {
+                b.project().goal() == 0
+            } else {
+                d.goal == 0
+            };
+        let goal_field = if id == Id::MANUSCRIPT {
+            Field::BookGoal
+        } else {
+            Field::Goal(id)
+        };
         let label = if d.label.is_empty() {
             "Añadir".into()
         } else {
@@ -418,7 +434,9 @@ impl Studio {
                             .justify_between()
                             .child(section(
                                 "target",
-                                if node.is_folder() {
+                                if id == Id::MANUSCRIPT {
+                                    "Meta del manuscrito"
+                                } else if node.is_folder() {
                                     "Meta de la carpeta"
                                 } else {
                                     "Meta de la escena"
@@ -427,24 +445,26 @@ impl Studio {
                             ))
                             .child(icon("pencil").size_3p5().text_color(t.muted_foreground)),
                     )
-                    .when(goal > 0, |e| {
-                        e.child(meter(node.words as f32 / goal as f32, cx))
-                    })
+                    .when(goal > 0, |e| e.child(meter(words as f32 / goal as f32, cx)))
                     .child(
                         div()
                             .text_size(tiny())
                             .text_color(t.muted_foreground)
                             .child(if goal > 0 {
-                                format!(
-                                    "{} de {} palabras",
-                                    number(node.words),
-                                    number(goal as usize)
-                                )
+                                format!("{} de {} palabras", number(words), number(goal))
                             } else {
                                 "Definir una meta".into()
                             }),
                     )
-                    .on_click(cx.listener(move |s, _, w, cx| s.prompt(Field::Goal(id), w, cx))),
+                    .when(inherited, |e| {
+                        e.child(
+                            div()
+                                .text_size(tiny())
+                                .text_color(t.muted_foreground)
+                                .child("Suma de las metas interiores"),
+                        )
+                    })
+                    .on_click(cx.listener(move |s, _, w, cx| s.prompt(goal_field, w, cx))),
             )
             .into_any_element()
     }

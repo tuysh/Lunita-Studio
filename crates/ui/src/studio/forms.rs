@@ -40,7 +40,11 @@ impl Studio {
             Field::ProjectName => ("Nombre del proyecto", p.title().to_owned(), "Renombrar"),
             Field::BookGoal => ("Meta del manuscrito", p.goal().to_string(), "Guardar"),
             Field::Goal(id) => (
-                "Meta del documento",
+                if p.node(id).unwrap().is_folder() {
+                    "Meta de la carpeta"
+                } else {
+                    "Meta de la escena"
+                },
                 p.node(id).unwrap().details.goal.to_string(),
                 "Guardar",
             ),
@@ -56,7 +60,10 @@ impl Studio {
             ),
         };
         let numeric = matches!(field, Field::BookGoal | Field::Goal(_));
-        let label = if numeric {
+        let label = if matches!(field, Field::Goal(id) if p.node(id).is_some_and(|n| n.is_folder()))
+        {
+            "Escribe una meta para toda la carpeta o deja 0 para sumar las metas de su contenido."
+        } else if numeric {
             "Palabras · 0 desactiva la meta"
         } else if matches!(field, Field::Tag(_)) {
             "Deja el campo vacío para quitar la etiqueta"
@@ -81,6 +88,7 @@ impl Studio {
         let value = value.trim();
         let count = || {
             value
+                .replace([' ', '\u{202f}', '\u{a0}'], "")
                 .parse::<u32>()
                 .map_err(|_| Failure::Message("Escribe un número entero de palabras.".into()))
         };

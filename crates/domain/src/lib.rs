@@ -8,6 +8,6 @@ pub use document::{Document, InvalidSpan, Mark, Span, Style};
 pub use draft::{Draft, Selection, Splice};
 
 mod project;
-pub use project::{Details, Id, Kind, Location, Node, Project, Status, TreeError};
+pub use project::{Details, Id, Kind, Location, Node, Project, SectionTotals, Status, TreeError};
 mod template;
 pub use template::Template;
