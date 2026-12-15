@@ -99,6 +99,15 @@ fn reject_foreign_and_future_files_without_touching_them() {
     let before = fs::read(&future).unwrap();
     assert!(matches!(lib.open(&future), Err(Failure::Future)));
     assert_eq!(fs::read(&future).unwrap(), before);
+
+    let wrong_encoding = dir.path().join("utf16.lun");
+    let db = Connection::open(&wrong_encoding).unwrap();
+    db.execute_batch("PRAGMA encoding='UTF-16le';").unwrap();
+    db.execute_batch(include_str!("../src/schema.sql")).unwrap();
+    drop(db);
+    let before = fs::read(&wrong_encoding).unwrap();
+    assert!(matches!(lib.open(&wrong_encoding), Err(Failure::Corrupt)));
+    assert_eq!(fs::read(&wrong_encoding).unwrap(), before);
 }
 
 #[test]
@@ -367,4 +376,45 @@ fn large_utf8_edits_and_snapshots_are_published_as_complete_text() {
         .query_row("PRAGMA integrity_check", [], |r| r.get(0))
         .unwrap();
     assert_eq!(integrity, "ok");
+}
+
+#[test]
+fn failed_large_save_keeps_previous_body_and_versions_and_can_be_retried() {
+    let (dir, lib) = library();
+    let path = dir.path().join("Borrador.lun");
+    let mut file = lib.create(&path, "Borrador").unwrap();
+    let id = file.active;
+    let mut work = Workspace::new(file.project, id, file.body);
+    let initial = "Brisa 🌊 — ".repeat(30_000);
+    work.edit(id, |draft| draft.insert(&initial, false));
+    work.snapshot(id, "Primera").unwrap();
+    let batch = work.begin_save().unwrap();
+    file.repository.save(&batch).unwrap();
+    work.finish_save(batch.revision, Ok(()));
+
+    work.edit(id, |draft| draft.insert("Fin.", false));
+    work.snapshot(id, "Segunda").unwrap();
+    let batch = work.begin_save().unwrap();
+    let mut broken = batch.clone();
+    // Break the last foreign key after the new body and snapshot were written.
+    let mut unknown = broken.captures[0].clone();
+    unknown.item = Id::new(999);
+    broken.captures.push(unknown);
+    let err = file.repository.save(&broken).unwrap_err();
+    work.finish_save(batch.revision, Err(err));
+    assert_eq!(file.repository.load(id).unwrap().text(), initial);
+    let versions = file.repository.versions(id).unwrap();
+    assert_eq!(versions.len(), 1);
+    assert_eq!(
+        file.repository.version(id, versions[0].id).unwrap().text(),
+        initial
+    );
+
+    let retry = work.begin_save().unwrap();
+    file.repository.save(&retry).unwrap();
+    work.finish_save(retry.revision, Ok(()));
+    drop(file.repository);
+    let reopened = lib.open(&path).unwrap();
+    assert_eq!(reopened.body.text(), format!("{initial}Fin."));
+    assert_eq!(reopened.repository.versions(id).unwrap().len(), 2);
 }

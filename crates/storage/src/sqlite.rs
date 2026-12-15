@@ -6,6 +6,7 @@ use lunita_domain::{Details, Document, Id, Node, Project};
 use rusqlite::{Connection, OpenFlags, config::DbConfig, params};
 use std::{
     fs::{File, OpenOptions},
+    io::{BufWriter, Write},
     path::Path,
     time::Duration,
 };
@@ -86,6 +87,12 @@ fn verify(db: &Connection) -> Result<()> {
         ID => (),
         LEGACY => return Err(Failure::Legacy),
         _ => return Err(Failure::Foreign),
+    }
+    let encoding: String = db
+        .pragma_query_value(None, "encoding", |r| r.get(0))
+        .map_err(disk)?;
+    if encoding != "UTF-8" {
+        return Err(Failure::Corrupt);
     }
     let version: i32 = db
         .pragma_query_value(None, "user_version", |r| r.get(0))
@@ -251,7 +258,40 @@ fn write_node(db: &Connection, node: &Node) -> Result<()> {
     Ok(())
 }
 
+// For a long scene, binding an owned String flattens the rope and then
+// makes SQLite retain another complete copy during the statement. Reserve
+// a TEXT value and fill it from rope chunks within the same transaction.
+const STREAM_AT: usize = 256 * 1024;
+
+fn stream_text(db: &Connection, table: &str, row: i64, doc: &Document) -> Result<()> {
+    let mut blob = db
+        .blob_open(rusqlite::MAIN_DB, table, "text", row, false)
+        .map_err(disk)?;
+    if blob.len() != doc.bytes() {
+        return Err(Failure::Corrupt);
+    }
+    {
+        let mut out = BufWriter::with_capacity(64 * 1024, &mut blob);
+        for chunk in doc.chunks() {
+            out.write_all(chunk.as_bytes()).map_err(disk)?;
+        }
+        out.flush().map_err(disk)?;
+    }
+    blob.close().map_err(disk)
+}
+
 fn write_body(db: &Connection, id: Id, doc: &Document) -> Result<()> {
+    if doc.bytes() >= STREAM_AT {
+        db.prepare_cached(
+            // Only bodies are replaced. Versions refer to nodes, never to bodies.
+            // An UPSERT would materialize another full-sized excluded.text.
+            "INSERT OR REPLACE INTO bodies VALUES (?1,CAST(zeroblob(?2) AS TEXT),?3)",
+        )
+        .map_err(disk)?
+        .execute(params![id.get(), doc.bytes(), wire::marks(doc)?])
+        .map_err(disk)?;
+        return stream_text(db, "bodies", db.last_insert_rowid(), doc);
+    }
     db.prepare_cached(
         "INSERT INTO bodies VALUES (?1,?2,?3)
          ON CONFLICT(id) DO UPDATE SET text=excluded.text,marks=excluded.marks",
@@ -276,6 +316,14 @@ fn write(db: &mut Connection, batch: &WriteBatch) -> Result<()> {
         write_body(&tx, *id, doc)?;
     }
     for capture in &batch.captures {
+        if capture.body.bytes() >= STREAM_AT {
+            tx.execute(
+                "INSERT INTO versions(item,title,words,text,marks) VALUES (?1,?2,?3,CAST(zeroblob(?4) AS TEXT),?5)",
+                params![capture.item.get(), capture.name, capture.body.words(), capture.body.bytes(), wire::marks(&capture.body)?],
+            ).map_err(disk)?;
+            stream_text(&tx, "versions", tx.last_insert_rowid(), &capture.body)?;
+            continue;
+        }
         tx.execute(
             "INSERT INTO versions(item,title,words,text,marks) VALUES (?1,?2,?3,?4,?5)",
             params![

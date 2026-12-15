@@ -152,6 +152,10 @@ impl Document {
     ) -> impl Iterator<Item = Range<usize>> + 'a {
         pattern.ranges(self.rope.chars())
     }
+    /// Borrow the UTF-8 fragments without flattening a full manuscript.
+    pub fn chunks(&self) -> impl Iterator<Item = &str> {
+        self.rope.chunks()
+    }
     pub fn text(&self) -> String {
         self.rope.to_string()
     }
