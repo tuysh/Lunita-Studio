@@ -528,11 +528,11 @@ impl Studio {
                     )
                     .child(div().flex_1())
                     .child(
-                        tool("add-dir", "folder-plus", "Nueva carpeta · Ctrl+Alt+N")
+                        tool("add-dir", "folder-plus", self.tip(super::NewFolder))
                             .on_click(cx.listener(|s, _, w, cx| s.add_here(Kind::Folder, w, cx))),
                     )
                     .child(
-                        tool("add-text", "plus", "Nueva escena · Ctrl+N")
+                        tool("add-text", "plus", self.tip(super::NewScene))
                             .on_click(cx.listener(|s, _, w, cx| s.add_here(Kind::Text, w, cx))),
                     ),
             )

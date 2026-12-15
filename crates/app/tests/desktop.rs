@@ -146,3 +146,62 @@ fn create_novel_from_title_and_choose_a_recent_story(cx: &mut TestAppContext) {
     })
     .unwrap();
 }
+
+#[gpui_kit::test]
+fn keyboard_shortcut_remap_preserves_the_other_actions(cx: &mut TestAppContext) {
+    let temp = tempfile::tempdir().unwrap();
+    let library = Arc::new(LocalLibrary::new(
+        temp.path().join("config"),
+        temp.path().join("data"),
+        temp.path().into(),
+    ));
+    let path = library.example().unwrap().path;
+    let reader = Arc::clone(&library);
+    cx.update(gpui_kit::init);
+    let window = cx.open_window(size(px(1440.), px(900.)), |w, cx: &mut Context<Root>| {
+        let desktop = Desktop::open(library, Some(path), w, cx);
+        Root::new(desktop, w, cx)
+    });
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        w.press("f1", cx);
+        assert!(w.find("apply-keys").visible());
+        w.click(("shortcut", 1usize), cx);
+        w.press("ctrl-1", cx);
+        w.press("f10", cx);
+        w.click("apply-keys", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    // The dialog restores keyboard focus when its exit animation finishes.
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(300));
+    cx.run_until_parked();
+    assert_eq!(
+        reader
+            .preferences()
+            .unwrap()
+            .shortcuts
+            .get("Cards")
+            .map(String::as_str),
+        Some("f10")
+    );
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        w.press("ctrl-2", cx);
+        assert!(w.find("split").visible());
+        assert!(w.focused(cx).is_some());
+
+        w.press("f10", cx);
+        assert!(w.find("edit").visible());
+        w.press("ctrl-1", cx);
+        assert!(w.find("split").visible());
+        w.press("f1", cx);
+        w.click("defaults", cx);
+        w.click("apply-keys", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    assert!(reader.preferences().unwrap().shortcuts.is_empty());
+}

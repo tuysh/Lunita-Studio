@@ -195,6 +195,7 @@ impl Desktop {
                 this.loading = false;
                 if let Some(prefs) = prefs {
                     this.prefs = prefs;
+                    studio::shortcuts::install(&mut this.prefs, cx);
                     theme::apply(&this.prefs, cx);
                 }
                 match session {

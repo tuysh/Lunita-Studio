@@ -54,6 +54,7 @@ pub struct Bookmark {
 #[non_exhaustive]
 pub struct Preferences {
     pub bookmarks: Arc<Vec<Bookmark>>,
+    pub shortcuts: Arc<std::collections::BTreeMap<String, String>>,
     pub recent: Vec<PathBuf>,
     pub dark: bool,
     pub reduced_motion: bool,
@@ -73,6 +74,7 @@ impl Default for Preferences {
         Self {
             recent: Vec::new(),
             bookmarks: Arc::default(),
+            shortcuts: Arc::default(),
             dark: false,
             reduced_motion: false,
             typeface: Typeface::Serif,

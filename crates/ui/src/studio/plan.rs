@@ -447,7 +447,7 @@ impl Studio {
                     )
                     .when(self.plan.root != Id::TRASH, |r| {
                         r.child(
-                            tool("add", "plus", "Nueva escena · Ctrl+N")
+                            tool("add", "plus", self.tip(super::NewScene))
                                 .on_click(cx.listener(|s, _, w, cx| s.add_here(Kind::Text, w, cx))),
                         )
                     }),
@@ -468,7 +468,7 @@ impl Studio {
                     if self.plan.root == Id::TRASH {
                         "La papelera está vacía."
                     } else {
-                        "Crea una escena con Ctrl+N."
+                        "Añade una escena para empezar."
                     },
                 ))
             })

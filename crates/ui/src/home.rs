@@ -33,6 +33,18 @@ pub(super) fn bind(cx: &mut App) {
 }
 
 impl Desktop {
+    fn show_keys(&self, w: &mut Window, cx: &mut Context<Self>) {
+        let owner = cx.weak_entity();
+        crate::studio::shortcuts::dialog(&self.prefs, w, cx, move |keys, cx| {
+            _ = owner.update(cx, |s, cx| {
+                s.prefs.shortcuts = std::sync::Arc::new(keys);
+                crate::studio::shortcuts::install(&mut s.prefs, cx);
+                s.writer.save(&s.prefs, cx);
+                cx.notify();
+            });
+        });
+    }
+
     fn theme(&mut self, cx: &mut Context<Self>) {
         self.prefs.dark = !self.prefs.dark;
         theme::apply(&self.prefs, cx);
@@ -471,6 +483,19 @@ impl Desktop {
                                         })),
                                 )
                                 .child(div().flex_1())
+                                .when(!self.loading, |v| {
+                                    v.child(
+                                        Button::new("home-keys")
+                                            .ghost()
+                                            .icon(icon("keyboard"))
+                                            .when(!narrow, |b| b.label("Atajos"))
+                                            .accessibility_label("Atajos de teclado")
+                                            .tooltip("Atajos de teclado · F1")
+                                            .on_click(
+                                                cx.listener(|s, _, w, cx| s.show_keys(w, cx)),
+                                            ),
+                                    )
+                                })
                                 .when(self.loading, |v| {
                                     v.child(
                                         div()
@@ -501,6 +526,7 @@ impl Desktop {
             .font_family(theme::UI)
             .track_focus(&self.focus)
             .key_context("Welcome")
+            .on_action(cx.listener(|s, _: &crate::studio::ShowKeys, w, cx| s.show_keys(w, cx)))
             .on_action(cx.listener(|s, _: &CancelStory, w, cx| s.cancel_form(w, cx)))
             .on_action(cx.listener(|s, _: &Create, w, cx| s.choose(Operation::New, w, cx)))
             .on_action(cx.listener(|s, _: &Open, w, cx| s.choose(Operation::Open, w, cx)))

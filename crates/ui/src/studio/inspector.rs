@@ -463,9 +463,9 @@ impl Studio {
                             "history",
                             "camera",
                             if history {
-                                "Mostrar inspector"
+                                "Mostrar inspector".to_string()
                             } else {
-                                "Instantáneas"
+                                self.tip(super::ShowVersions)
                             },
                         )
                         .selected(history)

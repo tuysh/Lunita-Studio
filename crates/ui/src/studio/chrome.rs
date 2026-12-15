@@ -69,7 +69,11 @@ impl Studio {
                 .icon(icon(symbol))
                 .accessibility_label(label)
                 .when(labels, |b| b.label(label))
-                .tooltip(format!("{label} · Ctrl+{}", i + 1))
+                .tooltip(match mode {
+                    Mode::Write => self.tip(super::Write),
+                    Mode::Cards => self.tip(super::Cards),
+                    Mode::Outline => self.tip(super::Outline),
+                })
                 .on_click(cx.listener(move |s, _, w, cx| s.mode(mode, w, cx)));
             tabs = tabs.child(control);
         }
@@ -89,7 +93,16 @@ impl Studio {
                             _ = owner.update(cx, |s, cx| s.preference(cx, f));
                         })
                 };
+                let keys = owner.clone();
                 m = m
+                    .item(
+                        PopupMenuItem::new("Atajos de teclado · F1")
+                            .icon(icon("keyboard"))
+                            .on_click(move |_, w, cx| {
+                                _ = keys.update(cx, |s, cx| s.shortcuts(w, cx));
+                            }),
+                    )
+                    .separator()
                     .label("Escritura")
                     .item(toggle("Tema oscuro", dark, |p| p.dark = !p.dark))
                     .item(toggle("Máquina de escribir", typewriter, |p| {
@@ -141,7 +154,7 @@ impl Studio {
                                 .p_0()
                                 .size(rems(1.97))
                                 .accessibility_label("Volver a Inicio")
-                                .tooltip("Volver a Inicio · Ctrl+Mayús+W")
+                                .tooltip(self.tip(super::ReturnHome))
                                 .child(img("lunita.svg").size(rems(1.97)))
                                 .on_click(cx.listener(|s, _, w, cx| s.home(w, cx))),
                         )
@@ -170,7 +183,7 @@ impl Studio {
                     })
                     .when(space > 38., |v| {
                         v.child(
-                            tool("search", "search", "Buscar en el proyecto · Ctrl+K").on_click(
+                            tool("search", "search", self.tip(super::QuickSearch)).on_click(
                                 cx.listener(|s, _, w, cx| s.find(super::Scope::Project, w, cx)),
                             ),
                         )
@@ -180,25 +193,25 @@ impl Studio {
                             tool(
                                 "dark",
                                 if self.prefs.dark { "sun" } else { "moon" },
-                                "Cambiar tema · Ctrl+Mayús+L",
+                                self.tip(super::ToggleTheme),
                             )
                             .on_click(cx.listener(|s, _, _, cx| s.toggle_theme(cx))),
                         )
                     })
                     .when(space > 36., |v| {
                         v.child(
-                            tool("focus", "focus", "Concentración · F11")
+                            tool("focus", "focus", self.tip(super::FocusMode))
                                 .on_click(cx.listener(|s, _, w, cx| s.composition(w, cx))),
                         )
                     })
                     .when(space > 43., |v| v.child(rule(cx)))
                     .child(
-                        tool("binder", "panel-left", "Proyecto · Ctrl+Mayús+B")
+                        tool("binder", "panel-left", self.tip(super::ToggleBinder))
                             .selected(panels.left)
                             .on_click(cx.listener(|s, _, w, cx| s.toggle_panel(Side::Left, w, cx))),
                     )
                     .child(
-                        tool("inspector", "panel-right", "Inspector · F7")
+                        tool("inspector", "panel-right", self.tip(super::ToggleInspector))
                             .selected(panels.right)
                             .on_click(
                                 cx.listener(|s, _, w, cx| s.toggle_panel(Side::Right, w, cx)),
@@ -290,11 +303,11 @@ impl Studio {
             .border_color(cx.theme().border)
             .when(width > 44., |v| {
                 v.child(
-                    tool("back", "chevron-left", "Anterior · Ctrl+Re Pág")
+                    tool("back", "chevron-left", self.tip(super::PreviousScene))
                         .on_click(cx.listener(|s, _, w, cx| s.adjacent(false, w, cx))),
                 )
                 .child(
-                    tool("next", "chevron-right", "Siguiente · Ctrl+Av Pág")
+                    tool("next", "chevron-right", self.tip(super::NextScene))
                         .on_click(cx.listener(|s, _, w, cx| s.adjacent(true, w, cx))),
                 )
             })
@@ -343,7 +356,7 @@ impl Studio {
                         .justify_end()
                         .w(rems(if width > 44. { 4.125 } else { 2. }))
                         .child(
-                            tool("split", "columns-2", "Dividir editor · Ctrl+Alt+D")
+                            tool("split", "columns-2", self.tip(super::ToggleSplit))
                                 .selected(self.split.is_some())
                                 .on_click(cx.listener(|s, _, w, cx| s.toggle_split(w, cx))),
                         ),
@@ -371,7 +384,11 @@ impl Studio {
                     .child(icon(symbol))
                     .child(label),
             )
-            .tooltip(format!("Guardar · Ctrl+S\n{}", self.path.display()))
+            .tooltip(format!(
+                "{}\n{}",
+                self.tip(super::Save),
+                self.path.display()
+            ))
             .on_click(cx.listener(|s, _, w, cx| s.save(w, cx)))
     }
     fn footer(&self, width: f32, small: bool, cx: &Context<Self>) -> AnyElement {

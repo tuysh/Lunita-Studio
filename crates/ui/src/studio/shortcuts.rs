@@ -1,0 +1,480 @@
+//! The same table drives the actual bindings, settings dialog and tooltips.
+use super::*;
+use gpui_kit::component::scroll::ScrollableElement as _;
+use gpui_kit::{
+    Action, KeyBindingContextPredicate, Keystroke, OperatingSystem,
+    component::{
+        WindowExt,
+        button::ButtonVariants,
+        dialog::{DialogAction, DialogFooter},
+        h_flex,
+    },
+    div, rems,
+};
+use std::{
+    collections::{BTreeMap, HashSet},
+    sync::Arc,
+};
+
+type Keys = BTreeMap<String, String>;
+
+#[derive(Clone, Copy)]
+struct Entry {
+    id: &'static str,
+    group: usize,
+    title: &'static str,
+    default: &'static str,
+    action: fn() -> Box<dyn Action>,
+}
+
+macro_rules! shortcut {
+    ($group:literal, $action:ident, $name:literal, $key:literal) => {
+        Entry {
+            id: stringify!($action),
+            group: $group,
+            title: $name,
+            default: $key,
+            action: || Box::new($action),
+        }
+    };
+}
+const ENTRIES: &[Entry] = &[
+    shortcut!(0, Write, "Escribir", "ctrl-1"),
+    shortcut!(0, Cards, "Fichas", "ctrl-2"),
+    shortcut!(0, Outline, "Esquema", "ctrl-3"),
+    shortcut!(0, ToggleBinder, "Panel del proyecto", "ctrl-shift-b"),
+    shortcut!(0, FocusTree, "Ir al árbol del proyecto", "f6"),
+    shortcut!(0, ToggleInspector, "Inspector", "f7"),
+    shortcut!(0, ShowVersions, "Instantáneas", "f9"),
+    shortcut!(0, ToggleSplit, "Dividir editor", "ctrl-alt-d"),
+    shortcut!(0, OtherPane, "Cambiar de panel", "f8"),
+    shortcut!(0, FocusMode, "Concentración", "f11"),
+    shortcut!(0, ToggleTheme, "Cambiar tema", "ctrl-shift-l"),
+    shortcut!(1, ReturnHome, "Volver a Inicio", "ctrl-shift-w"),
+    shortcut!(1, NewProject, "Nueva historia", "ctrl-shift-n"),
+    shortcut!(1, OpenProject, "Abrir historia", "ctrl-o"),
+    shortcut!(1, ImportBook, "Importar manuscrito", "ctrl-shift-o"),
+    shortcut!(1, Save, "Guardar", "ctrl-s"),
+    shortcut!(1, SaveCopy, "Guardar una copia", "ctrl-shift-s"),
+    shortcut!(1, Compile, "Compilar manuscrito", "ctrl-shift-e"),
+    shortcut!(1, NewScene, "Nueva escena", "ctrl-n"),
+    shortcut!(1, NewFolder, "Nueva carpeta", "ctrl-alt-n"),
+    shortcut!(1, NextScene, "Escena siguiente", "ctrl-pagedown"),
+    shortcut!(1, PreviousScene, "Escena anterior", "ctrl-pageup"),
+    shortcut!(1, QuickSearch, "Buscar en el proyecto", "ctrl-k"),
+    shortcut!(1, FindText, "Buscar en esta escena", "ctrl-f"),
+    shortcut!(1, ReplaceText, "Buscar y reemplazar", "ctrl-h"),
+];
+
+const FIXED: &[(&str, &str)] = &[
+    ("Deshacer", "Ctrl+Z"),
+    ("Rehacer", "Ctrl+Mayús+Z"),
+    ("Negrita", "Ctrl+B"),
+    ("Cursiva", "Ctrl+I"),
+    ("Subrayado", "Ctrl+U"),
+    ("Aumentar o reducir letra", "Ctrl++  /  Ctrl+−"),
+    ("Tamaño original", "Ctrl+0"),
+    ("Renombrar en el árbol", "F2"),
+    ("Reordenar o anidar", "Ctrl+Mayús+↑ ↓ ← →"),
+    ("Mover a la papelera en el árbol", "Supr"),
+    ("Salir de concentración", "Esc"),
+    ("Atajos de teclado", "F1"),
+    ("Cerrar ventana", "Ctrl+Q"),
+];
+
+fn text(shortcut: &str) -> String {
+    shortcut
+        .split('-')
+        .map(|k| match k {
+            "ctrl" => "Ctrl".into(),
+            "alt" => "Alt".into(),
+            "shift" => "Mayús".into(),
+            "pageup" => "Re Pág".into(),
+            "pagedown" => "Av Pág".into(),
+            _ => k.to_uppercase(),
+        })
+        .collect::<Vec<String>>()
+        .join("+")
+}
+
+fn key(entry: Entry, keys: &Keys) -> &str {
+    keys.get(entry.id).map_or(entry.default, String::as_str)
+}
+
+fn combination(k: &Keystroke) -> Option<String> {
+    let m = k.modifiers;
+    let function = k
+        .key
+        .strip_prefix('f')
+        .and_then(|n| n.parse::<u8>().ok())
+        .is_some_and(|n| (3..=12).contains(&n));
+    let normal = k.key.len() == 1 && k.key.as_bytes()[0].is_ascii_alphanumeric()
+        || matches!(k.key.as_str(), "pagedown" | "pageup");
+    if m.platform || m.function || (!function && (!m.control || !normal)) || (function && m.alt) {
+        return None;
+    }
+    let mut result = String::new();
+    if m.control {
+        result.push_str("ctrl-");
+    }
+    if m.alt {
+        result.push_str("alt-");
+    }
+    if m.shift {
+        result.push_str("shift-");
+    }
+    result.push_str(&k.key.to_ascii_lowercase());
+    if matches!(
+        result.as_str(),
+        "ctrl-q"
+            | "ctrl-w"
+            | "ctrl-z"
+            | "ctrl-shift-z"
+            | "ctrl-y"
+            | "ctrl-b"
+            | "ctrl-i"
+            | "ctrl-u"
+            | "ctrl-x"
+            | "ctrl-c"
+            | "ctrl-v"
+            | "ctrl-a"
+            | "ctrl-0"
+            | "ctrl-shift-i"
+            | "ctrl-shift-u"
+            | "ctrl-shift-c"
+            | "ctrl-shift-v"
+            | "ctrl-shift-x"
+            | "ctrl-shift-a"
+            | "ctrl-shift-y"
+    ) {
+        return None;
+    }
+    Some(result)
+}
+
+/// Treat edited configuration as untrusted. A broken set must not disable
+/// the only way to reach a view, intercept normal typing or break Escape.
+fn valid(keys: &Keys) -> bool {
+    let mut seen = HashSet::new();
+    ENTRIES.iter().all(|&entry| {
+        let k = key(entry, keys);
+        let parsed = Keystroke::parse_with_os(k, OperatingSystem::Linux);
+        parsed.is_ok_and(|s| combination(&s).as_deref() == Some(k)) && seen.insert(k)
+    })
+}
+
+pub(crate) fn install(prefs: &mut Preferences, cx: &mut App) {
+    if !valid(&prefs.shortcuts) {
+        prefs.shortcuts = Arc::default();
+    }
+    // GPUI exposes the live map. Retain every unrelated binding, including
+    // component bindings registered after initialization, in the same order.
+    let owned = ENTRIES
+        .iter()
+        .map(|e| (e.action)().as_any().type_id())
+        .collect::<HashSet<_>>();
+    let mut bindings = cx
+        .key_bindings()
+        .borrow()
+        .bindings()
+        .filter(|b| !owned.contains(&b.action().as_any().type_id()))
+        .cloned()
+        .collect::<Vec<_>>();
+    let scope = std::rc::Rc::new(KeyBindingContextPredicate::parse("Studio").unwrap());
+    for &entry in ENTRIES {
+        let binding = KeyBinding::load(
+            key(entry, &prefs.shortcuts),
+            (entry.action)(),
+            Some(std::rc::Rc::clone(&scope)),
+            false,
+            None,
+            cx,
+        )
+        .expect("validated binding for a Studio action");
+        bindings.push(binding);
+    }
+    cx.clear_key_bindings();
+    cx.bind_keys(bindings);
+}
+
+impl Studio {
+    pub(super) fn tip(&self, action: impl Action) -> String {
+        let entry = ENTRIES
+            .iter()
+            .find(|e| (e.action)().as_any().type_id() == std::any::Any::type_id(&action))
+            .unwrap();
+        format!(
+            "{} · {}",
+            entry.title,
+            text(key(*entry, &self.prefs.shortcuts))
+        )
+    }
+
+    pub(super) fn shortcuts(&self, w: &mut Window, cx: &mut Context<Self>) {
+        let owner = cx.weak_entity();
+        dialog(&self.prefs, w, cx, move |keys, cx| {
+            _ = owner.update(cx, |s, cx| {
+                s.prefs.shortcuts = Arc::new(keys);
+                install(&mut s.prefs, cx);
+                s.save_preferences(cx);
+                cx.notify();
+            });
+        });
+    }
+    pub(super) fn show_versions(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        if !self.panels(w).right {
+            self.toggle_panel(Side::Right, w, cx);
+            if self.inspector.history {
+                self.read_versions(w, cx);
+                return;
+            }
+        }
+        self.history(w, cx);
+    }
+}
+struct Sheet {
+    keys: Keys,
+    group: usize,
+    capture: Option<usize>,
+    issue: Option<String>,
+    _recorder: Subscription,
+}
+
+impl Sheet {
+    fn stroke(&mut self, k: &Keystroke, cx: &mut Context<Self>) -> bool {
+        let Some(ix) = self.capture else {
+            return false;
+        };
+        if k.key == "escape" {
+            self.capture = None;
+            self.issue = None;
+        } else if let Some(new) = combination(k) {
+            if let Some(occupied) = ENTRIES
+                .iter()
+                .find(|&&e| e.id != ENTRIES[ix].id && key(e, &self.keys) == new)
+            {
+                self.issue = Some(format!(
+                    "Ya se usa en «{}». Prueba otra combinación.",
+                    occupied.title
+                ));
+            } else {
+                let entry = ENTRIES[ix];
+                if entry.default == new {
+                    self.keys.remove(entry.id);
+                } else {
+                    self.keys.insert(entry.id.into(), new);
+                }
+                self.issue = None;
+                self.capture = None;
+            }
+        } else {
+            self.issue =
+                Some("Usa Ctrl con una letra o un número libre, o una tecla de F3 a F12.".into());
+        }
+        cx.notify();
+        true
+    }
+    fn group(&mut self, ix: usize, cx: &mut Context<Self>) {
+        self.group = ix;
+        self.capture = None;
+        self.issue = None;
+        cx.notify();
+    }
+}
+
+impl Render for Sheet {
+    fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = cx.theme();
+        let room = w.viewport_size().height / w.rem_size();
+        let count = ((room - 16.) / 2.625).floor().clamp(3., 11.);
+        let mut rows = v_flex()
+            .id(("shortcut-rows", self.group))
+            .w_full()
+            .flex_none()
+            .h(rems(2.625 * count - 0.25))
+            .pr_2()
+            .gap_1();
+        let row = |label| {
+            h_flex()
+                .w_full()
+                .flex_none()
+                .gap_2()
+                .min_h(rems(2.375))
+                .text_sm()
+                .child(div().flex_1().min_w_0().child(label))
+        };
+        if self.group == 2 {
+            for &(title, key) in FIXED {
+                rows =
+                    rows.child(row(title).child(div().text_color(t.muted_foreground).child(key)));
+            }
+        } else {
+            for (i, &entry) in ENTRIES
+                .iter()
+                .enumerate()
+                .filter(|(_, e)| e.group == self.group)
+            {
+                let active = self.capture == Some(i);
+                let label = if active {
+                    "Pulsa las teclas…".to_owned()
+                } else {
+                    text(key(entry, &self.keys))
+                };
+                rows = rows.child(
+                    row(entry.title).child(
+                        Button::new(("shortcut", i))
+                            .outline()
+                            .selected(active)
+                            .min_w(rems(6.))
+                            .accessibility_label(format!(
+                                "Cambiar atajo de {} · {}",
+                                entry.title, label
+                            ))
+                            .label(label)
+                            .on_click(cx.listener(move |s, _, _, cx| {
+                                s.capture = (!active).then_some(i);
+                                s.issue = None;
+                                cx.notify();
+                            })),
+                    ),
+                );
+            }
+        }
+        v_flex()
+            .gap_3()
+            .child(
+                h_flex().gap_1().children(
+                    ["Vistas", "Proyecto", "Edición"]
+                        .into_iter()
+                        .enumerate()
+                        .map(|(i, name)| {
+                            Button::new(("key-group", i))
+                                .ghost()
+                                .selected(self.group == i)
+                                .label(name)
+                                .on_click(cx.listener(move |s, _, _, cx| s.group(i, cx)))
+                        }),
+                ),
+            )
+            .child(rows.overflow_y_scrollbar())
+            .child(
+                h_flex()
+                    .min_h(rems(2.45))
+                    .gap_2()
+                    .text_size(rems(0.815))
+                    .text_color(if self.issue.is_some() {
+                        t.danger
+                    } else {
+                        t.muted_foreground
+                    })
+                    .child(icon("keyboard"))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(self.issue.clone().unwrap_or_else(|| {
+                                if self.capture.is_some() {
+                                    "Pulsa la combinación nueva o Esc para cancelar.".into()
+                                } else if self.group == 2 {
+                                    "La edición de texto conserva los atajos habituales.".into()
+                                } else {
+                                    "Selecciona un atajo para cambiarlo en el editor.".into()
+                                }
+                            })),
+                    ),
+            )
+    }
+}
+
+pub(crate) fn dialog(
+    prefs: &Preferences,
+    w: &mut Window,
+    cx: &mut App,
+    commit: impl Fn(Keys, &mut App) + 'static,
+) {
+    let keys = (*prefs.shortcuts).clone();
+    let window = w.window_handle();
+    let sheet = cx.new(|cx: &mut Context<Sheet>| {
+        let owner = cx.weak_entity();
+        let recorder = cx.intercept_keystrokes(move |event, w, cx| {
+            if w.window_handle() == window
+                && owner
+                    .update(cx, |s, cx| s.stroke(&event.keystroke, cx))
+                    .unwrap_or(false)
+            {
+                w.prevent_default();
+                cx.stop_propagation();
+            }
+        });
+        Sheet {
+            keys,
+            group: 0,
+            capture: None,
+            issue: None,
+            _recorder: recorder,
+        }
+    });
+    let commit = std::rc::Rc::new(commit);
+    w.open_dialog(cx, move |d, w, _| {
+        let reset = sheet.clone();
+        let sheet = sheet.clone();
+        let save = std::rc::Rc::clone(&commit);
+        d.centered()
+            .title("Atajos de teclado")
+            .w((w.rem_size() * 34.).min(w.viewport_size().width * 0.94))
+            .child(sheet.clone())
+            .footer(
+                DialogFooter::new()
+                    .child(
+                        Button::new("defaults")
+                            .ghost()
+                            .label("Restablecer")
+                            .on_click(move |_, _, cx| {
+                                reset.update(cx, |s, cx| {
+                                    s.keys.clear();
+                                    s.group(s.group, cx);
+                                })
+                            }),
+                    )
+                    .child(
+                        DialogAction::new()
+                            .child(Button::new("apply-keys").primary().label("Listo")),
+                    ),
+            )
+            .on_ok(move |_, _, cx| {
+                let settings = sheet.read(cx);
+                if settings.capture.is_some() {
+                    return false;
+                }
+                let keys = settings.keys.clone();
+                save(keys, cx);
+                true
+            })
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn default_bindings_are_valid_and_an_unsafe_or_duplicate_change_is_rejected() {
+        let mut keys = Keys::new();
+        assert!(valid(&keys));
+        for invalid in [
+            "x",
+            "escape",
+            "f7",
+            "ctrl-c",
+            "ctrl-alt-d",
+            "ctrl-z",
+            "ctrl-s",
+            "f2",
+            "ctrl-k g",
+        ] {
+            keys.insert("FocusMode".into(), invalid.into());
+            assert!(!valid(&keys), "{invalid}");
+        }
+        keys.insert("FocusMode".into(), "f10".into());
+        assert!(valid(&keys));
+    }
+}

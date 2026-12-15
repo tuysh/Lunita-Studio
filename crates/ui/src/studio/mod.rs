@@ -35,6 +35,8 @@ actions!(
         Save,
         Quit,
         ReturnHome,
+        ShowKeys,
+        ShowVersions,
         NextScene,
         PreviousScene,
         ToggleTheme,
@@ -66,40 +68,18 @@ actions!(
 
 pub(super) fn bind(cx: &mut App) {
     cx.bind_keys([
-        KeyBinding::new("ctrl-shift-w", ReturnHome, Some("Studio")),
-        KeyBinding::new("ctrl-alt-d", ToggleSplit, Some("Studio")),
-        KeyBinding::new("f8", OtherPane, Some("Studio")),
-        KeyBinding::new("ctrl-k", QuickSearch, Some("Studio")),
-        KeyBinding::new("ctrl-f", FindText, Some("Studio")),
-        KeyBinding::new("ctrl-h", ReplaceText, Some("Studio")),
-        KeyBinding::new("ctrl-o", OpenProject, Some("Studio")),
-        KeyBinding::new("ctrl-shift-n", NewProject, Some("Studio")),
-        KeyBinding::new("ctrl-shift-o", ImportBook, Some("Studio")),
-        KeyBinding::new("ctrl-shift-s", SaveCopy, Some("Studio")),
-        KeyBinding::new("ctrl-shift-e", Compile, Some("Studio")),
-        KeyBinding::new("ctrl-1", Write, Some("Studio")),
-        KeyBinding::new("ctrl-2", Cards, Some("Studio")),
-        KeyBinding::new("ctrl-3", Outline, Some("Studio")),
-        KeyBinding::new("f7", ToggleInspector, Some("Studio")),
+        KeyBinding::new("f1", ShowKeys, Some("Studio || Welcome")),
         KeyBinding::new("ctrl-=", ZoomIn, Some("Studio")),
         KeyBinding::new("ctrl-+", ZoomIn, Some("Studio")),
         KeyBinding::new("ctrl--", ZoomOut, Some("Studio")),
         KeyBinding::new("ctrl-0", ZoomReset, Some("Studio")),
         KeyBinding::new("escape", EndFocus, Some("Studio")),
-        KeyBinding::new("ctrl-n", NewScene, Some("Studio")),
-        KeyBinding::new("ctrl-alt-n", NewFolder, Some("Studio")),
-        KeyBinding::new("ctrl-shift-b", ToggleBinder, Some("Studio")),
-        KeyBinding::new("f6", FocusTree, Some("Studio")),
-        KeyBinding::new("ctrl-s", Save, Some("Studio")),
         KeyBinding::new("ctrl-q", Quit, Some("Studio")),
         KeyBinding::new("ctrl-w", Quit, Some("Studio")),
-        KeyBinding::new("ctrl-pagedown", NextScene, Some("Studio")),
-        KeyBinding::new("ctrl-pageup", PreviousScene, Some("Studio")),
-        KeyBinding::new("ctrl-shift-l", ToggleTheme, Some("Studio")),
-        KeyBinding::new("f11", FocusMode, Some("Studio")),
     ]);
 }
 
+pub(crate) mod shortcuts;
 pub(super) struct Session {
     path: PathBuf,
     workspace: Workspace,
@@ -429,6 +409,8 @@ impl Render for Studio {
             .text_color(cx.theme().foreground)
             .font_family(theme::UI)
             .key_context("Studio")
+            .on_action(cx.listener(|s, _: &ShowKeys, w, cx| s.shortcuts(w, cx)))
+            .on_action(cx.listener(|s, _: &ShowVersions, w, cx| s.show_versions(w, cx)))
             .on_mouse_up(
                 gpui_kit::MouseButton::Left,
                 cx.listener(|s, _, _, cx| s.finish_resize(cx)),

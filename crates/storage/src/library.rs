@@ -88,6 +88,8 @@ struct Place {
 struct Settings {
     #[serde(default)]
     places: Vec<Place>,
+    #[serde(default)]
+    shortcuts: std::collections::BTreeMap<String, String>,
     recent: Vec<PathBuf>,
     dark: bool,
     reduced_motion: bool,
@@ -112,6 +114,7 @@ impl Library for LocalLibrary {
         if file.try_exists().map_err(disk)? {
             let settings: Settings =
                 serde_json::from_slice(&fs::read(file).map_err(disk)?).map_err(disk)?;
+            value.shortcuts = std::sync::Arc::new(settings.shortcuts);
             value.recent = settings.recent;
             value.recent.truncate(8);
             value.bookmarks = std::sync::Arc::new(
@@ -154,6 +157,7 @@ impl Library for LocalLibrary {
     }
     fn save_preferences(&self, p: &Preferences) -> Result<()> {
         let settings = Settings {
+            shortcuts: (*p.shortcuts).clone(),
             recent: p.recent.clone(),
             places: p
                 .bookmarks
