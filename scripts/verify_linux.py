@@ -68,6 +68,14 @@ def verify(directory, tag, graphical, reference=None):
                 "AppImage runtime failed")
         sp.run([image, "--appimage-extract"], cwd=tmp, check=True, stdout=sp.DEVNULL)
         require(output(app / "AppRun", "--version", cwd=tmp) == wanted, "Broken AppRun")
+        # A runner with native XKB would otherwise pass even if a fallback
+        # library were accidentally omitted from the AppImage.
+        for soname in ("libxkbcommon.so.0", "libxkbcommon-x11.so.0", "libxcb-xkb.so.1"):
+            library = app / "usr/lib" / soname
+            require(library.is_file() and library.stat().st_size > 0, f"Missing {soname}")
+        env = dict(os.environ, LD_LIBRARY_PATH=str(app / "usr/lib"))
+        fallback = sp.check_output([app / "AppRun", "--version"], env=env, cwd=tmp, text=True)
+        require(fallback.strip() == wanted, "Bundled XKB failed to load")
         require((app / ".DirIcon").is_file(), "Missing AppImage icon")
         sp.run(["desktop-file-validate", app / f"{APP_ID}.desktop"], check=True)
         if reference is None:

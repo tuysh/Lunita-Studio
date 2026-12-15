@@ -4,6 +4,18 @@ set -eu
 if [ -z "${APPDIR:-}" ]; then
     APPDIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 fi
-export LD_LIBRARY_PATH="$APPDIR/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+# Compose tables belong to the host. Older bundled XKB libraries may not
+# recognize every key defined by a newer desktop. Keep the bundled trio as
+# one unit for systems without the complete native keyboard stack.
+bundled_xkb=yes
+for dir in /usr/lib/x86_64-linux-gnu /usr/lib64 /usr/lib /lib/x86_64-linux-gnu /lib64; do
+    if [ -r "$dir/libxkbcommon.so.0" ] && [ -r "$dir/libxkbcommon-x11.so.0" ] && [ -r "$dir/libxcb-xkb.so.1" ]; then
+        bundled_xkb=no
+        break
+    fi
+done
+if [ "$bundled_xkb" = yes ]; then
+    export LD_LIBRARY_PATH="$APPDIR/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
 export XDG_DATA_DIRS="$APPDIR/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
 exec "$APPDIR/usr/bin/lunita-studio" "$@"
