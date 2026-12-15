@@ -4,7 +4,7 @@ mod draft;
 mod find;
 pub use find::Pattern;
 
-pub use document::{Document, InvalidSpan, Mark, Span, Style};
+pub use document::{Document, InvalidSpan, Mark, PassageChange, Span, Style, TextChanges};
 pub use draft::{Draft, Selection, Splice};
 
 mod project;

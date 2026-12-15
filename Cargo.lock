@@ -4219,6 +4219,7 @@ name = "lunita-domain"
 version = "1.1.0"
 dependencies = [
  "ropey 1.6.1",
+ "similar",
  "thiserror 2.0.21",
  "unicode-segmentation",
 ]
