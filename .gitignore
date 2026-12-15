@@ -1,0 +1,8 @@
+/target/
+/dist/
+*.lun
+*.lun-*
+*.sqlite*
+*.log
+.DS_Store
+__pycache__/

@@ -1,0 +1,15 @@
+[package]
+name = "lunita-application"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+lunita-domain.workspace = true
+thiserror.workspace = true
+async-channel = "2"
