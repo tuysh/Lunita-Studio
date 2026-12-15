@@ -123,6 +123,9 @@ impl Studio {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        if let Some(summary) = session.import_report {
+            files::import_report(summary, window, cx);
+        }
         let path = session.path;
         let workspace = Workspace::new(session.project, session.active, session.body);
         let (io, work) = Worker::queue(session.repository);

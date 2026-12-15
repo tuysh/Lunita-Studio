@@ -167,6 +167,7 @@ pub(crate) fn open(path: &Path) -> Result<Opened> {
     let body = read_body(&db, active)?;
     configure(&db)?;
     Ok(Opened {
+        import_report: None,
         path,
         project,
         active,

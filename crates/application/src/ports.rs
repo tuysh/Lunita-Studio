@@ -185,7 +185,16 @@ pub trait Repository: Send + 'static {
     fn search_with(&self, query: &str, pending: Option<&WriteBatch>) -> Result<Vec<Hit>>;
 }
 
+/// Ephemeral conversion result. It is never serialized into a manuscript.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct ImportReport {
+    pub nonempty: usize,
+    pub empty: usize,
+    pub external_resources: usize,
+}
+
 pub struct Opened {
+    pub import_report: Option<ImportReport>,
     pub path: PathBuf,
     pub project: Project,
     pub active: Id,

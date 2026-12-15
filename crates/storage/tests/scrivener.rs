@@ -67,6 +67,10 @@ fn preserves_order_notes_style_and_goals_in_separate_file() {
     fs::write(page.join("synopsis.txt"), "La tormenta.\n").unwrap();
     fs::write(page.join("notes.rtf"), br"{\rtf1 Secreto.}").unwrap();
     let project = b.library.import(&b.source, &b.target).unwrap();
+    let report = project.import_report.unwrap();
+    assert_eq!(report.nonempty, 1);
+    assert_eq!(report.empty, 1);
+    assert_eq!(report.external_resources, 1);
     assert_eq!(project.project.title(), "Mar");
     assert_eq!(project.project.goal(), 10_000);
     assert_eq!(project.project.words(), 2);
@@ -95,6 +99,7 @@ fn preserves_order_notes_style_and_goals_in_separate_file() {
         BASIC
     );
     drop(project);
+    assert!(b.library.open(&b.target).unwrap().import_report.is_none());
     assert!(matches!(
         b.library.import(&b.source, &b.target),
         Err(Failure::Exists)

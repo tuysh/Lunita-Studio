@@ -2,7 +2,7 @@
 //! Never follow paths supplied by XML. Only known file names inside Files
 //! are considered. The caller receives an independent native project.
 use crate::{disk, rtf, sqlite};
-use lunita_application::{Failure, Result};
+use lunita_application::{Failure, ImportReport, Result};
 use lunita_domain::{Details, Document, Id, Kind, Project, Status};
 use roxmltree::{Node as Xml, ParsingOptions};
 use std::{
@@ -223,7 +223,7 @@ fn names<'a>(root: Xml<'a, '_>, area: &str, tag: &str) -> BTreeMap<&'a str, &'a 
         .collect()
 }
 
-pub(crate) fn import(source: &Path, destination: &Path) -> Result<()> {
+pub(crate) fn import(source: &Path, destination: &Path) -> Result<ImportReport> {
     let manifest = manifest_path(source)?;
     let folder = manifest.parent().ok_or_else(invalid)?;
     let folder = if folder.as_os_str().is_empty() {
@@ -365,6 +365,7 @@ pub(crate) fn import(source: &Path, destination: &Path) -> Result<()> {
         return Err(invalid());
     }
     let files = Files::new(folder, modern)?;
+    let mut report = ImportReport::default();
     sqlite::create_stream(
         destination,
         &project,
@@ -373,13 +374,19 @@ pub(crate) fn import(source: &Path, destination: &Path) -> Result<()> {
             let Some(source) = sources.get(&id) else {
                 return Ok(Document::default());
             };
-            files.load(source, details).map_err(|err| {
-                let title = &project
-                    .node(id)
-                    .expect("stream only requests existing nodes")
-                    .title;
-                Failure::Message(format!("No se pudo importar «{title}». {err}"))
-            })
+            let item = project.node(id).ok_or_else(invalid)?;
+            let body = files.load(source, details).map_err(|err| {
+                Failure::Message(format!("No se pudo importar «{}». {err}", item.title))
+            })?;
+            if !source.prose {
+                report.external_resources += 1;
+            } else if !body.is_empty() {
+                report.nonempty += 1;
+            } else if !item.is_folder() {
+                report.empty += 1;
+            }
+            Ok(body)
         },
-    )
+    )?;
+    Ok(report)
 }

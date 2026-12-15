@@ -654,6 +654,27 @@ impl Studio {
     }
 }
 
+pub(super) fn import_report(
+    report: lunita_application::ImportReport,
+    w: &mut Window,
+    cx: &mut App,
+) {
+    use gpui_kit::component::notification::Notification;
+    let mut message = format!(
+        "Documentos con texto · {}\nDocumentos vacíos · {}\nRecursos en el original · {}",
+        number(report.nonempty),
+        number(report.empty),
+        number(report.external_resources)
+    );
+    let notification = if report.empty > 0 {
+        message.push_str("\nSi falta texto, comprueba que la carpeta Files esté completa.");
+        Notification::warning(message).autohide(false)
+    } else {
+        Notification::success(message)
+    };
+    w.push_notification(notification.title("Importación de Scrivener"), cx);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
