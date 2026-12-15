@@ -4245,6 +4245,7 @@ dependencies = [
  "lunita-application",
  "lunita-storage",
  "lunita-ui",
+ "rusqlite",
  "tempfile",
 ]
 

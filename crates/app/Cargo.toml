@@ -21,3 +21,5 @@ driver = ["gpui-kit/driver"]
 [dev-dependencies]
 gpui-kit = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true
+# Simulate a second program holding a lock on a user's project in desktop tests.
+rusqlite = "0.44"

@@ -1143,3 +1143,98 @@ fn snapshot_labels_and_restore_survive_a_resize(cx: &mut TestAppContext) {
         "Marea alta. Sopla el viento."
     );
 }
+
+#[gpui_kit::test]
+fn a_failed_copy_does_not_mask_or_dismiss_the_save_error(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let library = Arc::new(LocalLibrary::new(
+        dir.path().join("config"),
+        dir.path().join("data"),
+        dir.path().into(),
+    ));
+    let mut prefs = library.preferences().unwrap();
+    prefs.reduced_motion = true;
+    library.save_preferences(&prefs).unwrap();
+    let reader = Arc::clone(&library);
+    let path = dir.path().join("Marea.lun");
+    let taken = dir.path().join("Marea - copia.lun");
+    std::fs::write(&taken, b"otra historia").unwrap();
+    drop(library.create(&path, "Marea").unwrap());
+    cx.update(gpui_kit::init);
+    let window = cx.open_window(size(px(1440.), px(928.)), |w, cx: &mut Context<Root>| {
+        let desktop = Desktop::open(library, Some(path.clone()), w, cx);
+        Root::new(desktop, w, cx)
+    });
+    cx.run_until_parked();
+    let blocker = rusqlite::Connection::open(&path).unwrap();
+    blocker.execute_batch("BEGIN IMMEDIATE").unwrap();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        w.input("La última línea.", cx);
+        w.press("ctrl-q", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    assert_eq!(cx.windows().len(), 1);
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        assert_eq!(w.find_all("save").len(), 1);
+        assert_eq!(w.find("save").label(), Some("Reintentar"));
+        assert!(w.find("save-error").label().unwrap().contains("en uso"));
+        w.click("rescue", cx);
+        w.render_frame(cx);
+        // The default destination already contains another project.
+        w.click("submit", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(300));
+    cx.run_until_parked();
+    assert_eq!(std::fs::read(&taken).unwrap(), b"otra historia");
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        assert!(w.find("save-error").visible());
+        assert!(
+            w.find("file-notice")
+                .label()
+                .unwrap()
+                .starts_with("No se guardó la copia.")
+        );
+        w.click("dismiss", cx);
+        assert!(w.try_find("file-notice").is_none());
+        assert!(w.find("save-error").visible());
+        w.click("rescue", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        w.press("ctrl-a", cx);
+        w.input("A salvo.lun", cx);
+        w.click("submit", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    let rescue = reader.open(&dir.path().join("A salvo.lun")).unwrap();
+    assert_eq!(rescue.body.text(), "La última línea.");
+    blocker.execute_batch("ROLLBACK").unwrap();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        assert!(w.find("save-error").visible());
+        w.click("save", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        assert!(w.try_find("save-error").is_none());
+        assert_eq!(w.find("save").label(), Some("Guardado"));
+        w.click("return-home", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update(|_| {});
+    cx.run_until_parked();
+    assert_eq!(reader.open(&path).unwrap().body.text(), rescue.body.text());
+}
