@@ -245,6 +245,27 @@ pub(crate) fn read_body(db: &Connection, id: Id) -> Result<Document> {
     .map_err(|_| Failure::Corrupt)?
 }
 
+fn busy() -> Failure {
+    Failure::Message("El archivo está en uso. Inténtalo de nuevo en unos segundos.".into())
+}
+
+fn write_error(error: rusqlite::Error) -> Failure {
+    use rusqlite::ErrorCode;
+    let message = match error.sqlite_error_code() {
+        Some(ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked) => return busy(),
+        Some(ErrorCode::DiskFull) => "No queda espacio en la unidad. Elige otra ubicación.",
+        Some(ErrorCode::ReadOnly | ErrorCode::PermissionDenied) => {
+            "Sin permiso para escribir en el archivo. Elige otra ubicación."
+        }
+        Some(ErrorCode::SystemIoFailure | ErrorCode::CannotOpen) => {
+            "Comprueba que la unidad esté conectada y la carpeta siga disponible."
+        }
+        Some(ErrorCode::DatabaseCorrupt) => return Failure::Corrupt,
+        _ => return disk(error),
+    };
+    Failure::Message(message.into())
+}
+
 fn write_header(db: &Connection, h: &Header) -> Result<()> {
     db.execute(
         "INSERT INTO project VALUES (1,?1,?2,?3,?4)
@@ -252,7 +273,7 @@ fn write_header(db: &Connection, h: &Header) -> Result<()> {
             next_id=excluded.next_id,active=excluded.active",
         params![h.title, h.goal, h.next_id, h.active.get()],
     )
-    .map_err(disk)?;
+    .map_err(write_error)?;
     Ok(())
 }
 
@@ -261,9 +282,9 @@ fn write_node(db: &Connection, node: &Node) -> Result<()> {
         "INSERT INTO nodes VALUES (?1,?2)
          ON CONFLICT(id) DO UPDATE SET metadata=excluded.metadata",
     )
-    .map_err(disk)?
+    .map_err(write_error)?
     .execute(params![node.id.get(), wire::encode(node)?])
-    .map_err(disk)?;
+    .map_err(write_error)?;
     Ok(())
 }
 
@@ -275,7 +296,7 @@ const STREAM_AT: usize = 256 * 1024;
 fn stream_text(db: &Connection, table: &str, row: i64, doc: &Document) -> Result<()> {
     let mut blob = db
         .blob_open(rusqlite::MAIN_DB, table, "text", row, false)
-        .map_err(disk)?;
+        .map_err(write_error)?;
     if blob.len() != doc.bytes() {
         return Err(Failure::Corrupt);
     }
@@ -286,7 +307,7 @@ fn stream_text(db: &Connection, table: &str, row: i64, doc: &Document) -> Result
         }
         out.flush().map_err(disk)?;
     }
-    blob.close().map_err(disk)
+    blob.close().map_err(write_error)
 }
 
 fn write_body(db: &Connection, id: Id, doc: &Document) -> Result<()> {
@@ -296,27 +317,27 @@ fn write_body(db: &Connection, id: Id, doc: &Document) -> Result<()> {
             // An UPSERT would materialize another full-sized excluded.text.
             "INSERT OR REPLACE INTO bodies VALUES (?1,CAST(zeroblob(?2) AS TEXT),?3)",
         )
-        .map_err(disk)?
+        .map_err(write_error)?
         .execute(params![id.get(), doc.bytes(), wire::marks(doc)?])
-        .map_err(disk)?;
+        .map_err(write_error)?;
         return stream_text(db, "bodies", db.last_insert_rowid(), doc);
     }
     db.prepare_cached(
         "INSERT INTO bodies VALUES (?1,?2,?3)
          ON CONFLICT(id) DO UPDATE SET text=excluded.text,marks=excluded.marks",
     )
-    .map_err(disk)?
+    .map_err(write_error)?
     .execute(params![id.get(), doc.text(), wire::marks(doc)?])
-    .map_err(disk)?;
+    .map_err(write_error)?;
     Ok(())
 }
 
 fn write(db: &mut Connection, batch: &WriteBatch) -> Result<()> {
-    let tx = db.transaction().map_err(disk)?;
+    let tx = db.transaction().map_err(write_error)?;
     write_header(&tx, &batch.header)?;
     for id in &batch.removed {
         tx.execute("DELETE FROM nodes WHERE id=?1", [id.get()])
-            .map_err(disk)?;
+            .map_err(write_error)?;
     }
     for node in &batch.nodes {
         write_node(&tx, node)?;
@@ -329,7 +350,7 @@ fn write(db: &mut Connection, batch: &WriteBatch) -> Result<()> {
             tx.execute(
                 "INSERT INTO versions(item,title,words,text,marks) VALUES (?1,?2,?3,CAST(zeroblob(?4) AS TEXT),?5)",
                 params![capture.item.get(), capture.name, capture.body.words(), capture.body.bytes(), wire::marks(&capture.body)?],
-            ).map_err(disk)?;
+            ).map_err(write_error)?;
             stream_text(&tx, "versions", tx.last_insert_rowid(), &capture.body)?;
             continue;
         }
@@ -343,9 +364,9 @@ fn write(db: &mut Connection, batch: &WriteBatch) -> Result<()> {
                 wire::marks(&capture.body)?
             ],
         )
-        .map_err(disk)?;
+        .map_err(write_error)?;
     }
-    tx.commit().map_err(disk)
+    tx.commit().map_err(write_error)
 }
 
 impl Repository for FileStore {
@@ -359,10 +380,20 @@ impl Repository for FileStore {
         let temp = temporary(destination)?;
         {
             let mut dst = connection(temp.path(), true)?;
-            rusqlite::backup::Backup::new(&self.db, &mut dst)
-                .map_err(disk)?
-                .run_to_completion(256, Duration::from_millis(1), None)
-                .map_err(disk)?;
+            {
+                use rusqlite::backup::{Backup, StepResult};
+                // run_to_completion retries an exclusive lock forever. Return to
+                // the writer after SQLite's busy timeout so they can retry or
+                // close the blocker. Never publish a partial backup.
+                let backup = Backup::new(&self.db, &mut dst).map_err(write_error)?;
+                loop {
+                    match backup.step(256).map_err(write_error)? {
+                        StepResult::Done => break,
+                        StepResult::More => continue,
+                        _ => return Err(busy()),
+                    }
+                }
+            }
             configure(&dst)?;
             write(&mut dst, pending)?;
             verify(&dst)?;

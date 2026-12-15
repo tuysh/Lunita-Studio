@@ -420,3 +420,44 @@ fn failed_large_save_keeps_previous_body_and_versions_and_can_be_retried() {
     assert_eq!(reopened.body.text(), format!("{initial}Fin."));
     assert_eq!(reopened.repository.versions(id).unwrap().len(), 2);
 }
+
+#[test]
+fn an_external_lock_never_loses_changes_or_publishes_an_incomplete_copy() {
+    let (dir, lib) = library();
+    let path = dir.path().join("Original.lun");
+    let copy = dir.path().join("Copia.lun");
+    let mut doc = lib.create(&path, "Original").unwrap();
+    let id = doc.active;
+    let mut w = Workspace::new(doc.project, id, doc.body);
+    w.edit(id, |d| d.insert("La luz sigue encendida.", false));
+    w.snapshot(id, "Primera versión").unwrap();
+    let blocker = Connection::open(&path).unwrap();
+    blocker.execute_batch("BEGIN EXCLUSIVE").unwrap();
+    let batch = w.begin_save().unwrap();
+    let failure = doc.repository.save(&batch).unwrap_err();
+    assert!(failure.to_string().contains("archivo está en uso"));
+    w.finish_save(batch.revision, Err(failure));
+    let failure = doc.repository.copy(&copy, &w.pending()).unwrap_err();
+    assert!(failure.to_string().contains("archivo está en uso"));
+    assert!(!copy.exists());
+    assert!(w.is_dirty());
+
+    // A reserved write lock still permits reading and rescuing pending edits.
+    blocker.execute_batch("ROLLBACK; BEGIN IMMEDIATE").unwrap();
+    doc.repository.copy(&copy, &w.pending()).unwrap();
+    let rescued = lib.open(&copy).unwrap();
+    assert_eq!(rescued.body.text(), "La luz sigue encendida.");
+    assert_eq!(rescued.snapshot_counts[&id], 1);
+    assert!(doc.repository.load(id).unwrap().is_empty());
+    assert!(w.is_dirty());
+
+    blocker.execute_batch("ROLLBACK").unwrap();
+    let batch = w.begin_save().unwrap();
+    doc.repository.save(&batch).unwrap();
+    w.finish_save(batch.revision, Ok(()));
+    assert!(!w.is_dirty());
+    drop(doc.repository);
+    let saved = lib.open(&path).unwrap();
+    assert_eq!(saved.body.text(), rescued.body.text());
+    assert_eq!(saved.snapshot_counts[&id], 1);
+}
