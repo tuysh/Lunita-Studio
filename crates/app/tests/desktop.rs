@@ -763,3 +763,60 @@ fn folding_an_outline_keeps_totals_and_does_not_collapse_the_binder(cx: &mut Tes
     })
     .unwrap();
 }
+
+#[gpui_kit::test]
+fn cards_preserve_section_breaks_and_reveal_the_active_scene_after_resize(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let library = Arc::new(LocalLibrary::new(
+        dir.path().join("config"),
+        dir.path().join("data"),
+        dir.path().into(),
+    ));
+    let path = library.example().unwrap().path;
+    cx.update(gpui_kit::init);
+    let window = cx.open_window(size(px(1440.), px(928.)), |w, cx: &mut Context<Root>| {
+        let desktop = Desktop::open(library, Some(path), w, cx);
+        Root::new(desktop, w, cx)
+    });
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        w.press("ctrl-2", cx);
+        for (first, title) in [
+            (0usize, "Parte I · La isla · 5 escenas  ·  583 palabras"),
+            (5, "Parte II · La deriva · 2 escenas  ·  100 palabras"),
+            (7, "Parte III · El regreso · 1 escena  ·  34 palabras"),
+        ] {
+            assert_eq!(w.find(("section", first)).label(), Some(title));
+        }
+        assert!(
+            w.find_by_label("Bajamar").bounds().bottom()
+                <= w.find(("section", 5usize)).bounds().top()
+        );
+        assert!(w.find("sidebar-art").visible());
+        w.press("down", cx);
+        assert_eq!(w.find_by_label("Bajamar").selected(), Some(true));
+        w.press("down", cx);
+        assert_eq!(w.find_by_label("Tres destellos").selected(), Some(true));
+        w.press("down", cx);
+        assert_eq!(w.find_by_label("La otra orilla").selected(), Some(true));
+    })
+    .unwrap();
+    for (width, height) in [(1130., 650.), (700., 460.), (1440., 928.)] {
+        cx.simulate_window_resize(window.into(), size(px(width), px(height)));
+        cx.run_until_parked();
+        cx.update_window(window.into(), |_, w, cx| {
+            w.render_frame(cx);
+            let card = w.find_by_label("La otra orilla");
+            let list = w.find("planning-list");
+            assert!(card.visible() && card.selected() == Some(true));
+            assert!(card.bounds().top() >= list.bounds().top());
+            assert!(card.bounds().bottom() <= list.bounds().bottom());
+            if width == 1130. {
+                assert!(w.find("binder").visible());
+                assert!(w.try_find("sidebar-art").is_none());
+            }
+        })
+        .unwrap();
+    }
+}
