@@ -10,7 +10,7 @@ Un editor de escritorio en español para planear, escribir y revisar historias e
 
 Elige **Nueva historia** y escribe un título. Decide dónde guardar el archivo y si prefieres empezar en blanco, con una novela o con un relato de tres escenas. Puedes cambiar toda la estructura después.
 
-**Abrir historia** recupera un proyecto de Lunita. Desde **Recientes** puedes volver al punto donde dejaste el cursor. Si quieres probar la aplicación primero, abre *La última marea*. Es una historia de ejemplo que puedes editar.
+**Abrir historia** recupera un proyecto de Lunita. Desde **Recientes** puedes volver al punto donde dejaste el cursor. Si quieres probar la aplicación primero, abre *La última marea*. Es una historia de ejemplo que puedes editar. La [guía de la primera sesión](docs/guia.md) explica cómo reordenar escenas, consultar referencias y probar otro final.
 
 ![Pantalla de inicio de Lunita con el atajo a la historia de ejemplo](docs/img/inicio.png)
 
