@@ -1,4 +1,7 @@
 //! Manuscript input, independent viewport state and native text service bridge.
+mod continuous;
+pub(crate) use continuous::Landing;
+use continuous::Sequence;
 mod input;
 mod layout;
 mod preview;
@@ -29,6 +32,8 @@ pub(crate) enum Event {
     Selection,
     Rename,
     Focused,
+    Cross(Landing),
+    Visible(Vec<Id>),
 }
 
 pub(crate) struct Editor {
@@ -37,6 +42,7 @@ pub(crate) struct Editor {
     focus: FocusHandle,
     prefs: Preferences,
     frame: Option<Frame>,
+    sequence: Option<Sequence>,
     scroll: Scroll,
     selection: Option<Selection>,
     pub(crate) locked: bool,
@@ -66,6 +72,7 @@ impl Editor {
             prefs,
             focus: cx.focus_handle().tab_stop(true),
             frame: None,
+            sequence: None,
             scroll: Scroll::default(),
             bookmarks: BTreeMap::new(),
             selection: None,
@@ -123,6 +130,7 @@ impl Editor {
         }
         self.adopt_selection(cx);
         self.heading(cx);
+        self.update_sequence(cx);
         cx.notify();
     }
     pub(crate) fn position(&self) -> Selection {
@@ -295,6 +303,15 @@ impl Editor {
         let Some((doc, sel)) = self.snapshot(cx) else {
             return;
         };
+        if sel.is_empty() && !extend && !ctrl {
+            let forward = matches!(key, "right" | "down" | "pagedown");
+            let backward = matches!(key, "left" | "up" | "pageup");
+            if ((forward && sel.head == doc.len()) || (backward && sel.head == 0))
+                && self.across(forward, cx)
+            {
+                return;
+            }
+        }
         let mut column = None;
         let next = match key {
             "left" | "right" => {
@@ -405,6 +422,9 @@ impl Editor {
         };
         self.focus.focus(w, cx);
         cx.emit(Event::Focused);
+        if self.click_neighbor(e.position, cx) {
+            return;
+        }
         let Some(frame) = &self.frame else {
             return;
         };
@@ -512,7 +532,19 @@ impl Editor {
             return;
         }
         self.scroll.reveal = false;
-        self.scroll.delta += e.delta.pixel_delta(w.rem_size() * 1.8).y;
+        let delta = self.scroll.delta + e.delta.pixel_delta(w.rem_size() * 1.8).y;
+        if self.sequence.is_some()
+            && let Some(f) = &self.frame
+        {
+            let limit = f.bounds.size.height * 0.8;
+            let delta = delta.clamp(-limit, limit);
+            if self.wheel_neighbor(delta, cx) {
+                return;
+            }
+            self.scroll.delta = delta;
+        } else {
+            self.scroll.delta = delta;
+        }
         cx.notify();
     }
 }
@@ -536,7 +568,7 @@ impl Render for Editor {
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::mouse_up))
             .on_scroll(cx.listener(Self::scroll));
         if let Some((doc, selected)) = self.snapshot(cx) {
-            let page = Page {
+            let mut page = Page {
                 doc,
                 selected,
                 marked: self.marked.clone(),
@@ -547,14 +579,15 @@ impl Render for Editor {
             };
             let locked = self.locked;
             let editor = cx.entity();
+            let layout = editor.clone();
             let focus = self.focus.clone();
             region = region.child(
                 canvas(
                     move |bounds, w, cx| {
-                        let frame = Frame::layout(&page, bounds, w, cx);
-                        (page, frame)
+                        let spread = layout.read(cx).arrange(&mut page, bounds, w, cx);
+                        (page, spread)
                     },
-                    move |bounds, (page, frame), w, cx| {
+                    move |bounds, (page, spread), w, cx| {
                         if !locked {
                             w.handle_input(
                                 &focus,
@@ -562,11 +595,13 @@ impl Render for Editor {
                                 cx,
                             );
                         }
-                        frame.paint(&page, !locked && focus.is_focused(w), w, cx);
-                        editor.update(cx, |this, _| {
-                            this.scroll = frame.scroll;
-                            this.frame = Some(frame);
-                        });
+                        for (_, part, frame) in &spread.others {
+                            frame.paint(part, false, w, cx);
+                        }
+                        spread
+                            .current
+                            .paint(&page, !locked && focus.is_focused(w), w, cx);
+                        editor.update(cx, |this, cx| this.record_spread(spread, w, cx));
                     },
                 )
                 .size_full(),

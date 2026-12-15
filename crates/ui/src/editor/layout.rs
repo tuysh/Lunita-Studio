@@ -280,6 +280,7 @@ impl Fragment {
 #[derive(Clone, Copy, PartialEq)]
 enum HeadingStyle {
     Full,
+    Division,
     Compact,
     Title,
     None,
@@ -295,7 +296,14 @@ struct Heading {
 }
 
 impl Heading {
-    fn new(page: &Page, m: &Metrics, room: f32, window: &Window, cx: &App) -> Self {
+    fn new(
+        page: &Page,
+        m: &Metrics,
+        room: f32,
+        continuous: bool,
+        window: &Window,
+        cx: &App,
+    ) -> Self {
         let ts = window.text_system();
         let accent = cx.theme().primary;
         let mut face = font(theme::UI);
@@ -308,7 +316,9 @@ impl Heading {
         );
         let mut title_font = font(theme::PROSE);
         title_font.weight = FontWeight::SEMIBOLD;
-        let (style, title_size, rows, padding) = if room >= 18. {
+        let (style, title_size, rows, padding) = if continuous {
+            (HeadingStyle::Division, m.rem * 1.42, 2, 4.5)
+        } else if room >= 18. {
             (
                 HeadingStyle::Full,
                 (m.font_size * 1.96).clamp(m.rem * 1.6, m.rem * 2.65),
@@ -361,7 +371,8 @@ impl Heading {
         if self.style == HeadingStyle::None {
             return;
         }
-        if self.style != HeadingStyle::Title {
+        let division = self.style == HeadingStyle::Division;
+        if !division && self.style != HeadingStyle::Title {
             let _ = self.caption.paint(
                 point(
                     x - self.caption.width * 0.5,
@@ -380,6 +391,7 @@ impl Heading {
                 * match self.style {
                     HeadingStyle::Full => 3.82,
                     HeadingStyle::Compact => 2.1,
+                    HeadingStyle::Division => 2.92,
                     _ => 0.62,
                 },
         );
@@ -391,10 +403,14 @@ impl Heading {
             window,
             cx,
         );
-        if !full {
+        if !full && !division {
             return;
         }
-        let mid = y + self.height - rem * 1.94;
+        let mid = if division {
+            y + rem * 1.68
+        } else {
+            y + self.height - rem * 1.94
+        };
         for start in [-3.7, 1.0] {
             window.paint_quad(fill(
                 Bounds::new(point(x + rem * start, mid), size(rem * 2.7, px(1.))),
@@ -412,6 +428,16 @@ impl Heading {
     }
 }
 
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Placement {
+    Single,
+    Current,
+    /// Lay out the tail of an earlier document up to this coordinate.
+    Before(Pixels),
+    /// Start the next scene heading at this coordinate.
+    After(Pixels),
+}
+
 pub(super) struct Frame {
     pub bounds: Bounds<Pixels>,
     pub scroll: Scroll,
@@ -423,6 +449,17 @@ pub(super) struct Frame {
 
 impl Frame {
     pub fn layout(page: &Page, bounds: Bounds<Pixels>, w: &Window, cx: &App) -> Self {
+        Self::positioned(page, bounds, Placement::Single, w, cx)
+    }
+
+    pub fn positioned(
+        page: &Page,
+        bounds: Bounds<Pixels>,
+        placement: Placement,
+        w: &Window,
+        cx: &App,
+    ) -> Self {
+        let single = placement == Placement::Single;
         let rem = w.rem_size();
         let font_size = rem * (page.prefs.font_size as f32 / 16.);
         let width = (font_size * 33.8)
@@ -446,7 +483,7 @@ impl Frame {
             fg: cx.theme().foreground,
             marker: theme::marker(cx),
         };
-        let heading = Heading::new(page, &m, bounds.size.height / rem, w, cx);
+        let heading = Heading::new(page, &m, bounds.size.height / rem, !single, w, cx);
         let mut blocks = VecDeque::new();
         let scroll = page.scroll;
         let head = page.selected.head;
@@ -454,6 +491,11 @@ impl Frame {
         let mut top = bounds.top() + scroll.offset.unwrap_or(heading.height) + scroll.delta;
         let first_top = bounds.top() + heading.height;
         let mut first = Fragment::new(page, anchor, &m, w);
+        match placement {
+            Placement::Before(bottom) => top = bottom - first.height,
+            Placement::After(start) => top = start + heading.height,
+            _ => {}
+        }
         if scroll.seek {
             let y = first.position(&page.doc, anchor, &m).y;
             let progress = anchor as f32 / page.doc.len().max(1) as f32;
@@ -493,7 +535,7 @@ impl Frame {
                 } else {
                     margin
                 };
-            if last.next.is_none() && last.end() < limit {
+            if single && last.next.is_none() && last.end() < limit {
                 let dy = limit - last.end();
                 for b in &mut blocks {
                     b.y += dy;
@@ -507,7 +549,7 @@ impl Frame {
                 above.y = first.y - above.height;
                 blocks.push_front(above);
             }
-            if blocks[0].range.start == 0 && blocks[0].y > first_top {
+            if single && blocks[0].range.start == 0 && blocks[0].y > first_top {
                 let dy = blocks[0].y - first_top;
                 for b in &mut blocks {
                     b.y -= dy;
@@ -553,7 +595,11 @@ impl Frame {
             offset,
             ..Default::default()
         };
-        let thumb = thumb(&blocks, bounds, &heading, &m, page.doc.len());
+        let thumb = if single {
+            thumb(&blocks, bounds, &heading, &m, page.doc.len())
+        } else {
+            None
+        };
         Self {
             bounds,
             scroll,
@@ -561,6 +607,28 @@ impl Frame {
             blocks,
             heading,
             thumb,
+        }
+    }
+
+    /// None means the corresponding edge is outside the measured region.
+    pub fn edge(&self, forward: bool) -> Option<Pixels> {
+        if forward {
+            let last = self.blocks.back()?;
+            last.next.is_none().then(|| last.end())
+        } else {
+            let first = self.blocks.front()?;
+            (first.range.start == 0).then(|| first.y - self.heading.height)
+        }
+    }
+
+    pub fn covers(&self, y: Pixels) -> bool {
+        self.edge(false).is_none_or(|a| a <= y) && self.edge(true).is_none_or(|b| y < b)
+    }
+
+    pub fn shift(&self, delta: Pixels) -> Scroll {
+        Scroll {
+            offset: Some(self.scroll.offset.unwrap_or(self.heading.height) + delta),
+            ..self.scroll
         }
     }
 

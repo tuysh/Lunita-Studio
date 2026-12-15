@@ -354,7 +354,17 @@ impl Studio {
                 v.child(
                     h_flex()
                         .justify_end()
-                        .w(rems(if width > 44. { 4.125 } else { 2. }))
+                        .w(rems(4.125))
+                        .gap_0p5()
+                        .child(
+                            tool(
+                                "continuous",
+                                "book-open-text",
+                                self.tip(super::ToggleContinuous),
+                            )
+                            .selected(self.continuous.is_some())
+                            .on_click(cx.listener(|s, _, w, cx| s.toggle_continuous(w, cx))),
+                        )
                         .child(
                             tool("split", "columns-2", self.tip(super::ToggleSplit))
                                 .selected(self.split.is_some())

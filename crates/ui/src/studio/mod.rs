@@ -1,4 +1,6 @@
 mod binder;
+mod continuous;
+use continuous::Continuous;
 mod split;
 use split::Split;
 mod chrome;
@@ -62,6 +64,7 @@ actions!(
         FindText,
         ReplaceText,
         ToggleSplit,
+        ToggleContinuous,
         OtherPane
     ]
 );
@@ -93,6 +96,7 @@ pub(super) struct Studio {
     path: PathBuf,
     editor: Entity<Editor>,
     split: Option<Split>,
+    continuous: Option<Continuous>,
     binder: Binder,
     inspector: Inspector,
     plan: Plan,
@@ -156,6 +160,7 @@ impl Studio {
             prefs,
             _subscriptions: hooks,
             split: None,
+            continuous: None,
             save_timer: None,
             closing: false,
             load_task: None,
@@ -391,6 +396,7 @@ impl Render for Studio {
             )
             .on_action(cx.listener(|s, _: &ReturnHome, w, cx| s.home(w, cx)))
             .on_action(cx.listener(|s, _: &ToggleSplit, w, cx| s.toggle_split(w, cx)))
+            .on_action(cx.listener(|s, _: &ToggleContinuous, w, cx| s.toggle_continuous(w, cx)))
             .on_action(cx.listener(|s, _: &OtherPane, w, cx| s.switch_pane(w, cx)))
             .on_action(cx.listener(|s, _: &QuickSearch, w, cx| s.find(Scope::Project, w, cx)))
             .on_action(cx.listener(|s, _: &FindText, w, cx| s.find(Scope::Scene, w, cx)))

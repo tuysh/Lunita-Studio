@@ -216,3 +216,74 @@ fn keyboard_shortcut_remap_preserves_the_other_actions(cx: &mut TestAppContext) 
     cx.run_until_parked();
     assert!(reader.preferences().unwrap().shortcuts.is_empty());
 }
+
+#[gpui_kit::test]
+fn continuous_prose_keeps_edits_cursors_and_undo_inside_each_scene(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let library = Arc::new(LocalLibrary::new(
+        folder.path().join("config"),
+        folder.path().join("data"),
+        folder.path().into(),
+    ));
+    let reader = Arc::clone(&library);
+    let opened = library.example().unwrap();
+    let first = opened.active;
+    let second = opened.project.text_neighbors(first, true).next().unwrap();
+    let before = opened.body.text();
+    let after = opened.repository.load(second).unwrap().text();
+    let path = opened.path.clone();
+    drop(opened);
+    cx.update(gpui_kit::init);
+    let window = cx.open_window(size(px(1440.), px(900.)), |w, cx: &mut Context<Root>| {
+        let desktop = Desktop::open(library, Some(path), w, cx);
+        Root::new(desktop, w, cx)
+    });
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        w.click("continuous", cx);
+        w.press("ctrl-end", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        w.input("X", cx);
+        w.press("right", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        w.input("Brisa ", cx);
+        w.press("ctrl-home", cx);
+        w.press("left", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        w.press("ctrl-z", cx);
+        w.press("right", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        w.press("ctrl-2", cx);
+        w.press("ctrl-1", cx);
+        w.input("¡", cx);
+        w.press("f5", cx);
+        w.click("split", cx);
+        assert_eq!(w.find_all("lock").len(), 2);
+        w.press("f5", cx);
+        assert!(w.try_find("lock").is_none());
+        w.press("ctrl-shift-w", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    let saved = reader.example().unwrap();
+    assert_eq!(saved.active, second);
+    assert_eq!(saved.repository.load(first).unwrap().text(), before);
+    assert_eq!(saved.body.text(), format!("¡Brisa {after}"));
+}

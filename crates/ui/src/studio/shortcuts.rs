@@ -46,6 +46,7 @@ const ENTRIES: &[Entry] = &[
     shortcut!(0, FocusTree, "Ir al árbol del proyecto", "f6"),
     shortcut!(0, ToggleInspector, "Inspector", "f7"),
     shortcut!(0, ShowVersions, "Instantáneas", "f9"),
+    shortcut!(0, ToggleContinuous, "Escritura continua", "f5"),
     shortcut!(0, ToggleSplit, "Dividir editor", "ctrl-alt-d"),
     shortcut!(0, OtherPane, "Cambiar de panel", "f8"),
     shortcut!(0, FocusMode, "Concentración", "f11"),

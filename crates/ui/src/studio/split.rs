@@ -37,6 +37,8 @@ impl Studio {
             }
             let id = source.read(cx).id;
             match event {
+                Event::Cross(landing) => s.cross(*landing, w, cx),
+                Event::Visible(ids) => s.visible_scenes(ids, cx),
                 Event::Edited(delta) => {
                     if let Some(p) = &s.split {
                         let peer = if p.other == *source {
@@ -101,6 +103,7 @@ impl Studio {
         if self.book.read(cx).current().is_none() {
             return;
         }
+        self.stop_continuous(cx);
         let second = cx.new(|cx| Editor::new(self.book.clone(), self.prefs.clone(), cx));
         second.update(cx, |e, cx| e.duplicate_view(self.editor.read(cx)));
         self._subscriptions
