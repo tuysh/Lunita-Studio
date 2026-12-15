@@ -79,10 +79,15 @@ impl EntityInputHandler for Editor {
         let Some((doc, _)) = self.snapshot(cx) else {
             return;
         };
-        let area = range.map(|r| chars(&doc, r)).or(self.marked.take());
+        let marked = self.marked.take();
+        let area = range.map(|r| chars(&doc, r)).or_else(|| marked.clone());
         self.change(
             |d| {
                 if let Some(r) = area {
+                    if marked.as_ref() == Some(&r) {
+                        d.compose(r, text, true);
+                        return;
+                    }
                     d.select(Selection {
                         anchor: r.start,
                         head: r.end,
@@ -105,19 +110,17 @@ impl EntityInputHandler for Editor {
         let Some((doc, s)) = self.snapshot(cx) else {
             return;
         };
+        let marked = self.marked.take();
         let range = range
             .map(|r| chars(&doc, r))
-            .or(self.marked.take())
+            .or_else(|| marked.clone())
             .unwrap_or_else(|| s.range());
+        let continuing = marked.as_ref() == Some(&range);
         let start = range.start;
         self.marked = (!text.is_empty()).then_some(start..start + text.chars().count());
         self.change(
             |d| {
-                d.select(Selection {
-                    anchor: start,
-                    head: range.end,
-                });
-                d.insert(text, false);
+                d.compose(range, text, continuing);
                 if let Some(sel) = selected {
                     let pos = chars(&Document::from(text), sel);
                     d.select(Selection {

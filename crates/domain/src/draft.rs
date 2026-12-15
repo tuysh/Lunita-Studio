@@ -165,6 +165,24 @@ impl Draft {
         self.current.selected = Selection::caret(end);
     }
 
+    /// Replace a marked range from an input method. Intermediate spelling
+    /// candidates and the final commit form a single undo step.
+    pub fn compose(&mut self, range: Range<usize>, text: &str, continuing: bool) {
+        if range.start > range.end
+            || range.end > self.body().len()
+            || range.is_empty() && text.is_empty()
+        {
+            return;
+        }
+        let style = self.style();
+        let cost = self.body().byte(range.end) - self.body().byte(range.start) + text.len();
+        self.join_typing = continuing;
+        self.checkpoint(cost, continuing);
+        self.join_typing = false;
+        let end = self.current.body.replace(range, text, style);
+        self.current.selected = Selection::caret(end);
+    }
+
     pub fn erase(&mut self, forward: bool, by_word: bool) {
         if !self.selection().is_empty() {
             self.insert("", false);

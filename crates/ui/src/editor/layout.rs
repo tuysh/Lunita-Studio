@@ -17,6 +17,8 @@ pub(super) struct Scroll {
     pub offset: Option<Pixels>,
     pub delta: Pixels,
     pub reveal: bool,
+    /// Transient anchor within a wrapped paragraph for direct thumb travel.
+    pub seek: bool,
 }
 
 pub(super) struct Page {
@@ -60,25 +62,42 @@ fn seam(doc: &Document, line: &Range<usize>, ix: usize) -> usize {
     }
     let left = raw - 72;
     let text = doc.slice(left..raw);
-    if let Some(back) = text.chars().rev().position(char::is_whitespace) {
-        raw - back
-    } else {
-        doc.boundary(doc.boundary(raw, true), false)
-    }
+    let candidate = raw
+        - text
+            .chars()
+            .rev()
+            .position(char::is_whitespace)
+            .unwrap_or(0);
+    // A space can have combining marks as well.
+    doc.boundary(doc.boundary(candidate, true), false)
 }
 
 fn segment(doc: &Document, at: usize) -> (Range<usize>, Option<usize>) {
     let at = at.min(doc.len());
     let line = doc.line_range(doc.line_at(at));
-    let mut ix = (at - line.start) / CHUNK;
-    if line.end > at && seam(doc, &line, ix + 1) <= at {
+    let chunks = line.len().div_ceil(CHUNK).max(1);
+    let mut ix = ((at - line.start) / CHUNK).min(chunks - 1);
+    let mut end = seam(doc, &line, ix + 1);
+    if ix + 1 < chunks && end <= at {
         ix += 1;
-    }
-    if ix > 0 && line.start + ix * CHUNK == line.end {
-        ix -= 1;
+        end = seam(doc, &line, ix + 1);
+        // A single grapheme may cover several nominal seams. Find the
+        // next distinct one, otherwise advancing the viewport can stall.
+        if ix + 1 < chunks && end <= at {
+            let mut limit = chunks;
+            while ix + 1 < limit {
+                let mid = (ix + limit) / 2;
+                if seam(doc, &line, mid) <= at {
+                    ix = mid;
+                } else {
+                    limit = mid;
+                }
+            }
+            end = seam(doc, &line, ix + 1);
+        }
     }
     let start = seam(doc, &line, ix);
-    let end = seam(doc, &line, ix + 1);
+    debug_assert!(start <= at && (at < end || (end == line.end && at == end)));
     let next = if end < line.end {
         Some(end)
     } else if end < doc.len() {
@@ -106,7 +125,20 @@ impl Fragment {
         let (range, next) = segment(doc, at);
         let text = doc.slice(range.clone());
         let mut runs = Vec::new();
-        for span in doc.runs(range.clone()) {
+        let spans = if let Some(mark) = &page.marked {
+            // Keep the IME underline local even when the rest of the
+            // paragraph is a single unformatted run.
+            let start = mark.start.clamp(range.start, range.end);
+            let end = mark.end.clamp(start, range.end);
+            [range.start..start, start..end, end..range.end]
+                .into_iter()
+                .filter(|r| !r.is_empty())
+                .flat_map(|r| doc.runs(r))
+                .collect()
+        } else {
+            doc.runs(range.clone())
+        };
+        for span in spans {
             let style = span.style();
             let mut face = font(m.family);
             if style.has(Mark::Bold) {
@@ -367,6 +399,13 @@ impl Frame {
         let mut top = bounds.top() + scroll.offset.unwrap_or(heading.height) + scroll.delta;
         let first_top = bounds.top() + heading.height;
         let mut first = Fragment::new(page, anchor, &m, w);
+        if scroll.seek {
+            let y = first.position(&page.doc, anchor, &m).y;
+            let progress = anchor as f32 / page.doc.len().max(1) as f32;
+            top = bounds.top()
+                + (bounds.size.height - (m.line * 2.).min(bounds.size.height)) * progress
+                - y;
+        }
         if scroll.reveal {
             // Jump to the insertion point without shaping the text between old and new positions.
             let far = head < first.range.start || head > first.range.end.saturating_add(CHUNK * 2);
@@ -597,4 +636,59 @@ fn thumb(
         point(bounds.right() - m.rem * 0.55, top),
         size(m.rem * 0.28, h),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn verify_ranges(source: &str) {
+        let doc = Document::from(source);
+        let mut cursor = 0;
+        let mut steps = 0;
+        loop {
+            let (r, next) = segment(&doc, cursor);
+            assert_eq!(r.start, cursor);
+            for ix in [
+                r.start,
+                r.start + r.len() / 2,
+                r.end.saturating_sub(1).max(r.start),
+            ] {
+                assert_eq!(segment(&doc, ix).0, r);
+            }
+            if let Some(to) = next {
+                assert!(to > cursor, "No progress at {cursor}");
+                assert_eq!(segment(&doc, to - 1).0, r);
+                assert_eq!(doc.boundary(doc.boundary(to, false), true), to);
+                cursor = to;
+            } else {
+                assert_eq!(r.end, doc.len());
+                assert_eq!(segment(&doc, doc.len()).0, r);
+                break;
+            }
+            steps += 1;
+            assert!(steps <= doc.len());
+        }
+    }
+
+    #[test]
+    fn wrapped_segments_do_not_drop_or_repeat_characters() {
+        for input in ["", "\n", "\n\n\n", "uno\n\npuerto\n", "á 🌅\n\n👩🏽‍🚀"] {
+            verify_ranges(input);
+        }
+        for length in [CHUNK - 1, CHUNK, CHUNK + 1, CHUNK * 3, CHUNK * 3 + 1] {
+            verify_ranges(&"a".repeat(length));
+            verify_ranges(&format!(
+                "{}\n\n{}",
+                "a ".repeat(length),
+                "👩🏽‍🚀".repeat(length)
+            ));
+        }
+    }
+    #[test]
+    fn a_grapheme_can_span_multiple_layout_segments() {
+        let marks = "\u{301}".repeat(CHUNK * 5);
+        verify_ranges(&format!("a{marks}barco"));
+        verify_ranges(&format!("{} {marks} \\nfin", "x".repeat(CHUNK - 2)));
+    }
 }

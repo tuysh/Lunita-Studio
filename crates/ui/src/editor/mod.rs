@@ -384,6 +384,7 @@ impl Editor {
             Scroll {
                 anchor: (len as f32 * ratio) as usize,
                 offset: Some(Pixels::ZERO),
+                seek: true,
                 ..Default::default()
             }
         };

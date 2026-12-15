@@ -126,3 +126,23 @@ fn undo_groups_only_contiguous_typing() {
     draft.undo();
     assert_eq!(draft.body().text(), "Luna");
 }
+
+#[test]
+fn composing_undo_restores_original_selection_once() {
+    let mut draft = Draft::new(Document::from("Vera al sol"));
+    let before = Selection {
+        anchor: 11,
+        head: 8,
+    };
+    draft.select(before);
+    draft.compose(before.range(), "u", false);
+    draft.compose(8..9, "um", true);
+    draft.compose(8..10, "海", true);
+    assert_eq!(draft.body().text(), "Vera al 海");
+    draft.undo();
+    assert_eq!(draft.body().text(), "Vera al sol");
+    assert_eq!(draft.selection(), before);
+    assert!(!draft.has_undo());
+    draft.redo();
+    assert_eq!(draft.body().text(), "Vera al 海");
+}
