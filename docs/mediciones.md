@@ -220,3 +220,13 @@ El [registro de 321a8cb](performance/studio-321a8cb.jsonl) contiene 42 procesos 
 ### Guardado sin interrumpir la escritura
 
 El caso `autosave` introduce 60 letras a cinco pulsaciones por segundo sobre una escena de 50.000 palabras. Antes de la pausa de medio segundo se lee el archivo en modo de solo lectura y se exige que el cuerpo contenga una revisión intermedia completa. A continuación se espera la persistencia exacta de las 60 letras. No hay guardado manual. Si alguna espera entre teclas alcanza 500 ms, el ensayo falla. La columna de tiempo final incluye la verificación de SQLite.
+
+## Pegado en Wayland
+
+La prueba de Wayland utiliza un compositor Cage con salida virtual, `wtype` y `wl-clipboard`. Cada ejecución crea un directorio de usuario, una configuración y un socket de Wayland temporales. Se retira `DISPLAY` del proceso de Lunita para exigir el protocolo Wayland nativo. Hace falta un controlador Vulkan funcional.
+
+```sh
+python3 scripts/smoke_wayland.py dist/v1.0.0/Lunita-Studio-1.0.0-x86_64.AppImage
+```
+
+Se probó en Debian 13 con wlroots 0.18 y Mesa lavapipe. El AppImage abrió la historia de ejemplo y recibió desde el portapapeles externo un fragmento con 50.000 palabras, tildes, eñes, emojis compuestos y saltos de línea. Se compararon los 500.000 bytes UTF-8 del fragmento y el texto previo tras el autoguardado. Después de deshacer se cerró el editor antes de la siguiente pausa de autoguardado. El archivo resultante coincidió con el original en todo el cuerpo de la escena. El objetivo aquí es la integridad de los datos. Las cifras de latencia y memoria de las tablas proceden de X11.

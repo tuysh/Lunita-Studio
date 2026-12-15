@@ -31,6 +31,8 @@ Pulsa **Ctrl+Alt+D** para dividir el editor. Aparecerá la misma escena en dos p
 
 La vista dividida y la escritura continua se alternan. Activar una cierra la otra. Si ambos paneles muestran la misma escena, comparten el texto y mantienen el cursor y el desplazamiento por separado. El recuento inferior corresponde al panel activo. Selecciona un fragmento para ver su extensión.
 
+![Selección de 28 palabras en una escena de 246, con recuento en el pie de la ventana](img/seleccion.png)
+
 ## Ensaya un final distinto
 
 1. Abre una escena, pulsa **F9**, elige **Nueva instantánea** y ponle un nombre como *Antes de cambiar el final*.
