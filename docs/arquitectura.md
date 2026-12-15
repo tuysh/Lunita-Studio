@@ -34,6 +34,8 @@ flowchart LR
 
 Al abrir un archivo se leen la estructura del árbol, los metadatos, las notas y sinopsis y el cuerpo activo. La carga de otro cuerpo se identifica por documento y turno de selección. Una respuesta tardía nunca sustituye al documento actual. En el panel de referencia solo se admite para su propio identificador.
 
+En Fichas y Esquema se conservan las filas por revisión del árbol, raíz y vista. Cambiar la selección actualiza el Inspector con los metadatos. Cuando falta el texto, se aplaza la petición del cuerpo hasta que se necesita, por ejemplo al editar, dividir la vista o capturar una instantánea. Una selección posterior sustituye la petición pendiente.
+
 El presupuesto actual de caché es de **8 MiB estimados o 64 documentos**. Se expulsan primero los borradores limpios menos recientes. La selección actual, las escenas visibles y las ediciones pendientes están protegidas y pueden exceder el presupuesto. Este presupuesto se aplica exclusivamente a la caché de borradores. El proceso completo incluye también la ventana, los tipos de letra, las bibliotecas y el controlador gráfico. Consulta [las mediciones de Linux](mediciones.md).
 
 El historial de edición se conserva mientras el borrador permanece en la caché. Se limita a 200 pasos y unos 8 MiB por borrador, con al menos el último paso, aunque sea un pegado mayor. Las instantáneas nombradas sí se conservan al cerrar el archivo.

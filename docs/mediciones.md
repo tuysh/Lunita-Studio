@@ -171,3 +171,24 @@ Para comparar el perfil mixto del repositorio con el nivel 3 en todo el programa
 CARGO_TARGET_DIR=target/mixto cargo build --release --locked
 CARGO_TARGET_DIR=target/velocidad CARGO_PROFILE_RELEASE_OPT_LEVEL=3 cargo build --release --locked
 ```
+
+## Selección de escenas en Fichas y Esquema
+
+Se compararon [d93e0ba](performance/planning-d93e0ba.jsonl) y [d1dcefe](performance/planning-d1dcefe.jsonl) al mismo nivel de optimización 3. Cada proceso abre un proyecto de 1.000 escenas. Las primeras 101 contienen 50.000 palabras de muestra cada una y las demás, 120. Se entra en una vista de planificación, se avanza 100 veces y se retrocede otras 100. Se repite la vuelta en la misma ventana. El Inspector muestra el número de escena en la sinopsis. Se verifica el regreso al origen y, al volver a Escribir en otra escena, que una edición queda guardada en el cuerpo correcto. Pasaron las doce ejecuciones.
+
+| Mediana de tres procesos por vista | Esquema antes | Esquema después | Fichas antes | Fichas después |
+| --- | ---: | ---: | ---: | ---: |
+| Lecturas lógicas en 400 selecciones (MiB) | 78,29 | < 0,01 | 78,29 | < 0,01 |
+| RSS al entrar en la vista (MiB) | 188,64 | 189,02 | 188,41 | 188,57 |
+| RSS tras las 400 selecciones (MiB) | 198,67 | 189,03 | 198,83 | 188,99 |
+| Tiempo hasta el cambio en el Inspector, p50 (ms) | 19,86 | 19,83 | 19,89 | 19,91 |
+| Tiempo hasta el cambio en el Inspector, p95 (ms) | 31,42 | 25,15 | 33,85 | 32,11 |
+
+La columna `rchar` de `/proc/PID/io` suma bytes solicitados al sistema, incluidas lecturas satisfechas por caché y otros descriptores del proceso. El informe redondea a dos decimales de MiB. El cambio reduce la memoria necesaria para recorrer las fichas y evita pedir los cuerpos al almacén. La latencia mediana de selección se mantiene alrededor de 20 ms.
+
+```sh
+LUNITA_PRIVATE_XVFB=1 xvfb-run -a -s '-screen 0 1440x900x24' \
+  python3 scripts/measure_linux.py target/release/lunita-studio \
+  --runs 3 --idle 0 --cases outline-1000 cards-1000 > plan.jsonl
+python3 scripts/summarize_linux.py plan.jsonl
+```
