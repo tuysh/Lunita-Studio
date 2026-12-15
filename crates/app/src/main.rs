@@ -4,9 +4,11 @@ use lunita_ui::Studio;
 
 fn main() {
     gpui_kit::application()
-        .with_assets(gpui_kit::assets::AllAssets)
+        .with_assets(lunita_ui::theme::Assets)
         .run(|cx| {
             gpui_kit::init(cx);
+            lunita_ui::theme::load_fonts(cx);
+            lunita_ui::theme::apply(&lunita_application::Preferences::default(), cx);
             cx.on_window_closed(|cx, _| {
                 if cx.windows().is_empty() {
                     cx.quit();

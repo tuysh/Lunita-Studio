@@ -1,4 +1,5 @@
 //! Native GPUI adapter. The application controls persistence and the project model.
+pub mod theme;
 use gpui_kit::{
     App, Entity, Window,
     component::{ActiveTheme, v_flex},
