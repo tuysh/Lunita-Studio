@@ -53,7 +53,7 @@ En la [prueba de la versión 1.0.0](docs/mediciones.md#lunita-studio-100) con re
 
 ## Compilar y ejecutar en Linux
 
-Se usa Rust estable con edición 2024. El mínimo declarado es 1.95 y se ha probado con 1.100.1. Hace falta una sesión gráfica X11 o Wayland, un controlador Vulkan y las bibliotecas de desarrollo de la plataforma. En Debian o Ubuntu, una base para compilar es la siguiente.
+Se usa Rust estable con edición 2024. El mínimo declarado es 1.95 y se ha probado con 1.100.1. Hace falta una sesión gráfica X11 o Wayland, un controlador Vulkan u OpenGL compatible y las bibliotecas de desarrollo de la plataforma. En Debian o Ubuntu, una base para compilar es la siguiente.
 
 ```sh
 sudo apt install build-essential pkg-config cmake clang libfontconfig1-dev \
@@ -62,7 +62,7 @@ sudo apt install build-essential pkg-config cmake clang libfontconfig1-dev \
 cargo run --locked --release
 ```
 
-Para abrir una historia directamente, ejecuta `cargo run --locked --release -- "Mi historia.lun"`. El selector de archivos utiliza el portal del escritorio. También se pueden pegar rutas completas.
+Si falla el controlador Vulkan, usa **Abrir con OpenGL** en el menú contextual del lanzador o añade `--opengl` antes de la ruta del proyecto. Para abrir una historia directamente, ejecuta `cargo run --locked --release -- "Mi historia.lun"`. El selector de archivos utiliza el portal del escritorio. También se pueden pegar rutas completas.
 
 ### Paquetes
 

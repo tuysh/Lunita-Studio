@@ -13,7 +13,8 @@ case ${1:-} in
   smoke)
     deps=(rpm rpm2cpio cpio desktop-file-utils shared-mime-info
           libvulkan1 libfontconfig1 libxkbcommon-x11-0 libxcb1 fonts-dejavu-core
-          mesa-vulkan-drivers xvfb xauth xdotool xclip libxtst6)
+          mesa-vulkan-drivers libegl1 libegl-mesa0 libgl1-mesa-dri
+          xvfb xauth xdotool xclip libxtst6)
     ;;
 esac
 sudo apt-get update

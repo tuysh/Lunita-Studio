@@ -124,8 +124,8 @@ Architecture: {arch}
 Maintainer: Lunita Studio <lunita-studio@localhost>
 Homepage: https://github.com/tuysh/Lunita-Studio
 Installed-Size: {installed}
-Depends: {deps}, libvulkan1, libfontconfig1
-Recommends: xdg-desktop-portal, vulkan-icd, fonts-dejavu-core
+Depends: {deps}, libvulkan1, libegl1, libfontconfig1
+Recommends: xdg-desktop-portal, vulkan-icd, libegl-mesa0, libgl1-mesa-dri, fonts-dejavu-core
 Description: Editor de escritorio para organizar y escribir historias
  Proyectos locales .lun con escenas, fichas, esquema e instantáneas.
 """, encoding="utf-8")

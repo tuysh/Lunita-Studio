@@ -23,7 +23,7 @@ def smoke(executable, case, tmp):
     if lavapipe and not env.get("VK_DRIVER_FILES"):
         # Jammy's loader uses the older name. Avoid trying the host GPU first.
         env.update(VK_DRIVER_FILES=str(lavapipe), VK_ICD_FILENAMES=str(lavapipe))
-    env.update(GPUI_X11_SCALE_FACTOR="1", PYTHONUNBUFFERED="1")
+    env.update(GPUI_X11_SCALE_FACTOR="1", PYTHONUNBUFFERED="1", LUNITA_GRAPHICS_LOG="1")
     env.pop("WAYLAND_DISPLAY", None)
     env.pop("WAYLAND_SOCKET", None)
     print(f"Starting {executable.name} on Xvfb for {case}", flush=True)
@@ -49,12 +49,15 @@ def verify(directory, tag, graphical, reference=None):
         debroot, rpmroot, app = tmp / "deb", tmp / "rpm", tmp / "squashfs-root"
         require(output("dpkg-deb", "-f", deb, "Version") == version, "Wrong DEB version")
         require(output("dpkg-deb", "-f", deb, "Architecture") == "amd64", "Wrong DEB architecture")
+        deb_deps = output("dpkg-deb", "-f", deb, "Depends")
+        require(all(dep in deb_deps for dep in ("libc6", "libxkbcommon-x11-0", "libvulkan1", "libegl1")),
+                "DEB is missing native requirements")
         sp.run(["dpkg-deb", "-x", deb, debroot], check=True)
         rpm_info = ["rpm", "--dbpath", tmp / "rpmdb", "-qp"]
         require(output(*rpm_info, "--qf", "%{VERSION}.%{ARCH}", rpm) == version + ".x86_64",
                 "Wrong RPM version or architecture")
         deps = output(*rpm_info, "--requires", rpm)
-        require(all(dep in deps for dep in ("libc.so.6", "libxkbcommon-x11", "libvulkan.so.1")),
+        require(all(dep in deps for dep in ("libc.so.6", "libxkbcommon-x11", "libvulkan.so.1", "libEGL.so.1")),
                 "RPM is missing native requirements")
         rpmroot.mkdir()
         with sp.Popen(["rpm2cpio", rpm], stdout=sp.PIPE) as stream:

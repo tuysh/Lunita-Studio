@@ -15,3 +15,9 @@ Keywords=writing;novel;book;manuscript;draft;
 Keywords[es]=escribir;novela;libro;manuscrito;borrador;
 StartupWMClass=io.github.tuysh.LunitaStudio
 MimeType=application/x-lunita-studio;
+Actions=OpenGL;
+
+[Desktop Action OpenGL]
+Name=Open with OpenGL
+Name[es]=Abrir con OpenGL
+Exec=lunita-studio --opengl

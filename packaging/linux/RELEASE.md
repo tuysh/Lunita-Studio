@@ -10,7 +10,9 @@ Elige un solo paquete según tu distribución.
 | DEB | Para Ubuntu o Debian. Abre el archivo en el instalador de software o instala la ruta local con `sudo apt install ./archivo.deb`. |
 | RPM | Para Fedora y distribuciones compatibles. Abre el paquete o instala la ruta local con `sudo dnf install ./archivo.rpm`. |
 
-Los paquetes requieren una sesión gráfica y un controlador Vulkan. `SHA256SUMS` contiene las huellas de las tres descargas. Para comprobar la que elegiste, descarga también ese archivo y ejecuta `sha256sum --ignore-missing --check SHA256SUMS` en la misma carpeta.
+Se necesita una sesión X11 o Wayland, glibc 2.35 o posterior y un controlador Vulkan u OpenGL compatible. Si la ventana aparece en negro, elige **Abrir con OpenGL** en el menú contextual del lanzador o añade `--opengl` al comando de inicio.
+
+`SHA256SUMS` contiene las huellas de las tres descargas. Para comprobar la que elegiste, descarga también ese archivo y ejecuta `sha256sum --ignore-missing --check SHA256SUMS` en la misma carpeta.
 
 ### Dentro de Lunita
 

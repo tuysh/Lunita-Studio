@@ -10,6 +10,8 @@ on:
       - '.github/workflows/release.yml'
       - 'scripts/package_linux.py'
       - 'scripts/verify_linux.py'
+      - 'scripts/measure_linux.py'
+      - 'scripts/linux_dependencies.sh'
       - 'packaging/linux/**'
   workflow_dispatch:
 

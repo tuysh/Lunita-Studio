@@ -10,6 +10,7 @@ Summary(es): Editor de escritorio para organizar y escribir historias
 License: LicenseRef-Lunita-Studio
 URL: https://github.com/tuysh/Lunita-Studio
 Requires: libvulkan.so.1()(64bit)
+Requires: libEGL.so.1()(64bit)
 Requires: libfontconfig.so.1()(64bit)
 Recommends: xdg-desktop-portal
 
