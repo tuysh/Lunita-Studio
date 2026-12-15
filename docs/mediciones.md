@@ -67,6 +67,22 @@ El [ensayo de comparación](../scripts/measure_comparison.py) cambia una palabra
 
 Los [nueve registros](performance/comparacion-a7b0319.jsonl) corresponden a la [compilación del comparador](https://github.com/tuysh/Lunita-Studio/commit/a7b0319). Cada fila muestra las medianas de tres procesos. Se comprobaron el texto actual y el de la instantánea después de cancelar. Estos tiempos corresponden a revisiones localizadas. Una reescritura extensa puede mostrar las diferencias por bloques.
 
+### Comparación intercalada con 1.0.0
+
+Para reducir el efecto del orden, se alternaron los ejecutables locales de [1.0.0](performance/alternada-100.jsonl) y [1.1.0](performance/alternada-110.jsonl) durante ocho vueltas. Cada caso empezó en un proceso nuevo. Las cifras siguientes son las medianas de cada métrica. Los tiempos de pegado corresponden a párrafos de doce palabras. La escritura se midió en una escena de 50 000 palabras.
+
+| Acción | 1.0.0 | 1.1.0 |
+| --- | ---: | ---: |
+| Escribir a 5 pulsaciones por segundo, p50 | 23,95 ms | 23,41 ms |
+| Escribir a 5 pulsaciones por segundo, p95 | 52,73 ms | 55,56 ms |
+| Pegar 500 000 palabras | 59 ms | 74 ms |
+| Pegar 2 000 000 de palabras | 128 ms | 122 ms |
+| Pegar y verificar en disco 2 000 000 de palabras | 278 ms | 315 ms |
+
+En este ensayo la versión 1.1.0 tardó 15 ms más en mostrar el pegado de 500 000 palabras. Con dos millones mostró los primeros caracteres 6 ms antes y terminó de guardar y verificar el texto 37 ms después. El pico de RSS en este último caso fue de 210,24 MiB en la versión 1.0.0 y 210,75 MiB en la 1.1.0. Ambas usaron cerca del 20,26 % de un núcleo durante la escritura con renderizado por software.
+
+El tiempo de pegado se mide hasta ver los primeros caracteres. La última fila incluye además guardar y comprobar el texto completo desde la misma pulsación de Ctrl+V. Se verificaron todos los caracteres y la operación de deshacer. Esta serie y la serie general se ejecutaron en momentos distintos sobre CPU compartida. Las diferencias observadas en este equipo pueden variar con la carga y el controlador gráfico.
+
 ### Reproducir la medición de 1.1.0
 
 Los [51 registros](performance/studio-v1.1.0.jsonl) corresponden a 17 casos con tres procesos independientes por caso. Las tablas muestran la mediana de cada métrica, incluidos los percentiles y picos de cada proceso. Se compiló el [código de la aplicación](https://github.com/tuysh/Lunita-Studio/commit/dd2e226) con Rust 1.100.1 en Debian 13 x86-64. Se usaron cuatro núcleos compartidos, Xvfb de 1440 × 900 y renderizado por software con Mesa lavapipe. Durante parte de esta serie también se compilaron y probaron ajustes de la interfaz. Los tiempos dependen de la carga y el controlador gráfico. Los paquetes publicados se compilan por separado en Ubuntu.
