@@ -45,4 +45,16 @@ Desde el menú del proyecto elige **Guardar una copia** o pulsa **Ctrl+Mayús+S*
 
 El indicador **Guardado** confirma la última revisión. Si aparece un error, deja abierta la ventana. Puedes reintentar el guardado o escribir una copia en otra ubicación. Para volver a Inicio, pulsa la luna de la esquina superior izquierda o **Ctrl+Mayús+W**. El proyecto quedará en **Recientes**. La cruz de la lista solo retira el acceso directo.
 
-Cuando quieras empezar tu libro, elige **Nueva historia**. Si ya tienes un proyecto de Scrivener o de OpenWriting, revisa la [guía de importación](formato-lun.md#importar-una-historia) antes de convertirlo.
+## Crea tu propia historia
+
+Desde Inicio, elige **Nueva historia** o pulsa **Ctrl+N**. Escribe el título y elige una estructura inicial. Podrás cambiarla mientras escribes.
+
+- **En blanco** abre un primer capítulo vacío.
+- **Novela** crea la primera parte, un capítulo y dos carpetas en Investigación para personajes y lugares.
+- **Relato** organiza el manuscrito en Inicio, Nudo y Desenlace.
+
+![Nueva historia con la plantilla Novela y el nombre propuesto para el archivo](img/nueva-historia.png)
+
+Elige una carpeta de tu equipo en **Guardar en**. Debajo aparece el nombre del archivo con la extensión `.lun`. Pulsa **Crear historia** para entrar en el editor.
+
+Si ya tienes un proyecto de Scrivener o de OpenWriting, revisa la [guía de importación](formato-lun.md#importar-una-historia) antes de convertirlo.
