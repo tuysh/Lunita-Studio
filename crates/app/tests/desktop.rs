@@ -461,6 +461,24 @@ fn plan_selection_can_replace_unloaded_text_split_and_capture_versions(cx: &mut 
         let snapshot = w.find("snapshot");
         assert!(snapshot.visible());
         assert_ne!(snapshot.disabled(), Some(true));
+        assert!(w.try_find("snapshot-count").is_none());
+        w.click("snapshot", cx);
+        w.render_frame(cx);
+        w.click("accept", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.executor().advance_clock(Duration::from_millis(300));
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        assert_eq!(w.find("snapshot-count").label(), Some("1 instantánea"));
+        w.click("history", cx);
+        assert_eq!(w.find("snapshot-count").label(), Some("1 instantánea"));
+        w.press("left", cx);
+        assert!(w.try_find("snapshot-count").is_none());
+        w.press("right", cx);
+        assert_eq!(w.find("snapshot-count").label(), Some("1 instantánea"));
         w.press("ctrl-shift-w", cx);
     })
     .unwrap();

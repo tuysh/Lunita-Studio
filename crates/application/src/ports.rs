@@ -1,5 +1,6 @@
 use lunita_domain::{Document, Id, Node, Project, Selection, TreeError};
 use std::{
+    collections::BTreeMap,
     path::{Path, PathBuf},
     sync::Arc,
 };
@@ -197,6 +198,8 @@ pub struct Opened {
     pub import_report: Option<ImportReport>,
     pub path: PathBuf,
     pub project: Project,
+    /// Sparse metadata for the history badges, without loading past text.
+    pub snapshot_counts: BTreeMap<Id, usize>,
     pub active: Id,
     pub body: Document,
     pub repository: Box<dyn Repository>,

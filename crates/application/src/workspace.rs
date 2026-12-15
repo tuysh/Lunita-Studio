@@ -36,6 +36,7 @@ pub struct Workspace {
     bodies: BTreeMap<Id, u64>,
     removed: BTreeMap<Id, u64>,
     captures: Vec<(u64, Capture)>,
+    snapshot_counts: BTreeMap<Id, usize>,
     revision: u64,
     durable: u64,
     saving: Option<u64>,
@@ -64,6 +65,7 @@ impl Workspace {
             bodies: BTreeMap::new(),
             removed: BTreeMap::new(),
             captures: vec![],
+            snapshot_counts: BTreeMap::new(),
             revision: 0,
             durable: 0,
             saving: None,
@@ -72,6 +74,13 @@ impl Workspace {
         }
     }
 
+    pub fn with_snapshot_counts(mut self, counts: BTreeMap<Id, usize>) -> Self {
+        self.snapshot_counts = counts;
+        self
+    }
+    pub fn snapshot_count(&self, id: Id) -> usize {
+        self.snapshot_counts.get(&id).copied().unwrap_or_default()
+    }
     pub fn project(&self) -> &Project {
         &self.project
     }
@@ -264,6 +273,7 @@ impl Workspace {
             self.dirty.remove(&id);
             self.bodies.remove(&id);
             self.captures.retain(|(_, c)| c.item != id);
+            self.snapshot_counts.remove(&id);
             self.removed.insert(id, self.revision);
         }
         if self.project.node(self.selected).is_none() {
@@ -346,7 +356,15 @@ impl Workspace {
         self.dirty.retain(|_, rev| *rev > revision);
         self.bodies.retain(|_, rev| *rev > revision);
         self.removed.retain(|_, rev| *rev > revision);
-        self.captures.retain(|(rev, _)| *rev > revision);
+        // Count each snapshot only after commit. A failed batch is retried
+        // intact, while newer snapshots may already be queued for this scene.
+        self.captures.retain(|(rev, capture)| {
+            if *rev > revision {
+                return true;
+            }
+            *self.snapshot_counts.entry(capture.item).or_default() += 1;
+            false
+        });
         self.evict();
     }
 }

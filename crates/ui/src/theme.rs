@@ -23,9 +23,9 @@ icon_assets!(
         BookOpenText,
         BookPlus,
         BookUp,
-        Camera,
         CheckCheck,
         Clock,
+        ClockPlus,
         Columns2,
         CornerDownLeft,
         Feather,
@@ -48,6 +48,7 @@ icon_assets!(
         PanelsTopLeft,
         PenLine,
         Pencil,
+        RotateCcwClock,
         Save,
         Sparkles,
         SquarePen,
@@ -198,6 +199,16 @@ pub fn status(status: Status, cx: &App) -> Hsla {
     };
     rgb(if cx.theme().is_dark() { night } else { day }).into()
 }
+/// Labels describe a subject, separate from workflow status or selection.
+pub fn tag(cx: &App) -> Hsla {
+    rgb(if cx.theme().is_dark() {
+        0xc9d4df
+    } else {
+        0x4d6273
+    })
+    .into()
+}
+
 pub fn marker(cx: &App) -> Hsla {
     rgb(if cx.theme().is_dark() {
         0x68532d

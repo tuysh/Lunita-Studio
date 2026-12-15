@@ -172,9 +172,18 @@ pub(crate) fn open(path: &Path) -> Result<Opened> {
     verify(&db)?;
     let (project, active) = read_tree(&db)?;
     let body = read_body(&db, active)?;
+    // The covering index by_item lets SQLite count without reading version bodies.
+    let snapshot_counts = db
+        .prepare("SELECT item, count(*) FROM versions GROUP BY item")
+        .map_err(disk)?
+        .query_map([], |row| Ok((Id::new(row.get(0)?), row.get(1)?)))
+        .map_err(disk)?
+        .collect::<rusqlite::Result<_>>()
+        .map_err(disk)?;
     configure(&db)?;
     Ok(Opened {
         import_report: None,
+        snapshot_counts,
         path,
         project,
         active,

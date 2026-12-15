@@ -43,6 +43,7 @@ fn edit_save_reopen_snapshot_restore_and_purge() {
     assert_eq!(opened.repository.versions(id).unwrap().len(), 2);
     drop(opened.repository);
     let mut reopened = lib.open(&path).unwrap();
+    assert_eq!(reopened.snapshot_counts.get(&id), Some(&2));
     assert_eq!(reopened.body.text(), "El día 🌅");
     assert!(reopened.body.style_at(3).has(Mark::Bold));
     assert_eq!(
@@ -54,6 +55,7 @@ fn edit_save_reopen_snapshot_restore_and_purge() {
     w.purge(id).unwrap();
     reopened.repository.save(&w.pending()).unwrap();
     assert_eq!(reopened.repository.versions(id).unwrap().len(), 0);
+    assert_eq!(w.snapshot_count(id), 0);
     assert!(reopened.repository.load(id).is_err());
 }
 

@@ -103,3 +103,25 @@ fn snapshots_capture_previous_text_and_structure_operations_do_not_rewind_writin
     w.edit(a, |d| d.undo());
     assert_eq!(w.current().unwrap().body().text(), "nuevo");
 }
+
+#[test]
+fn snapshot_counts_follow_committed_batches_even_after_a_retry() {
+    let (story, scene, other) = story();
+    let mut w = story.with_snapshot_counts([(scene, 4)].into());
+    w.snapshot(scene, "Antes de editar").unwrap();
+    let failed = w.begin_save().unwrap();
+    w.finish_save(failed.revision, Err(Failure::Disconnected));
+    assert_eq!(w.snapshot_count(scene), 4);
+    let retry = w.begin_save().unwrap();
+    w.snapshot(scene, "Revisión").unwrap();
+    w.finish_save(retry.revision, Ok(()));
+    assert_eq!(w.snapshot_count(scene), 5);
+    assert_eq!(w.snapshot_count(other), 0);
+    let next = w.begin_save().unwrap();
+    w.finish_save(next.revision, Ok(()));
+    assert_eq!(w.snapshot_count(scene), 6);
+    w.relocate(scene, Location::end(Id::TRASH)).unwrap();
+    assert_eq!(w.snapshot_count(scene), 6);
+    w.purge(scene).unwrap();
+    assert_eq!(w.snapshot_count(scene), 0);
+}

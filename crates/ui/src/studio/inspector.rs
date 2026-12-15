@@ -6,7 +6,7 @@ use super::{
 };
 use crate::{editor::Preview, theme, widgets::*};
 use gpui_kit::{
-    AnyElement, App, Entity, FontWeight, Role, Subscription, Task, Window,
+    AnyElement, App, Entity, FontWeight, Role, Subscription, Task, TestSupportExt as _, Window,
     component::{
         ActiveTheme, Disableable, Selectable, WindowExt,
         button::{Button, ButtonVariants},
@@ -235,7 +235,7 @@ impl Studio {
         let owner = cx.entity();
         let count = self.inspector.versions.as_ref().map(Vec::len);
         v_flex().flex_1().min_h_0().p_4().gap_3()
-            .child(Button::new("snapshot").outline().label("Nueva instantánea").icon(icon("camera"))
+            .child(Button::new("snapshot").outline().label("Nueva instantánea").icon(icon("clock-plus"))
                 .disabled(self.book.read(cx).current().is_none())
                 .on_click(cx.listener(move|s,_,w,cx|s.prompt(Field::Snapshot(id),w,cx))))
             .when(count.unwrap_or_default()==0,|v|v.child(div().text_sm().text_color(cx.theme().muted_foreground)
@@ -332,15 +332,15 @@ impl Studio {
         let text = |symbol, title, field: &Entity<TextareaState>, height| {
             v_flex()
                 .flex_none()
-                .gap_3()
+                .gap_2()
                 .child(section(symbol, title, cx))
                 .child(
                     Textarea::new(field)
                         .aria_label(title)
                         .h(rems(height))
                         .text_sm()
-                        .appearance(false)
-                        .bordered(false)
+                        .bg(t.background)
+                        .border_color(t.input)
                         .text_color(t.sidebar_foreground),
                 )
         };
@@ -349,14 +349,14 @@ impl Studio {
             .min_h_0()
             .id("metadata")
             .overflow_y_scroll()
-            .px_5()
+            .px_4()
             .py_4()
-            .gap_5()
+            .gap_4()
             .child(text(
                 "text-align-start",
                 "Sinopsis",
                 &self.inspector.summary,
-                7.6,
+                7.85,
             ))
             .child(separator(cx))
             .child(
@@ -374,7 +374,11 @@ impl Studio {
                                         .max_w(rems(self.prefs.right_width - 8.))
                                         .gap_1p5()
                                         .text_size(tiny())
-                                        .text_color(t.primary)
+                                        .px_2()
+                                        .py_1()
+                                        .rounded_md()
+                                        .text_color(theme::tag(cx))
+                                        .bg(theme::tag(cx).opacity(0.09))
                                         .child(icon("tag").size_3p5())
                                         .child(div().min_w_0().truncate().child(label))
                                         .child(icon("chevron-down").size_3()),
@@ -398,7 +402,7 @@ impl Studio {
                     }),
             )
             .child(separator(cx))
-            .child(text("sticky-note", "Notas", &self.inspector.notes, 7.15))
+            .child(text("sticky-note", "Notas", &self.inspector.notes, 7.45))
             .child(separator(cx))
             .child(
                 v_flex()
@@ -412,7 +416,15 @@ impl Studio {
                     .child(
                         h_flex()
                             .justify_between()
-                            .child(section("target", "Meta de la escena", cx))
+                            .child(section(
+                                "target",
+                                if node.is_folder() {
+                                    "Meta de la carpeta"
+                                } else {
+                                    "Meta de la escena"
+                                },
+                                cx,
+                            ))
                             .child(icon("pencil").size_3p5().text_color(t.muted_foreground)),
                     )
                     .when(goal > 0, |e| {
@@ -439,6 +451,37 @@ impl Studio {
     pub(super) fn panel(&self, cx: &Context<Self>) -> AnyElement {
         let t = cx.theme();
         let history = self.inspector.history;
+        let count = self.book.read(cx).snapshot_count(self.inspector.id);
+        let tip = if history {
+            "Volver al inspector".to_owned()
+        } else {
+            self.tip(super::ShowVersions)
+        };
+        let name = if count == 1 {
+            "1 instantánea".to_owned()
+        } else {
+            format!("{} instantáneas", number(count))
+        };
+        let badge = || {
+            div()
+                .id("snapshot-count")
+                .test_support()
+                .role(Role::Label)
+                .aria_label(name.clone())
+                .rounded_full()
+                .min_w(rems(1.22))
+                .px_1()
+                .text_center()
+                .bg(t.sidebar_accent)
+                .text_color(t.sidebar_accent_foreground)
+                .text_size(tiny())
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(if count > 99 {
+                    "99+".to_owned()
+                } else {
+                    number(count)
+                })
+        };
         v_flex()
             .h_full()
             .flex_none()
@@ -449,8 +492,9 @@ impl Studio {
             .child(
                 h_flex()
                     .h_12()
-                    .pl_5()
+                    .pl_4()
                     .pr_3()
+                    .gap_2()
                     .flex_none()
                     .border_b_1()
                     .border_color(t.border)
@@ -464,19 +508,25 @@ impl Studio {
                                 "Inspector"
                             }),
                     )
+                    .when(history && count > 0, |header| header.child(badge()))
                     .child(div().flex_1())
                     .child(
-                        tool(
-                            "history",
-                            "camera",
-                            if history {
-                                "Mostrar inspector".to_string()
-                            } else {
-                                self.tip(super::ShowVersions)
-                            },
-                        )
-                        .selected(history)
-                        .on_click(cx.listener(|s, _, w, cx| s.history(w, cx))),
+                        Button::new("history")
+                            .ghost()
+                            .selected(history)
+                            .accessibility_label(format!("{tip} · {name}"))
+                            .tooltip(tip)
+                            .child(
+                                h_flex()
+                                    .gap_1p5()
+                                    .child(icon(if history {
+                                        "chevron-left"
+                                    } else {
+                                        "rotate-ccw-clock"
+                                    }))
+                                    .when(!history && count > 0, |row| row.child(badge())),
+                            )
+                            .on_click(cx.listener(|s, _, w, cx| s.history(w, cx))),
                     ),
             )
             .child(if history {

@@ -134,7 +134,8 @@ impl Studio {
             files::import_report(summary, window, cx);
         }
         let path = session.path;
-        let workspace = Workspace::new(session.project, session.active, session.body);
+        let workspace = Workspace::new(session.project, session.active, session.body)
+            .with_snapshot_counts(session.snapshot_counts);
         let (io, work) = Worker::queue(session.repository);
         cx.background_spawn(work).detach();
         prefs.remember(path.clone());
