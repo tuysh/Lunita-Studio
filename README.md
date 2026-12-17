@@ -4,6 +4,8 @@ Un editor de escritorio en español para planear, escribir y revisar historias e
 
 [Descargas para Linux](https://github.com/tuysh/Lunita-Studio/releases/latest) · [Instalación](packaging/linux/LEEME.md) · [Rendimiento](docs/mediciones.md)
 
+**En desarrollo en `main`** · La versión de prueba 1.2.0 incorpora la [revisión ortográfica](docs/guia.md#ortografía-y-autocorrección). La descarga estable 1.1.1 todavía no incluye esta función.
+
 ![La última marea abierta en el editor de Lunita Studio](docs/img/escritura.png)
 
 ## Primeros pasos
@@ -35,6 +37,9 @@ Elige **Nueva historia** y escribe un título. Decide dónde guardar el archivo 
 | Enviar la selección del árbol a Papelera | Supr |
 | Volver de una vista previa a Papelera | Esc |
 | Abrir el buscador de proyecto | Ctrl+K |
+| Revisar la ortografía o ir al aviso siguiente | F3 |
+| Volver al aviso anterior | Mayús+F3 |
+| Ver sugerencias en el cursor | Mayús+F10 |
 | Buscar o reemplazar en la escena | Ctrl+F o Ctrl+H |
 | Activar la escritura continua | F5 |
 | Dividir el editor o cambiar de panel | Ctrl+Alt+D o F8 |
@@ -45,9 +50,17 @@ Elige **Nueva historia** y escribe un título. Decide dónde guardar el archivo 
 | Salir de Lunita | Ctrl+Q |
 | Consultar y personalizar los atajos | F1 |
 
+## Revisión en español sin conexión
+
+Pulsa **F3** para revisar una escena o el manuscrito entero. El panel muestra cada palabra en su frase y permite corregirla, omitirla o añadirla al diccionario de la historia. También distingue repeticiones contiguas y te deja conservarlas cuando son intencionadas.
+
+**Autocorregir al escribir** es opcional. Al pulsar espacio o Intro, Lunita corrige erratas frecuentes. Puedes deshacer el cambio con Ctrl+Z. El texto pegado se mantiene intacto. Consulta la [guía de uso](docs/guia.md#ortografía-y-autocorrección) y los [créditos de Spellbook y RLA-ES](crates/proofreading/assets/ORIGEN.md).
+
+![El panel de Ortografía propone «pájaro» y muestra la frase donde aparece](docs/img/ortografia.png)
+
 ## Archivos y compatibilidad
 
-Lunita 1.1.1 abre los archivos `.lun` de las versiones 1.0.0 y 1.1.0. Conserva una copia independiente de tus manuscritos. El guardado automático se activa al hacer una pausa de medio segundo, al cambiar de ventana o cada diez segundos si sigues escribiendo. **Guardar una copia** permite elegir otro archivo sin interrumpir la edición del original.
+Lunita 1.2.0 abre los archivos `.lun` de las versiones 1.0.0, 1.1.0 y 1.1.1. Conserva una copia independiente de tus manuscritos. El guardado automático se activa al hacer una pausa de medio segundo, al cambiar de ventana o cada diez segundos si sigues escribiendo. **Guardar una copia** permite elegir otro archivo sin interrumpir la edición del original.
 
 **Importar manuscrito** crea un proyecto independiente a partir de TXT, RTF, OpenWriting o un proyecto descomprimido de Scrivener. La conversión desde Scrivener es parcial y experimental. Se ha probado con datos sintéticos. Lee los [formatos admitidos y los límites de conversión](docs/formato-lun.md) antes de importar. Los archivos adjuntos se quedan en el original.
 
@@ -74,8 +87,8 @@ Si falla el controlador Vulkan, usa **Abrir con OpenGL** en el menú contextual 
 
 ```sh
 python3 scripts/package_linux.py
-python3 scripts/package_linux.py --release --tag v1.1.1
-python3 scripts/verify_linux.py --tag v1.1.1 --smoke
+python3 scripts/package_linux.py --release --tag v1.2.0
+python3 scripts/verify_linux.py --tag v1.2.0 --smoke
 ```
 
 El primer comando crea un archivo `.tar.gz` para la arquitectura del equipo. El segundo crea AppImage, RPM y DEB para Linux x86-64 en `dist/` con sus sumas SHA-256. El tercero verifica los paquetes y los ejecuta en pantallas virtuales. En Ubuntu se necesitan `curl`, `dpkg-dev`, `rpm`, `cpio`, `desktop-file-utils`, `shared-mime-info` y las [dependencias de las pruebas gráficas](docs/mediciones.md). La [guía de publicación](docs/publicacion.md) explica el ensayo en GitHub Actions y la publicación automática al subir una etiqueta.

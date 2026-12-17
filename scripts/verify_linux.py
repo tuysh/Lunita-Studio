@@ -90,6 +90,10 @@ def verify(directory, tag, graphical, reference=None):
                          share / "icons/hicolor/scalable/apps" / f"{APP_ID}.svg",
                          share / "mime/packages" / f"{APP_ID}.xml"]:
                 require(path.is_file() and path.stat().st_size, f"Missing {path}")
+            notices = (share / "doc" / NAME / "copyright").read_text(encoding="utf-8")
+            require("RLA-ES 2.9" in notices and "spellbook 0.4.2" in notices
+                    and "Mozilla Public License Version 2.0" in notices,
+                    f"Missing Spanish proofreader notices in {base.name}")
             sp.run(["desktop-file-validate", share / "applications" / f"{APP_ID}.desktop"], check=True)
             sp.run(["update-mime-database", share / "mime"], check=True,
                    env=dict(os.environ, XDG_DATA_HOME=str(share)))
@@ -98,6 +102,7 @@ def verify(directory, tag, graphical, reference=None):
             smoke(debroot / "usr/bin" / NAME, "home", tmp)
             smoke(rpmroot / "usr/bin" / NAME, "paste-12-50000", tmp)
             smoke(image, "typing", tmp)
+            smoke(image, "spelling", tmp)
 
 
 if __name__ == "__main__":

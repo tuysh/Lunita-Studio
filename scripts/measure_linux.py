@@ -183,6 +183,51 @@ def verify(path, expected, item=4):
         db.close()
 
 
+def proofreading(display, path):
+    """Exercise the installed dictionary, not the test build or a system spellchecker."""
+    def saved(expected):
+        display.key("s")
+        verify(path, expected)
+
+    display.key("a")
+    sp.run(["xdotool", "type", "--delay", "45", "arbol "], check=True, timeout=10)
+    saved("árbol ")
+    display.key("z")
+    saved("arbol ")
+
+    source = "Una cancion junto al al mar. 🌙"
+    clipboard = sp.Popen(["xclip", "-quiet", "-selection", "clipboard"], stdin=sp.PIPE,
+                         stdout=sp.DEVNULL, stderr=sp.DEVNULL)
+    try:
+        clipboard.stdin.write(source.encode("utf-8"))
+        clipboard.stdin.close()
+        time.sleep(.15)
+        display.key("a")
+        display.key("v")
+        saved(source)
+    finally:
+        if clipboard.poll() is None:
+            clipboard.terminate()
+        clipboard.wait()
+
+    display.key("Home")
+    start = NOW()
+    sp.run(["xdotool", "key", "F3"], check=True, timeout=10)
+    # The first primary suggestion spans the width of the right panel.
+    # Count filled pixels rather than matching a font or a color exactly.
+    display.wait((1190, 215, 218, 220), lambda p: p.translate(INK).count(1) > 4600)
+    latency = (NOW() - start) * 1000
+    sp.run(["xdotool", "key", "Return"], check=True, timeout=10)
+    saved("Una canción junto al al mar. 🌙")
+    time.sleep(.35)
+    sp.run(["xdotool", "key", "Return"], check=True, timeout=10)
+    saved("Una canción junto al mar. 🌙")
+    display.key("z")
+    saved("Una canción junto al al mar. 🌙")
+    return dict(first_suggestion_ms=round(latency, 2), exact=True, undo=True,
+                paste_unchanged=True, autocorrect=True, repetition=True)
+
+
 def paste(display, path, pid, text, crlf=False):
     clipboard = sp.Popen(["xclip", "-quiet", "-selection", "clipboard"], stdin=sp.PIPE,
                          stdout=sp.DEVNULL, stderr=sp.DEVNULL)
@@ -372,6 +417,14 @@ def run(binary, case, display, idle, cycle):
         path = folder/"Test.lun"
         fixture(path, count, inert_mib=64 if case.endswith("-blob") else 0,
                 long=case in ("typing", "typing-5hz", "autosave"), planning=planning)
+        if case == "spelling":
+            config = folder / "lunita-studio"
+            config.mkdir()
+            prefs = dict(recent=[], dark=False, reduced_motion=True, font="serif",
+                         size=19, spacing=1.65, typewriter=False, spelling=True,
+                         autocorrect=True, binder=True, inspector=True,
+                         left_width=16.5, right_width=17.5, scale=1.)
+            (config / "preferencias.json").write_text(json.dumps(prefs), encoding="utf-8")
         env = dict(os.environ, HOME=home, XDG_DATA_HOME=home, XDG_CONFIG_HOME=home)
         start = NOW()
         app = sp.Popen([binary] if case == "home" else [binary, path],
@@ -400,6 +453,8 @@ def run(binary, case, display, idle, cycle):
                     record.update(paste(display, path, pid, text, case.startswith("paste-crlf-")))
             elif planning:
                 record.update(plan(display, path, pid, count, case.startswith("cards-")))
+            elif case == "spelling":
+                record.update(proofreading(display, path))
             elif case == "autosave":
                 record.update(uninterrupted_typing(display, path, pid))
             elif case in ("typing", "typing-5hz"):

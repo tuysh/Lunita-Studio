@@ -63,6 +63,23 @@ La vista dividida y la escritura continua se alternan. Activar una cierra la otr
 
 ![Selección de 28 palabras en una escena de 246, con recuento en el pie de la ventana](img/seleccion.png)
 
+## Ortografía y autocorrección
+
+Prueba a pegar «Un pajaro voló sobre la la casa». El subrayado ondulado marca *pajaro*. La línea recta bajo el segundo *la* señala una posible repetición. Puedes hacer clic derecho sobre cada aviso o situar el cursor en la palabra y pulsar **Mayús+F10** para ver las sugerencias.
+
+![Revisión del manuscrito con el contexto de «pajaro», la sugerencia «pájaro» y los ajustes del corrector](img/ortografia.png)
+
+1. Pulsa **F3** o elige **Revisar**. El panel de Ortografía empieza en el cursor. Si quieres revisar el libro, abre **Esta escena** y elige **Todo el manuscrito**. Lunita sigue el orden del árbol, incluye el texto de las carpetas y deja fuera Investigación y Papelera.
+2. Elige una sugerencia con **↑** y **↓**. **Intro** la aplica y busca el siguiente aviso. Para avanzar sin cambiar el texto usa **→** o **F3**. Para regresar, **←** o **Mayús+F3**. **Esc** cierra el panel.
+3. Si acabas de aplicar un cambio, **Ctrl+Z** lo deshace desde el panel aunque ya estés en otra escena. **Ctrl+Mayús+Z** lo rehace.
+4. Si escribiste «muy muy lejos» a propósito, elige **Conservar repetición**. Para las palabras desconocidas, **Omitir** oculta solo esa aparición e **Ignorar todas** oculta la palabra durante la sesión. **Diccionario → Revisar omisiones** recupera esos avisos.
+
+**Nombres propios.** Elige **Añadir al diccionario** para que Lunita recuerde un nombre de personaje o un topónimo inventado en esta historia. Se guarda en el archivo `.lun`. Si en otra escena te equivocas por una letra, puede aparecer la grafía guardada entre las sugerencias. Abre **Diccionario** para buscar y quitar términos. **Deshacer eliminación** recupera el último que retiraste.
+
+**Mientras escribes.** El subrayado viene activado y puedes desactivarlo sin perder la revisión con F3. Si también quieres sustituciones automáticas, activa **Autocorregir al escribir** en el panel o en **Preferencias**. Escribe «arbol» y pulsa espacio o Intro. Lunita lo cambia por «árbol». Un **Ctrl+Z** recupera «arbol» y conserva el espacio o el salto de línea. El texto que pegues se mantiene tal como lo pegaste.
+
+La revisión en español funciona en tu equipo con [Spellbook y el diccionario panhispánico RLA-ES](../crates/proofreading/assets/ORIGEN.md). El corrector reconoce palabras y repeticiones contiguas. Las decisiones que dependen del sentido de una frase, como elegir entre «si» y «sí», quedan en tus manos.
+
 ## Buscar y reemplazar
 
 Si quieres cambiar el nombre de un personaje, abre *El faro dormido* y pulsa **Ctrl+H**. Escribe *Vera*, pasa al segundo campo con **Tab** y escribe *Irene*. El nombre de la escena aparece encima de los resultados.
