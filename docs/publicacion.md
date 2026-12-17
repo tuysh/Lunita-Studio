@@ -40,3 +40,23 @@ python3 scripts/verify_linux.py --tag v1.2.0 --output dist/v1.2.0 --smoke
 ```
 
 Puedes proporcionar rutas locales mediante `APPIMAGETOOL` y `APPIMAGE_RUNTIME` para reutilizar las herramientas verificadas. La versión de glibc que necesita cada compilación depende de la distribución en la que se enlazó. En una compilación local consulta `dpkg-deb -f dist/v1.2.0/*.deb Depends` o `rpm -qp --requires dist/v1.2.0/*.rpm`.
+
+## Comprobar una actualización de Lunita
+
+La [prueba de actualización](../scripts/smoke_upgrade.py) usa ventanas reales en una pantalla virtual privada y un directorio temporal por versión. Cada versión antigua crea y edita su propio ejemplo con tildes y un emoji. La compilación nueva abre ese archivo, comenta un pasaje y escribe delante. La prueba compara los textos, el formato, el orden y las notas, y verifica la copia automática. Al final, la versión antigua edita **solo una copia**. La nota debe conservar el texto y la cita, con el vínculo desactivado.
+
+Para repetirla, descarga los AppImage de las versiones anteriores y sus sumas desde [GitHub Releases](https://github.com/tuysh/Lunita-Studio/releases). En este ejemplo cada carpeta contiene únicamente el AppImage de esa versión y su archivo `SHA256SUMS`. El primer argumento de la prueba es el ejecutable nuevo.
+
+```sh
+set -e
+for tag in v1.0.0 v1.1.0 v1.1.1; do
+  dir="dist/github-$tag"
+  gh release download "$tag" --pattern '*.AppImage' --pattern SHA256SUMS --dir "$dir"
+  (cd "$dir" && sha256sum --check --ignore-missing SHA256SUMS && chmod +x ./*.AppImage)
+done
+LUNITA_PRIVATE_XVFB=1 xvfb-run -a -s '-screen 0 1440x900x24' \
+  python3 scripts/smoke_upgrade.py dist/v1.2.0/*.AppImage \
+  dist/github-v1.0.0/*.AppImage dist/github-v1.1.0/*.AppImage dist/github-v1.1.1/*.AppImage
+```
+
+La prueba utiliza las dependencias del grupo `smoke` y el modo de extracción de AppImage. No instala las versiones antiguas en el equipo.
