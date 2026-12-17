@@ -46,6 +46,7 @@ Elige **Nueva historia** y escribe un título. Decide dónde guardar el archivo 
 | Enviar la selección del árbol a Papelera | Supr |
 | Volver de una vista previa a Papelera | Esc |
 | Ver y recuperar copias de seguridad | Ctrl+Alt+B |
+| [Buscar un comando o abrir un documento](docs/guia.md#encuentra-comandos-y-documentos) | Ctrl+Mayús+P o Ctrl+P |
 | Abrir el buscador de proyecto | Ctrl+K |
 | Comentar el texto seleccionado | Ctrl+Alt+M |
 | Consultar comentarios del proyecto | Ctrl+Mayús+M |

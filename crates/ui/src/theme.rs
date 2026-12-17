@@ -19,6 +19,7 @@ icon_assets!(
     StudioIcons,
     [
         ArchiveRestore,
+        ArrowLeft,
         ArrowUpRight,
         Bold,
         BookOpenText,

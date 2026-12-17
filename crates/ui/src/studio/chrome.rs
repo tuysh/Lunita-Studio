@@ -114,9 +114,18 @@ impl Studio {
                             _ = owner.update(cx, |s, cx| s.preference(cx, f));
                         })
                 };
+                let commands = owner.clone();
                 let keys = owner.clone();
                 let review = owner.clone();
                 m = fit_menu(m, w)
+                    .item(
+                        PopupMenuItem::new("Paleta de comandos")
+                            .icon(icon("list"))
+                            .action(Box::new(super::ShowCommands))
+                            .on_click(move |_, w, cx| {
+                                _ = commands.update(cx, |s, cx| s.palette(false, w, cx));
+                            }),
+                    )
                     .item(
                         PopupMenuItem::new("Atajos de teclado · F1")
                             .icon(icon("keyboard"))
@@ -202,6 +211,12 @@ impl Studio {
                     };
                 m = fit_menu(m, w)
                     .check_side(gpui_kit::component::Side::Right)
+                    .item(
+                        PopupMenuItem::new("Ir a un documento")
+                            .icon(icon("file-text"))
+                            .action(Box::new(super::GoToDocument)),
+                    )
+                    .separator()
                     .label("Editor")
                     .item(layout(
                         "Una escena",

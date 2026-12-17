@@ -59,6 +59,22 @@ pub(super) struct Review {
     wrap_note: Option<&'static str>,
 }
 
+impl Review {
+    fn paused(cx: &mut App) -> Self {
+        Self {
+            focus: cx.focus_handle(),
+            scroll: ScrollHandle::new(),
+            target: None,
+            scope: ReviewScope::Scene,
+            stage: Stage::Paused,
+            dictionary: None,
+            choice: 0,
+            undo: None,
+            wrap_note: None,
+        }
+    }
+}
+
 impl Studio {
     pub(super) fn close_review(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         self.end_review(cx);
@@ -110,6 +126,17 @@ impl Studio {
         self.seek_review(from, forward, !current, w, cx);
     }
 
+    pub(super) fn show_dictionary(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        if self.in_trash(cx) || self.editor.read(cx).read_only(cx) {
+            return;
+        }
+        if self.focus_mode || self.plan.mode != Mode::Write {
+            self.mode(Mode::Write, w, cx);
+        }
+        self.review.get_or_insert_with(|| Review::paused(cx));
+        self.open_dictionary(0, w, cx);
+    }
+
     fn seek_review(
         &mut self,
         from: usize,
@@ -118,17 +145,7 @@ impl Studio {
         w: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let review = self.review.get_or_insert_with(|| Review {
-            focus: cx.focus_handle(),
-            scroll: ScrollHandle::new(),
-            target: None,
-            scope: ReviewScope::Scene,
-            stage: Stage::Paused,
-            dictionary: None,
-            choice: 0,
-            undo: None,
-            wrap_note: None,
-        });
+        let review = self.review.get_or_insert_with(|| Review::paused(cx));
         review.dictionary = None;
         review.scroll = ScrollHandle::new();
         review.focus.focus(w, cx);

@@ -1,4 +1,5 @@
 //! The same table drives the actual bindings, settings dialog and tooltips.
+mod palette;
 use super::*;
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::{
@@ -67,6 +68,8 @@ const ENTRIES: &[Entry] = &[
     shortcut!(1, NewFolder, "Nueva carpeta", "ctrl-alt-n"),
     shortcut!(1, NextScene, "Escena siguiente", "ctrl-pagedown"),
     shortcut!(1, PreviousScene, "Escena anterior", "ctrl-pageup"),
+    shortcut!(1, GoToDocument, "Ir a un documento", "ctrl-p"),
+    shortcut!(1, ShowCommands, "Paleta de comandos", "ctrl-shift-p"),
     shortcut!(1, QuickSearch, "Buscar en el proyecto", "ctrl-k"),
     shortcut!(1, FindText, "Buscar en esta escena", "ctrl-f"),
     shortcut!(1, ReplaceText, "Buscar y reemplazar", "ctrl-h"),
@@ -186,6 +189,8 @@ fn migrate_new_keys(keys: &mut Arc<Keys>) {
                 | "Progress"
                 | "ShowComments"
                 | "NewComment"
+                | "ShowCommands"
+                | "GoToDocument"
         )
     }) {
         if keys.contains_key(entry.id) || !keys.values().any(|s| s == entry.default) {
@@ -522,6 +527,8 @@ mod tests {
             ("Outline".into(), "ctrl-4".into()),
             ("NewProject".into(), "ctrl-shift-m".into()),
             ("Save".into(), "ctrl-5".into()),
+            ("NewFolder".into(), "ctrl-p".into()),
+            ("OtherPane".into(), "ctrl-shift-p".into()),
             ("QuickSearch".into(), "ctrl-alt-b".into()),
             ("SaveCopy".into(), "shift-f3".into()),
         ]));

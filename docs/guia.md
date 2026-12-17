@@ -2,6 +2,14 @@
 
 Abre **La última marea** desde Inicio o pulsa **Ctrl+E**. Si ya tienes proyectos recientes, elige **Abrir ejemplo** junto a la lista. El ejemplo se guarda en tu equipo y conserva tus cambios. Puedes probar el flujo completo sin abrir tu propio manuscrito.
 
+## Encuentra comandos y documentos
+
+**Ctrl+Mayús+P** abre la **Paleta de comandos**. Puedes buscar por lo que quieres hacer. Prueba con *temporizador*, *exportar a Word* o *diccionario*. Las flechas **↑** y **↓** recorren los resultados. Pulsa **Intro** para abrir el elegido o **Esc** para volver al texto. Si cambiaste un atajo en **F1**, la paleta muestra tu combinación.
+
+**Ctrl+P** abre directamente **Documentos**. Escribe parte del título, el nombre de la carpeta o ambos. Los resultados incluyen documentos de Investigación y omiten la Papelera. En *La última marea*, busca *casa isla* para ir a *La casa azul* dentro de *Parte I · La isla*. Para buscar frases en el contenido usa **Ctrl+K**.
+
+![Acceso rápido con las vistas del proyecto y sus atajos](img/acceso-rapido.png)
+
 ## Cambia el orden de dos escenas
 
 1. Busca *El faro dormido* en el panel **Proyecto**. A la derecha, haz clic en **Sinopsis** o **Notas** para escribir en el **Inspector**. Si está oculto, pulsa F7.

@@ -77,6 +77,8 @@ actions!(
         SaveCopy,
         Compile,
         QuickSearch,
+        GoToDocument,
+        ShowCommands,
         FindText,
         ReplaceText,
         ReviewSpelling,
@@ -593,6 +595,8 @@ impl Render for Studio {
             .on_action(cx.listener(|s, _: &ToggleContinuous, w, cx| s.toggle_continuous(w, cx)))
             .on_action(cx.listener(|s, _: &OtherPane, w, cx| s.switch_pane(w, cx)))
             .on_action(cx.listener(|s, _: &QuickSearch, w, cx| s.find(Scope::Project, w, cx)))
+            .on_action(cx.listener(|s, _: &GoToDocument, w, cx| s.palette(true, w, cx)))
+            .on_action(cx.listener(|s, _: &ShowCommands, w, cx| s.palette(false, w, cx)))
             .on_action(cx.listener(|s, _: &FindText, w, cx| s.find(Scope::Scene, w, cx)))
             .on_action(cx.listener(|s, _: &ReplaceText, w, cx| s.find(Scope::Replace, w, cx)))
             .on_action(cx.listener(|s, _: &ReviewSpelling, w, cx| s.review_step(true, w, cx)))
