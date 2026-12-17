@@ -226,7 +226,7 @@ pub(super) fn show(
         let count = preview.versions[usize::from(titles)].len();
         let t = cx.theme();
         let muted = t.muted_foreground;
-        let selected = FORMATS.iter().find(|f|f.0==chosen).unwrap();
+        let selected = FORMATS.iter().find(|f| f.0 == chosen).unwrap();
         let formats = if narrow {
             let change = state.clone();
             let file = target.clone();
@@ -261,7 +261,7 @@ pub(super) fn show(
                 .when(!short, |v|v.child(div().text_sm().font_weight(FontWeight::MEDIUM).child("Autoría · opcional")))
                 .child(Input::new(&author).aria_label("Autoría")))
             .child(Checkbox::new("scene-titles").label("Incluir títulos de escena").checked(titles)
-                .on_change(move |v,w,cx| { check.update(cx,|c,_| c.scene_titles=*v); w.refresh(); }))
+                .on_change(move |v,w,cx| { check.update(cx,|c,_| c.scene_titles = *v); w.refresh(); }))
             .child(path_field("Guardar en", &target,false,&dir,&error,short))
             .child(div().text_size(tiny()).text_color(muted).truncate().child(format!("Carpeta · {}",dir.display())))
             .when(!dual && !short,|v|v.child(div().text_sm().child(format!("{} · {}",preview.title,word_label(preview.total)))));
@@ -292,7 +292,7 @@ pub(super) fn show(
                     let mut edition=config.read(cx).clone();
                     edition.author = byline.read(cx).value().trim().to_string();
                     let path=add_extension(file,extension(edition.format));
-                    let request=Request{operation:Operation::Compile,path,source:None,edition,story:None};
+                    let request = Request { operation: Operation::Compile, path, source: None, edition, story: None };
                     owner.update(cx,|s,cx|s.submit(request,w,cx)).map_err(|_|Failure::Disconnected)?
                 })();
                 if let Err(problem)=result {
