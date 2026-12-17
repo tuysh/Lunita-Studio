@@ -53,6 +53,7 @@ pub struct Workspace {
     daily_goal_revision: u64,
     day_revisions: BTreeMap<lunita_domain::Day, u64>,
     session_net: i64,
+    comments: BTreeMap<Id, u64>,
     profiles: BTreeMap<Id, u64>,
     vocabulary_revision: u64,
     spelling_revision: u64,
@@ -67,13 +68,11 @@ pub struct Workspace {
 impl Workspace {
     pub fn new(project: Project, active: Id, body: Document) -> Self {
         let mut buffers = BTreeMap::new();
-        buffers.insert(
-            active,
-            Buffer {
-                draft: Draft::new(body),
-                accessed: 0,
-            },
-        );
+        let mut draft = Draft::new(body);
+        if let Some(notes) = project.comments(active) {
+            draft.sync_comments(notes);
+        }
+        buffers.insert(active, Buffer { draft, accessed: 0 });
         Self {
             project,
             selected: active,
@@ -95,6 +94,7 @@ impl Workspace {
             daily_goal_revision: 0,
             day_revisions: BTreeMap::new(),
             session_net: 0,
+            comments: BTreeMap::new(),
             profiles: BTreeMap::new(),
             vocabulary_revision: 0,
             spelling_revision: 0,
@@ -290,6 +290,9 @@ impl Workspace {
     }
     fn cache(&mut self, id: Id, body: Document) {
         let mut draft = Draft::new(body);
+        if let Some(notes) = self.project.comments(id) {
+            draft.sync_comments(notes);
+        }
         if let Some(bookmark) = self.bookmarks.remove(&id) {
             draft.select(bookmark);
         }
@@ -399,6 +402,14 @@ impl Workspace {
                 }
             }
         }
+        let notes = draft.comments();
+        // Every saved annotated body carries its current anchors, even for edits
+        // after the last note. A legacy writer cannot supply these offsets.
+        let changed_comments = self
+            .project
+            .comments(id)
+            .is_some_and(|before| !notes.all().is_empty() || !notes.same_version(before))
+            .then(|| notes.clone());
         let new_words = draft.body().words();
         if new_words != words {
             self.sections.take();
@@ -408,6 +419,13 @@ impl Workspace {
             .expect("only project members are cached");
         self.touch(&[id]);
         self.bodies.insert(id, self.revision);
+        if let Some(comments) = changed_comments {
+            *self
+                .project
+                .comments_mut(id)
+                .expect("a cached comment belongs to its document") = comments;
+            self.comments.insert(id, self.revision);
+        }
         if new_words != words && self.project.root(id) == Some(Id::MANUSCRIPT) {
             let delta = (new_words as i64).saturating_sub(words as i64);
             let today = day();
@@ -416,6 +434,45 @@ impl Workspace {
             self.day_revisions.insert(today, self.revision);
         }
         true
+    }
+    pub fn comment(&mut self, id: Id, range: std::ops::Range<usize>, text: &str) -> Result<u64> {
+        let body = self.draft(id).ok_or(TreeError::Missing)?.body().clone();
+        self.change_notes(id, |notes| notes.add(&body, range, text))
+    }
+    pub fn edit_comment(&mut self, id: Id, key: u64, text: &str) -> Result<()> {
+        self.change_notes(id, |notes| notes.edit(key, text))
+    }
+    pub fn resolve_comment(&mut self, id: Id, key: u64, done: bool) -> Result<()> {
+        self.change_notes(id, |notes| notes.resolve(key, done))
+    }
+    pub fn remove_comment(&mut self, id: Id, key: u64) -> Result<()> {
+        self.change_notes(id, |notes| notes.remove(key))
+    }
+    pub fn attach_comment(
+        &mut self,
+        id: Id,
+        key: u64,
+        range: std::ops::Range<usize>,
+    ) -> Result<u64> {
+        let body = self.draft(id).ok_or(TreeError::Missing)?.body().clone();
+        self.change_notes(id, |notes| notes.attach(key, &body, range))
+    }
+    fn change_notes<T>(
+        &mut self,
+        id: Id,
+        f: impl FnOnce(
+            &mut lunita_domain::Comments,
+        ) -> std::result::Result<T, lunita_domain::CommentError>,
+    ) -> Result<T> {
+        self.ensure_editable(id)?;
+        let notes = self.project.comments_mut(id)?;
+        let result = f(notes)?;
+        if let Some(buffer) = self.buffers.get_mut(&id) {
+            buffer.draft.sync_comments(notes);
+        }
+        self.touch(&[]);
+        self.comments.insert(id, self.revision);
+        Ok(result)
     }
     pub fn metadata(&mut self, id: Id, f: impl FnOnce(&mut Details)) -> Result<()> {
         self.ensure_editable(id)?;
@@ -537,6 +594,7 @@ impl Workspace {
             self.pinned.remove(&id);
             self.dirty.remove(&id);
             self.profiles.remove(&id);
+            self.comments.remove(&id);
             self.bodies.remove(&id);
             self.snapshot_counts.remove(&id);
             self.dismissed.remove(&id);
@@ -652,6 +710,11 @@ impl Workspace {
     pub fn pending(&self) -> WriteBatch {
         WriteBatch {
             header: Header::new(&self.project, self.selected),
+            comments: self
+                .comments
+                .keys()
+                .filter_map(|&id| Some((id, self.project.comments(id)?.clone())))
+                .collect(),
             daily_goal: (self.daily_goal_revision > self.durable)
                 .then(|| self.project.progress().goal()),
             days: self
@@ -702,6 +765,7 @@ impl Workspace {
         self.durable = revision;
         self.dirty.retain(|_, rev| *rev > revision);
         self.profiles.retain(|_, rev| *rev > revision);
+        self.comments.retain(|_, rev| *rev > revision);
         self.day_revisions.retain(|_, rev| *rev > revision);
         self.bodies.retain(|_, rev| *rev > revision);
         self.removed.retain(|_, rev| *rev > revision);

@@ -135,6 +135,9 @@ impl Document {
         Ok(())
     }
 
+    pub(crate) fn same_text(&self, other: &Self) -> bool {
+        self.rope.is_instance(&other.rope) || self.rope == other.rope
+    }
     pub fn len(&self) -> usize {
         self.rope.len_chars()
     }

@@ -87,6 +87,29 @@ impl Splice {
             .then(|| self.map(range.start)..self.map(range.end))
     }
 
+    /// Insertion at either edge stays outside the passage. An exact
+    /// replacement keeps the comment. A wider deletion leaves it detached.
+    pub(crate) fn follow_range(self, range: Range<usize>) -> Option<Range<usize>> {
+        let cut = self.start + self.removed;
+        let end = self.start + self.inserted;
+        if cut <= range.start {
+            return Some(end + (range.start - cut)..end + (range.end - cut));
+        }
+        if self.start >= range.end {
+            return Some(range);
+        }
+        let from = if self.start < range.start {
+            end
+        } else {
+            range.start
+        };
+        let to = if cut > range.end {
+            self.start
+        } else {
+            end + (range.end - cut)
+        };
+        (from < to).then_some(from..to)
+    }
     pub fn map_selection(self, sel: Selection) -> Selection {
         Selection {
             anchor: self.map(sel.anchor),
@@ -99,6 +122,7 @@ impl Splice {
 struct Step {
     splice: Option<Splice>,
     before: State,
+    comments: crate::Comments,
     cost: usize,
 }
 
@@ -106,6 +130,7 @@ struct Step {
 #[derive(Default, Debug)]
 pub struct Draft {
     current: State,
+    comments: crate::Comments,
     undo: VecDeque<Step>,
     redo: Vec<Step>,
     cost: usize,
@@ -122,6 +147,15 @@ impl Draft {
                 ..Default::default()
             },
             ..Default::default()
+        }
+    }
+    pub fn comments(&self) -> &crate::Comments {
+        &self.comments
+    }
+    pub fn sync_comments(&mut self, comments: &crate::Comments) {
+        if !self.comments.same_version(comments) {
+            self.comments = comments.clone();
+            self.join_typing = false;
         }
     }
     pub fn body(&self) -> &Document {
@@ -185,13 +219,19 @@ impl Draft {
             step.cost += changed;
             self.cost += changed;
         } else {
-            let cost = changed + std::mem::size_of_val(self.body().spans());
+            let cost = changed
+                + std::mem::size_of_val(self.body().spans())
+                + self.comments.history_bytes();
             self.undo.push_back(Step {
                 before: self.current.clone(),
+                comments: self.comments.clone(),
                 splice,
                 cost,
             });
             self.cost += cost;
+        }
+        if let Some(delta) = splice {
+            self.comments.follow(delta);
         }
         self.join_typing = join;
         while self.undo.len() > 1 && (self.undo.len() > 200 || self.cost > 8 * 1024 * 1024) {
@@ -348,7 +388,12 @@ impl Draft {
     /// Accept a prepared replacement only against its original text and styles.
     /// Skip the undo step if the spelling was already exact.
     pub fn apply_replacement(&mut self, edit: Replacement) -> bool {
-        if !self.body().same_source(&edit.before) {
+        if edit
+            .tracked
+            .as_ref()
+            .is_some_and(|(before, _)| before != &self.comments)
+            || !self.body().same_source(&edit.before)
+        {
             return false;
         }
         if edit.changed {
@@ -356,6 +401,9 @@ impl Draft {
                 + (edit.after.byte(edit.replaced.start + edit.inserted)
                     - edit.after.byte(edit.replaced.start));
             self.checkpoint(cost, false, Some(Splice::new(edit.replaced, edit.inserted)));
+            if let Some((_, mapped)) = edit.tracked {
+                self.comments = mapped;
+            }
             self.current = State {
                 body: edit.after,
                 selected: Selection::caret(edit.caret),
@@ -366,11 +414,18 @@ impl Draft {
     }
 
     pub fn restore(&mut self, body: Document) {
+        let same_text = !self.comments.all().is_empty() && self.body().same_text(&body);
+        let comments = self.comments.clone();
         self.checkpoint(
             self.body().bytes() + body.bytes(),
             false,
             Some(Splice::new(0..self.body().len(), body.len())),
         );
+        if same_text {
+            self.comments = comments;
+        } else {
+            self.comments.detach();
+        }
         self.current = State {
             body,
             ..Default::default()
@@ -379,6 +434,11 @@ impl Draft {
 
     fn swap(&mut self, mut step: Step) -> Step {
         std::mem::swap(&mut self.current, &mut step.before);
+        if let Some(edit) = step.splice {
+            let current = self.comments.clone();
+            self.comments.restore_ranges(&step.comments, edit.inverse());
+            step.comments = current;
+        }
         step.splice = step.splice.map(Splice::inverse);
         self.last_splice = step.splice;
         self.revision += 1;

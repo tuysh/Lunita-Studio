@@ -11,6 +11,8 @@ pub type Result<T> = std::result::Result<T, Failure>;
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum Failure {
     #[error("{0}")]
+    Comment(#[from] lunita_domain::CommentError),
+    #[error("{0}")]
     Word(#[from] lunita_domain::WordError),
     #[error("{0}")]
     Tree(#[from] TreeError),
@@ -169,6 +171,7 @@ pub struct WriteBatch {
     pub vocabulary: Option<lunita_domain::Vocabulary>,
     /// Only changed research profiles. None detaches the profile, keeping the document.
     pub profiles: Vec<(Id, Option<lunita_domain::Profile>)>,
+    pub comments: Vec<(Id, lunita_domain::Comments)>,
     /// Absolute values make retries and save-as independent of the last commit.
     pub daily_goal: Option<u32>,
     pub days: Vec<(lunita_domain::Day, i64)>,

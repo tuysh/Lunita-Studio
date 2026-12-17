@@ -1,4 +1,6 @@
 //! Editing and manuscript rules. No GUI runtime, serialization or file system.
+mod comments;
+pub use comments::{Comment, CommentError, Comments};
 mod document;
 mod draft;
 mod find;

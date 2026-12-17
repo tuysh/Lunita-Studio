@@ -1,4 +1,5 @@
 mod atlas;
+mod comments;
 mod progress;
 use super::{disk, output, wire};
 use lunita_application::{
@@ -198,6 +199,7 @@ pub(crate) fn open(path: &Path, archive: PathBuf) -> Result<Opened> {
         }
     }
     atlas::load(&db, &mut project)?;
+    comments::load(&db, &mut project)?;
     progress::load(&db, project.progress_mut())?;
     let body = read_body(&db, active)?;
     // The covering index by_item lets SQLite count without reading version bodies.
@@ -407,6 +409,7 @@ fn write(db: &mut Connection, batch: &WriteBatch) -> Result<()> {
     for (id, doc) in &batch.bodies {
         write_body(&tx, *id, doc)?;
     }
+    comments::save(&tx, &batch.comments)?;
     for capture in &batch.captures {
         if capture.body.bytes() >= STREAM_AT {
             tx.execute(

@@ -47,6 +47,7 @@ pub struct Replacement {
     pub(crate) inserted: usize,
     pub(crate) caret: usize,
     pub(crate) changed: bool,
+    pub(crate) tracked: Option<(crate::Comments, crate::Comments)>,
 }
 
 impl Replacement {
@@ -58,7 +59,7 @@ impl Replacement {
 impl Document {
     pub(crate) fn same_source(&self, other: &Self) -> bool {
         // A planning view can load the same scene separately from disk.
-        (self.rope.is_instance(&other.rope) || self.rope == other.rope)
+        self.same_text(other)
             && (Arc::ptr_eq(&self.spans, &other.spans) || self.spans == other.spans)
     }
 }
@@ -237,6 +238,7 @@ impl Replacements {
             before,
             after: self.doc.clone(),
             caret: range.start + inserted,
+            tracked: None,
             replaced: range,
             inserted,
             changed,
@@ -244,11 +246,21 @@ impl Replacements {
     }
 
     pub fn replace_all(&mut self, text: &str) -> Result<Replacement, ReplaceError> {
+        self.replace_with_comments(text, None)
+    }
+    pub fn replace_with_comments(
+        &mut self,
+        text: &str,
+        comments: Option<&crate::Comments>,
+    ) -> Result<Replacement, ReplaceError> {
         let first = self.page.first().ok_or(ReplaceError::Missing)?.range.start;
         if self.remaining == 1 {
             return self.replace_one(0, text);
         }
         self.validate(text, self.remaining)?;
+        let mut tracked = comments
+            .filter(|set| !set.all().is_empty())
+            .map(|notes| (notes.clone(), crate::comments::Projection::new(notes)));
         let mut output = Assembly::default();
         let mut last = 0;
         let mut caret = None;
@@ -271,9 +283,14 @@ impl Replacements {
             output.keep(&self.doc, last..area.start, &mut chars);
             last = area.end;
             // An identical spelling must not flatten mixed styles.
-            if !self.doc.spans.is_empty() && self.doc.rope.slice(area.clone()) == text.as_ref() {
+            if (!self.doc.spans.is_empty() || tracked.is_some())
+                && self.doc.rope.slice(area.clone()) == text.as_ref()
+            {
                 output.keep(&self.doc, area, &mut chars);
                 continue;
+            }
+            if let Some((_, projection)) = &mut tracked {
+                projection.replace(area.clone(), output.len..output.len + width);
             }
             let style = self.doc.style_at(area.start);
             push(&mut output.spans, output.len..output.len + width, style);
@@ -285,6 +302,8 @@ impl Replacements {
         output.keep(&self.doc, last..self.doc.len(), &mut chars);
         let after = output.finish();
         let changed = !self.doc.same_source(&after);
+        let tracked = tracked
+            .map(|(notes, projection)| (notes, projection.finish(self.doc.len(), after.len())));
         let before = std::mem::replace(&mut self.doc, after.clone());
         self.remaining = 0;
         self.page.clear();
@@ -293,6 +312,7 @@ impl Replacements {
             before,
             after,
             replaced: first..last,
+            tracked,
             inserted,
             caret: caret.unwrap(),
             changed,

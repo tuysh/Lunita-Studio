@@ -252,10 +252,11 @@ impl Finder {
         if all {
             self.replacing = true;
             let amount = next.pass.remaining();
+            let notes = self.book.read(cx).project().comments(next.id).cloned();
             self.task = Some(cx.spawn_in(w, async move |this, cx| {
                 let (next, result) = cx
                     .background_spawn(async move {
-                        let result = next.pass.replace_all(&text);
+                        let result = next.pass.replace_with_comments(&text, notes.as_ref());
                         (next, result)
                     })
                     .await;

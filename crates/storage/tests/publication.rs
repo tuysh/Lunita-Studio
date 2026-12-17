@@ -55,6 +55,8 @@ fn all_publishers_obey_the_preview_and_keep_working_titles_and_notes_private() {
     w.edit(opened.active, |d| {
         d.insert("La víspera de la tormenta 🌙.", false)
     });
+    w.comment(opened.active, 0..10, "COMENTARIO-PRIVADO")
+        .unwrap();
     let section = w
         .add(Id::MANUSCRIPT, Kind::Folder, "Parte <segunda>")
         .unwrap();
@@ -89,6 +91,7 @@ fn all_publishers_obey_the_preview_and_keep_working_titles_and_notes_private() {
         for private in [
             "TITULO-PRIVADO",
             "NOTAS-PRIVADAS",
+            "COMENTARIO-PRIVADO",
             "EXCLUIR",
             "PAPELERA",
             "INVESTIGACION",

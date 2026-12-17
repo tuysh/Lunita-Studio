@@ -176,6 +176,7 @@ pub struct Project {
     vocabulary: crate::Vocabulary,
     pub(crate) atlas: crate::atlas::Atlas,
     progress: crate::Progress,
+    comments: BTreeMap<Id, crate::Comments>,
 }
 
 const MAX_DEPTH: usize = 64;
@@ -252,9 +253,19 @@ impl Project {
             vocabulary: crate::Vocabulary::default(),
             atlas: crate::atlas::Atlas::default(),
             progress: crate::Progress::default(),
+            comments: BTreeMap::new(),
         };
         project.recount();
         Ok(project)
+    }
+    pub fn comments(&self, id: Id) -> Option<&crate::Comments> {
+        self.comments.get(&id)
+    }
+    pub fn comments_mut(&mut self, id: Id) -> Result<&mut crate::Comments> {
+        if self.node(id).is_none() {
+            return Err(TreeError::Missing);
+        }
+        Ok(self.comments.entry(id).or_default())
     }
     pub fn progress(&self) -> &crate::Progress {
         &self.progress
@@ -565,6 +576,7 @@ impl Project {
             .remove(location.index);
         self.atlas.purge(&removed);
         for id in &removed {
+            self.comments.remove(id);
             self.nodes.remove(id);
         }
         Ok(removed)
@@ -576,6 +588,7 @@ impl Project {
         self.nodes.get_mut(&Id::TRASH).unwrap().children.clear();
         self.atlas.purge(&removed);
         for id in &removed {
+            self.comments.remove(id);
             self.nodes.remove(id);
         }
         removed

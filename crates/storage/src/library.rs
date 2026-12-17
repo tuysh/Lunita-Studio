@@ -72,6 +72,10 @@ pub(crate) fn initial(
         recovered_trash: None,
         vocabulary: None,
         days: p.progress().days().collect(),
+        comments: p
+            .nodes()
+            .filter_map(|n| Some((n.id, p.comments(n.id)?.clone())))
+            .collect(),
         daily_goal: (p.progress().goal() != 0).then(|| p.progress().goal()),
         profiles: p
             .profiles()
