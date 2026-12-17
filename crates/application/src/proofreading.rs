@@ -107,7 +107,21 @@ impl Proofreader {
     }
 
     pub fn suggestions(&self, word: &str) -> Vec<String> {
-        self.language.suggestions(&normalized(word))
+        let word = normalized(word);
+        if self.excluded(&word) {
+            return Vec::new();
+        }
+        let mut suggestions = self.language.suggestions(&word);
+        let mut position =
+            usize::from(self.language.automatic(&word).is_some() && !suggestions.is_empty());
+        for name in self.vocabulary.similar(&word).take(2) {
+            if !suggestions.iter().any(|s| s == name) {
+                suggestions.insert(position, name.to_owned());
+                position += 1;
+            }
+        }
+        suggestions.truncate(5);
+        suggestions
     }
 
     /// Each word is owned by the block containing its first letter.
@@ -122,6 +136,17 @@ impl Proofreader {
             start = limit;
         }
         findings
+    }
+
+    /// Include the word touching the caret even when review starts mid-word.
+    /// This bounded query also works before the first viewport scan completes.
+    pub fn at(&self, doc: &Document, at: usize) -> Option<Issue> {
+        if at > doc.len() {
+            return None;
+        }
+        self.issues(doc, at.saturating_sub(CONTEXT / 2)..at + 1)
+            .into_iter()
+            .find(|issue| at <= issue.range.end)
     }
 
     /// Search forwards or backwards from a scalar offset, wrapping once.

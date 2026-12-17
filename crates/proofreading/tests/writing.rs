@@ -108,6 +108,9 @@ fn next_and_previous_wrap_and_handle_repeats_urls_and_accents_at_block_edges() {
     assert_eq!(words(&reader, &doc), ["cancion", "hola", "cafe"]);
     for i in 0..all.len() {
         let issue = &all[i];
+        for at in issue.range.start..=issue.range.end {
+            assert_eq!(reader.at(&doc, at).as_ref(), Some(issue));
+        }
         let next = &all[(i + 1) % all.len()];
         let prev = &all[(i + all.len() - 1) % all.len()];
         assert_eq!(
@@ -135,4 +138,31 @@ fn very_long_tokens_do_not_turn_into_invented_words_at_the_viewport_edge() {
     assert_eq!(words(&reader, &doc), ["qeu"]);
     assert!(reader.automatic(&doc, 60_000).is_none());
     assert_eq!(reader.automatic(&doc, doc.len()).unwrap().1, "que");
+}
+
+#[test]
+fn the_names_of_the_story_are_suggestions_only_for_this_project() {
+    let mut first = story();
+    first.learn_word("Atherlyon").unwrap();
+    first.ignore_word("Nirevelia").unwrap();
+    let reader = first.proofreader(&ES);
+    for typo in ["Atherlyno", "Atherlyonn", "Atherlion", "Aterlyon"] {
+        let doc = Document::from(typo);
+        assert_eq!(reader.suggestions(typo)[0], "Atherlyon");
+        assert!(reader.automatic(&doc, doc.len()).is_none());
+    }
+    assert!(reader.suggestions("atherlyon").is_empty());
+    assert!(
+        !reader
+            .suggestions("Nirevelya")
+            .iter()
+            .any(|s| s == "Nirevelia")
+    );
+    assert!(
+        !story()
+            .proofreader(&ES)
+            .suggestions("Aterlyon")
+            .iter()
+            .any(|s| s == "Atherlyon")
+    );
 }

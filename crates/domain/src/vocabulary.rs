@@ -35,6 +35,17 @@ impl Vocabulary {
         self.0.values().map(String::as_str)
     }
 
+    /// A misspelt name should still be recognizable to the author. Only
+    /// consult the story's spelling for explicit suggestions, never for
+    /// automatic edits. Short strings produce too many false matches.
+    pub fn similar(&self, word: &str) -> impl Iterator<Item = &str> {
+        let key = normalized(word).to_lowercase();
+        let long_enough = key.chars().take(4).count() == 4;
+        self.0.iter().filter_map(move |(candidate, original)| {
+            (long_enough && single_edit(&key, candidate)).then_some(original.as_str())
+        })
+    }
+
     pub fn learn(&mut self, word: &str) -> Result<bool, WordError> {
         let word = word.trim();
         if word.is_empty() || word.len() > MAX_LETTERS * 4 {
@@ -62,9 +73,64 @@ impl Vocabulary {
     }
 }
 
+// Exactly one substitution, insertion, deletion or swap of two neighbours.
+// Stop at the first difference and compare suffixes without allocating.
+fn single_edit(a: &str, b: &str) -> bool {
+    let (mut left, mut right) = (a.chars(), b.chars());
+    loop {
+        let (x, y) = (left.next(), right.next());
+        match (x, y) {
+            (None, None) => return false,
+            (Some(x), Some(y)) if x == y => continue,
+            (None, _) => return right.as_str().is_empty(),
+            (_, None) => return left.as_str().is_empty(),
+            (Some(x), Some(y)) => {
+                let (l, r) = (left.as_str(), right.as_str());
+                return l == r
+                    || l.strip_prefix(y) == Some(r)
+                    || r.strip_prefix(x) == Some(l)
+                    || (left.next() == Some(y)
+                        && right.next() == Some(x)
+                        && left.as_str() == right.as_str());
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_single_edit_in_a_name_offers_its_original_spelling() {
+        let mut words = Vocabulary::default();
+        words.learn("Atherlyón").unwrap();
+        for typo in [
+            "atherlyon",
+            "Atherlyó",
+            "Ahterlyón",
+            "Atherlyónn",
+            "Atherlyóñ",
+            "therlyón",
+            "Atherlyózn",
+        ] {
+            assert_eq!(
+                words.similar(typo).collect::<Vec<_>>(),
+                ["Atherlyón"],
+                "{typo}"
+            );
+        }
+        for other in [
+            "atherlyón",
+            "AtherliOn",
+            "aTHerlyo\u{301}n",
+            "Ath",
+            "Atherly",
+            "atherrlyon",
+        ] {
+            assert_eq!(words.similar(other).next(), None, "{other}");
+        }
+    }
+
     #[test]
     fn words_keep_accents_and_spelling_without_changing_a_snapshot() {
         let mut words = Vocabulary::default();
