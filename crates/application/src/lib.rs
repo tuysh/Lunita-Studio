@@ -1,6 +1,8 @@
 //! Input use cases and output ports. There is no GPUI or SQLite dependency here.
 mod autosave;
+mod backups;
 pub use autosave::Autosave;
+pub use backups::{AUTOMATIC_LIMIT, Backup, BackupKind, BackupSchedule, Catalog};
 mod plain;
 pub use plain::normalize_newlines;
 mod ports;

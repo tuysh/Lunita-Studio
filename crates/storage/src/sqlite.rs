@@ -7,7 +7,7 @@ use rusqlite::{Connection, OpenFlags, config::DbConfig, params};
 use std::{
     fs::{File, OpenOptions},
     io::{BufWriter, Write},
-    path::Path,
+    path::{Path, PathBuf},
     time::Duration,
 };
 use tempfile::NamedTempFile;
@@ -18,6 +18,8 @@ const VERSION: i32 = 1;
 
 pub(crate) struct FileStore {
     db: Connection,
+    source: PathBuf,
+    archive: PathBuf,
     // Held until SQLite closes. The lock is advisory and never creates a sidecar.
     _lock: File,
 }
@@ -154,7 +156,7 @@ fn create_using(path: &Path, fill: impl FnOnce(&mut Connection) -> Result<()>) -
     publish(temp, path)
 }
 
-pub(crate) fn open(path: &Path) -> Result<Opened> {
+pub(crate) fn open(path: &Path, archive: PathBuf) -> Result<Opened> {
     let path = path.canonicalize().map_err(disk)?;
     let file = OpenOptions::new()
         .read(true)
@@ -206,11 +208,16 @@ pub(crate) fn open(path: &Path) -> Result<Opened> {
     Ok(Opened {
         import_report: None,
         snapshot_counts,
-        path,
+        path: path.clone(),
         project,
         active,
         body,
-        repository: Box::new(FileStore { db, _lock: file }),
+        repository: Box::new(FileStore {
+            db,
+            source: path,
+            archive,
+            _lock: file,
+        }),
     })
 }
 
@@ -418,6 +425,36 @@ fn write(db: &mut Connection, batch: &WriteBatch) -> Result<()> {
     tx.commit().map_err(write_error)
 }
 
+/// Both a rescue copy and a rotating checkpoint use SQLite's snapshot API.
+/// A failed or busy source never leaves a partial destination behind.
+pub(crate) fn duplicate(
+    source: &Connection,
+    path: &Path,
+    pending: Option<&WriteBatch>,
+) -> Result<()> {
+    let mut dst = connection(path, true)?;
+    {
+        use rusqlite::backup::{Backup, StepResult};
+        // run_to_completion retries an exclusive lock forever. Return to
+        // the writer after SQLite's busy timeout so they can retry.
+        let backup = Backup::new(source, &mut dst).map_err(write_error)?;
+        loop {
+            match backup.step(256).map_err(write_error)? {
+                StepResult::Done => break,
+                StepResult::More => continue,
+                _ => return Err(busy()),
+            }
+        }
+    }
+    configure(&dst)?;
+    if let Some(batch) = pending {
+        write(&mut dst, batch)?;
+    }
+    verify(&dst)?;
+    read_tree(&dst)?;
+    Ok(())
+}
+
 impl Repository for FileStore {
     fn load(&self, id: Id) -> Result<Document> {
         read_body(&self.db, id)
@@ -427,28 +464,11 @@ impl Repository for FileStore {
     }
     fn copy(&self, destination: &Path, pending: &WriteBatch) -> Result<()> {
         let temp = temporary(destination)?;
-        {
-            let mut dst = connection(temp.path(), true)?;
-            {
-                use rusqlite::backup::{Backup, StepResult};
-                // run_to_completion retries an exclusive lock forever. Return to
-                // the writer after SQLite's busy timeout so they can retry or
-                // close the blocker. Never publish a partial backup.
-                let backup = Backup::new(&self.db, &mut dst).map_err(write_error)?;
-                loop {
-                    match backup.step(256).map_err(write_error)? {
-                        StepResult::Done => break,
-                        StepResult::More => continue,
-                        _ => return Err(busy()),
-                    }
-                }
-            }
-            configure(&dst)?;
-            write(&mut dst, pending)?;
-            verify(&dst)?;
-            read_tree(&dst)?;
-        }
+        duplicate(&self.db, temp.path(), Some(pending))?;
         publish(temp, destination)
+    }
+    fn backup(&self, kind: lunita_application::BackupKind) -> Result<lunita_application::Backup> {
+        super::backups::create(&self.db, &self.source, &self.archive, kind)
     }
     fn versions(&self, id: Id) -> Result<Vec<Snapshot>> {
         let mut stmt = self

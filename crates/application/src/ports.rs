@@ -1,3 +1,4 @@
+use crate::{Backup, BackupKind, Catalog};
 use lunita_domain::{Document, Id, Node, Project, Query, Selection, TreeError};
 use std::{
     collections::BTreeMap,
@@ -67,6 +68,7 @@ pub struct Preferences {
     pub typewriter: bool,
     pub spelling: bool,
     pub autocorrect: bool,
+    pub backups: bool,
     pub binder: bool,
     pub inspector: bool,
     pub left_width: f32,
@@ -88,6 +90,7 @@ impl Default for Preferences {
             typewriter: false,
             spelling: true,
             autocorrect: false,
+            backups: true,
             binder: true,
             inspector: true,
             left_width: 16.5,
@@ -201,6 +204,8 @@ pub trait Repository: Send + 'static {
     fn load(&self, id: Id) -> Result<Document>;
     fn save(&mut self, batch: &WriteBatch) -> Result<()>;
     fn copy(&self, destination: &Path, pending: &WriteBatch) -> Result<()>;
+    /// Single-writer queue guarantees the archive contains a committed revision.
+    fn backup(&self, kind: BackupKind) -> Result<Backup>;
     fn versions(&self, id: Id) -> Result<Vec<Snapshot>>;
     fn version(&self, id: Id, version: u64) -> Result<Document>;
     fn export(&self, destination: &Path, format: Output) -> Result<()> {
@@ -248,6 +253,10 @@ pub trait Library: Send + Sync + 'static {
     fn preferences(&self) -> Result<Preferences>;
     fn save_preferences(&self, value: &Preferences) -> Result<()>;
     fn default_dir(&self) -> PathBuf;
+    fn backup_dir(&self) -> PathBuf;
+    fn backups(&self, source: Option<&Path>) -> Result<Catalog>;
+    fn recover(&self, key: &str, destination: &Path) -> Result<()>;
+    fn delete_backup(&self, key: &str) -> Result<()>;
     /// Optional metadata for the welcome screen. Never open or lock a story here.
     fn modified(&self, path: &Path) -> Option<std::time::SystemTime>;
     fn open(&self, path: &Path) -> Result<Opened>;

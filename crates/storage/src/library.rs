@@ -103,6 +103,8 @@ struct Settings {
     spelling: Option<bool>,
     #[serde(default)]
     autocorrect: bool,
+    #[serde(default)]
+    backups: Option<bool>,
     binder: bool,
     inspector: bool,
     left_width: f32,
@@ -113,6 +115,18 @@ struct Settings {
 impl Library for LocalLibrary {
     fn default_dir(&self) -> PathBuf {
         self.documents.clone()
+    }
+    fn backup_dir(&self) -> PathBuf {
+        self.data.join("copias")
+    }
+    fn backups(&self, source: Option<&Path>) -> Result<lunita_application::Catalog> {
+        super::backups::list(&self.backup_dir(), source)
+    }
+    fn recover(&self, key: &str, destination: &Path) -> Result<()> {
+        super::backups::recover(&self.backup_dir(), key, destination)
+    }
+    fn delete_backup(&self, key: &str) -> Result<()> {
+        super::backups::remove(&self.backup_dir(), key)
     }
     fn modified(&self, path: &Path) -> Option<std::time::SystemTime> {
         let metadata = fs::metadata(path).ok()?;
@@ -162,6 +176,7 @@ impl Library for LocalLibrary {
             value.typewriter = settings.typewriter;
             value.spelling = settings.spelling.unwrap_or(value.spelling);
             value.autocorrect = settings.autocorrect;
+            value.backups = settings.backups.unwrap_or(value.backups);
             value.binder = settings.binder;
             value.inspector = settings.inspector;
             value.left_width = settings.left_width.clamp(13., 24.);
@@ -200,6 +215,7 @@ impl Library for LocalLibrary {
             typewriter: p.typewriter,
             spelling: Some(p.spelling),
             autocorrect: p.autocorrect,
+            backups: Some(p.backups),
             binder: p.binder,
             inspector: p.inspector,
             left_width: p.left_width,
@@ -222,7 +238,7 @@ impl Library for LocalLibrary {
         self.open(path)
     }
     fn open(&self, path: &Path) -> Result<Opened> {
-        sqlite::open(path)
+        sqlite::open(path, self.backup_dir())
     }
     fn example(&self) -> Result<Opened> {
         fs::create_dir_all(&self.data).map_err(disk)?;
