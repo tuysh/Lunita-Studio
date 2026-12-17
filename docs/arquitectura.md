@@ -6,9 +6,12 @@ Lunita usa una arquitectura hexagonal. La lógica de escritura conoce documentos
 flowchart LR
     App["lunita-studio"] --> UI["lunita-ui · GPUI"]
     App --> Disk["lunita-storage · SQLite"]
+    App --> Es["lunita-proofreading · Spanish"]
     UI --> Cases["lunita-application · Workspace"]
     Cases --> Domain["lunita-domain · Draft y Project"]
     Cases --> Ports["Library y Repository"]
+    Cases --> Spell["Speller"]
+    Es -. implementa .-> Spell
     Disk -. implementa .-> Ports
     Disk --> Domain
 ```
@@ -19,6 +22,7 @@ flowchart LR
 | Aplicación | [workspace.rs](../crates/application/src/workspace.rs), [ports.rs](../crates/application/src/ports.rs) | Selección, caché, revisiones y contratos de E/S |
 | Entrada | [Desktop](../crates/ui/src/lib.rs), [Studio](../crates/ui/src/studio/mod.rs), [Editor](../crates/ui/src/editor/mod.rs) | Inicio, navegación, comandos, accesibilidad y pintura |
 | Salida | [LocalLibrary](../crates/storage/src/library.rs), [FileStore](../crates/storage/src/sqlite.rs) | Archivos, preferencias, conversión y formato [`.lun`](formato-lun.md) |
+| Salida | [Spanish](../crates/proofreading/src/lib.rs) | Diccionario en español, sugerencias y autocorrección local |
 | Composición | [main.rs](../crates/app/src/main.rs) | Arranque, adaptación al sistema operativo y cierre |
 
 ## De una pulsación al archivo
@@ -55,6 +59,15 @@ El presupuesto actual de caché es de **8 MiB estimados o 64 documentos**. Se ex
 El historial de edición se conserva mientras el borrador permanece en la caché. Se limita a 200 pasos y unos 8 MiB por borrador, con al menos el último paso, aunque sea un pegado mayor. Las instantáneas nombradas sí se conservan al cerrar el archivo.
 
 En modo dividido los paneles usan el mismo documento y mantienen selecciones independientes. Los cambios de longitud remapean las posiciones del otro panel. En escritura continua se colocan escenas contiguas en el mismo lienzo. Cada escena mantiene su identidad y su propio historial.
+
+## Revisión ortográfica
+
+- La aplicación define el puerto `Speller`. [Spanish](../crates/proofreading/src/lib.rs) incorpora Spellbook y el [léxico panhispánico RLA-ES](../crates/proofreading/assets/ORIGEN.md). El ejecutable pasa una única instancia compartida a los editores. La primera consulta de ortografía construye el diccionario fuera del hilo de interfaz. La autocorrección al escribir consulta una tabla pequeña de sustituciones comprobadas por las pruebas del adaptador.
+- [Proofreader](../crates/application/src/proofreading.rs) opera sobre una versión inmutable de una escena. Lee bloques de 8 192 caracteres con hasta 256 de contexto en cada extremo. El bloque que contiene el comienzo de cada palabra es responsable de ella. La normalización Unicode se aplica a la consulta y las posiciones siguen refiriéndose al original.
+- El [subrayado](../crates/ui/src/editor/spelling.rs) espera 220 ms de pausa y se limita a las zonas visibles. Sus marcas son efímeras. Un cambio descarta el trabajo anterior y desplaza los avisos intactos. Las respuestas tardías se validan contra el documento, la revisión del texto y el vocabulario antes de pintar o aplicar un cambio.
+- La [ruta de revisión](../crates/application/src/review.rs) contiene identificadores e intervalos en orden de lectura. El [panel](../crates/ui/src/studio/proofreading/scan.rs) consulta primero los borradores abiertos, incluidos los cambios pendientes. Solicita una escena a la vez al repositorio, se detiene al encontrar un aviso y reutiliza el texto para abrirla. Al cancelar se comprueba una señal entre bloques. Un error de lectura ofrece reintentar.
+- `Draft::correct` comprueba el fragmento esperado, conserva el formato y añade un paso propio al historial. Mientras el panel está abierto, el último borrador corregido queda protegido de la expulsión de caché para permitir deshacer desde otra escena.
+- [Vocabulary](../crates/domain/src/vocabulary.rs) conserva los nombres aprendidos en el proyecto. Las omisiones de sesión viven en `Workspace` y se ajustan al editar. Las preferencias de subrayado y autocorrección pertenecen al dispositivo.
 
 ## Estructura y recuentos
 

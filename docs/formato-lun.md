@@ -31,6 +31,12 @@ Las marcas son ternas `[inicio, fin, bits]` ordenadas y sin solapamientos. Se cu
 
 Los metadatos indican si el nodo es carpeta, su título, sinopsis, notas, etiqueta y estado (0 idea, 1 borrador, 2 en revisión, 3 finalizado). Incluyen su meta, la opción de compilar, los recuentos y la ubicación anterior cuando se mueve a la papelera.
 
+## Diccionario de la historia
+
+Desde 1.2.0, la tabla opcional `vocabulary(word TEXT PRIMARY KEY)` guarda hasta 10 000 palabras de 64 letras cada una. Se conserva la grafía en Unicode NFC. La búsqueda de duplicados distingue los acentos y admite diferencias de mayúsculas. [El adaptador SQLite](../crates/storage/src/sqlite.rs) crea la tabla al guardar el primer cambio del diccionario. Un archivo sin esta tabla abre con un vocabulario vacío, con la misma versión de formato.
+
+**Guardar una copia** incluye el vocabulario, también si hay cambios pendientes. Las omisiones temporales, los subrayados de ortografía y las sugerencias quedan fuera del archivo y del texto exportado.
+
 ## Papelera y recuperación
 
 Desde la versión 1.1.1, la interfaz muestra la raíz 3 como lista y protege la edición de todos sus descendientes. Los elementos conservan su cuerpo, metadatos y versiones hasta que se confirme su eliminación. Vaciar la papelera quita los descendientes en una transacción. El nodo 3 se conserva. No hay caducidad.
