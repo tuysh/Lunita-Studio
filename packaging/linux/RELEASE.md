@@ -1,15 +1,23 @@
-Lunita Studio 1.2.0 añade revisión ortográfica en español para Linux. Funciona en el equipo con Spellbook y el diccionario panhispánico RLA-ES. Puedes abrir los proyectos `.lun` de las versiones 1.0.0, 1.1.0 y 1.1.1.
+**Lunita Studio 1.2.0** reúne planificación, escritura y revisión en un proyecto local `.lun`. Puedes probar todas las novedades con *La última marea* desde Inicio con **Ctrl+E**. El corrector funciona en español sin conexión.
 
-### Revisa una escena o el libro entero
+### Organiza y escribe
 
-- **Revisar** o **F3** abre Ortografía. El menú **Esta escena** permite recorrer **Todo el manuscrito** siguiendo el árbol. La revisión incluye la prosa de las carpetas y deja fuera Investigación y Papelera.
-- Un subrayado ondulado indica una posible falta. Una línea violeta señala una repetición. Usa el clic derecho o **Mayús+F10** para ver opciones. Puedes omitir una aparición y conservar las repeticiones intencionadas.
-- **Añadir al diccionario** guarda los nombres propios en el archivo de esa historia. Si escribes una variante por error, Lunita puede sugerir la grafía guardada. El diccionario permite buscar, quitar y recuperar términos.
-- **Autocorregir al escribir** es opcional. Se aplica al terminar una palabra con espacio o Intro. **Ctrl+Z** revierte el cambio. El texto pegado se revisa sin sustituirlo automáticamente.
+- En el **Atlas** (**Ctrl+4**) conecta personajes, lugares y tramas con las escenas en que aparecen. El [mapa de escenas](https://github.com/tuysh/Lunita-Studio/blob/v1.2.0/docs/img/mapa-escenas.png) permite revisar esas relaciones y editarlas sin abrir cada capítulo.
+- **Progreso** (**Ctrl+5**) muestra una meta diaria opcional, el saldo semanal y la racha de escritura. Inicia una sesión de 1 a 180 minutos y ponla en pausa cuando quieras.
+- Abre una escena por título o carpeta con **Ctrl+P**. Con **Ctrl+Mayús+P** puedes buscar una función con palabras como *temporizador*, *diccionario* o *exportar*.
 
-El corrector es ortográfico. Palabras válidas como «vaya» y «valla» pueden exigir una lectura de la frase. El manuscrito permanece en tu equipo.
+### Revisa sin perder tu voz
 
-[Guía de revisión](https://github.com/tuysh/Lunita-Studio/blob/main/docs/guia.md#ortografía-y-autocorrección) · [Motor y diccionario](https://github.com/tuysh/Lunita-Studio/blob/main/crates/proofreading/assets/ORIGEN.md)
+- **F3** recorre las posibles faltas y repeticiones de una escena o del manuscrito. Puedes pedir sugerencias con clic derecho o **Mayús+F10**, omitir una aparición o guardar un nombre en el diccionario de tu historia.
+- **Autocorregir al escribir** es opcional. Corrige erratas frecuentes al pulsar espacio o Intro. **Ctrl+Z** revierte la sustitución y los pegados se mantienen intactos. [Spellbook y RLA-ES](https://github.com/tuysh/Lunita-Studio/blob/v1.2.0/crates/proofreading/assets/ORIGEN.md) proporcionan el corrector ortográfico. Una palabra válida en un contexto equivocado puede pasar inadvertida.
+- Selecciona una frase y pulsa **Ctrl+Alt+M** para dejar un [comentario](https://github.com/tuysh/Lunita-Studio/blob/v1.2.0/docs/img/comentarios.png). Con **Ctrl+Mayús+M** puedes buscarlo, volver al pasaje, resolverlo o vincularlo de nuevo. Los comentarios son privados al compilar.
+
+### Comparte y protege el manuscrito
+
+- **Ctrl+Mayús+O** importa DOCX, TXT, RTF, OpenWriting o una carpeta de Scrivener desde su archivo `.scrivx`. Revisa el resultado y guarda el original. La importación de Scrivener es parcial y experimental. La conversión de Word preserva texto, títulos y formato básico y deja fuera objetos, diseño de página y comentarios.
+- **Ctrl+Mayús+E** permite revisar el índice y el recuento, firmar el libro, incluir u ocultar títulos de escena y generar **DOCX, EPUB 3, HTML, Markdown o texto**. La maquetación de portadas, páginas y PDF queda para una etapa posterior.
+- **Ctrl+Alt+B** abre las copias de seguridad desde Inicio o el editor. Con la opción automática activa, Lunita guarda una copia si hubo cambios cada 15 minutos y al dejar la historia. Conserva las diez últimas por ruta y todas las manuales. La recuperación crea otro archivo.
+- Al vaciar la Papelera verás también los comentarios y vínculos del Atlas que se eliminarán. Los archivos `.lun` y sus copias incluyen los textos privados y se guardan sin cifrar. Conserva una copia independiente en otro dispositivo.
 
 ### Descargas para Linux x86-64
 
@@ -17,16 +25,14 @@ Elige un paquete. Los tres contienen el mismo ejecutable.
 
 | Formato | Instalación o uso |
 | --- | --- |
-| AppImage | Dale permiso de ejecución y ábrelo. Si FUSE no está disponible, ejecútalo con `--appimage-extract-and-run`. |
-| DEB | En Ubuntu o Debian, abre el archivo en el instalador de software o ejecuta `sudo apt install ./lunita-studio_1.2.0_amd64.deb`. |
+| AppImage | Dale permiso de ejecución y ábrelo. Si falta FUSE, ejecútalo con `--appimage-extract-and-run`. |
+| DEB | En Ubuntu o Debian, usa el instalador de software o ejecuta `sudo apt install ./lunita-studio_1.2.0_amd64.deb`. |
 | RPM | En Fedora y distribuciones compatibles, ejecuta `sudo dnf install ./lunita-studio-1.2.0-1.x86_64.rpm`. |
 
-Se necesita una sesión X11 o Wayland, glibc 2.35 o posterior y un controlador Vulkan u OpenGL compatible. Si la ventana aparece en negro, elige **Abrir con OpenGL** en el menú contextual del lanzador o añade `--opengl` al comando de inicio.
+Necesitas X11 o Wayland, glibc 2.35 o posterior y un controlador Vulkan u OpenGL compatible. Si la ventana aparece en negro, elige **Abrir con OpenGL** en el menú contextual del lanzador o añade `--opengl` al comando de inicio.
 
-Para comprobar tu descarga, guarda también `SHA256SUMS` en la misma carpeta y ejecuta `sha256sum --ignore-missing --check SHA256SUMS`.
+Para comprobar la descarga, guarda también `SHA256SUMS` en la misma carpeta y ejecuta `sha256sum --ignore-missing --check SHA256SUMS`.
 
-### Antes de importar
+**Al actualizar** puedes abrir directamente los proyectos de las versiones 1.0.0, 1.1.0 y 1.1.1. Para conservar la posición de los comentarios, edita los documentos anotados con Lunita 1.2.0 o posterior.
 
-Conserva una copia independiente. La importación de Scrivener es parcial y experimental. Usa el archivo `.scrivx` dentro de su carpeta y revisa el resultado. Los adjuntos permanecen en el original. También puedes importar TXT, RTF y proyectos de OpenWriting. Consulta los [formatos y límites](https://github.com/tuysh/Lunita-Studio/blob/main/docs/formato-lun.md).
-
-La compilación reúne el manuscrito en texto, Markdown o HTML. El diseño de portadas y páginas y la personalización de PDF quedan pendientes.
+[Guía con capturas](https://github.com/tuysh/Lunita-Studio/blob/v1.2.0/docs/guia.md) · [Mediciones de rendimiento](https://github.com/tuysh/Lunita-Studio/blob/v1.2.0/docs/mediciones.md) · [Formatos y límites](https://github.com/tuysh/Lunita-Studio/blob/v1.2.0/docs/formato-lun.md)

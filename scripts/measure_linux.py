@@ -228,6 +228,80 @@ def proofreading(display, path):
                 paste_unchanged=True, autocorrect=True, repetition=True)
 
 
+def editorial_workflow(display, path):
+    """Keep private data in the project and its backup, never in the published book."""
+    from xml.etree import ElementTree
+    from zipfile import ZipFile
+
+    def key(name):
+        sp.run(["xdotool", "key", "--delay", "45", name], check=True, timeout=10)
+
+    def type_text(text):
+        sp.run(["xdotool", "type", "--delay", "35", text], check=True, timeout=10)
+
+    def overlay(visible):
+        # The overlay dims the light sidebar. Ignore the center of a dialog
+        # as its size varies with the number of results.
+        display.wait((180, 303, 36, 18), lambda pixels: (max(pixels) < 225) == visible)
+        time.sleep(.35)
+
+    display.key("a")
+    key("ctrl+alt+m")
+    overlay(True)
+    type_text("Privado")
+    key("ctrl+Return")
+    overlay(False)
+    display.key("Home")
+    type_text("Una ")
+    display.key("s")
+    verify(path, "Una Original.")
+    check_annotation(path)
+
+    key("ctrl+shift+p")
+    overlay(True)
+    type_text("exportar a Word")
+    key("Return")
+    # The palette closes, then the native compilation form takes focus.
+    time.sleep(.65)
+    overlay(True)
+    key("Return")
+    output = path.with_name("Muestra.docx")
+    deadline = NOW() + 10
+    while not output.exists():
+        if NOW() > deadline:
+            raise RuntimeError("The command palette did not create the expected Word file")
+        time.sleep(.05)
+    with ZipFile(output) as doc:
+        text = "".join(ElementTree.fromstring(doc.read("word/document.xml")).itertext())
+        if "Una Original." not in text or any(b"Privado" in doc.read(name) for name in doc.namelist()):
+            raise RuntimeError("DOCX contents or privacy check failed")
+    overlay(False)
+    return dict(exact=True, command_palette=True, private_comment=True, docx=True)
+
+
+def check_annotation(path):
+    with sqlite3.connect(f"file:{path}?mode=ro", uri=True) as db:
+        saved = db.execute("SELECT text FROM bodies WHERE id=4").fetchone()
+        comments = db.execute("SELECT first,last,note,excerpt FROM comments WHERE item=4").fetchall()
+        net = db.execute("SELECT SUM(net) FROM writing_days").fetchone()
+        if saved != ("Una Original.",) or comments != [(4, 13, "Privado", "Original.")] or net != (1,):
+            raise RuntimeError(f"Lost passage, note or daily progress in {path.name}")
+
+
+def check_archive(home):
+    from zipfile import ZipFile
+
+    backups = list((home/"lunita-studio"/"copias").glob("lunita-*.zip"))
+    if len(backups) != 1:
+        raise RuntimeError("Expected one automatic backup after closing")
+    with ZipFile(backups[0]) as archive:
+        if archive.testzip() is not None or json.loads(archive.read("lunita.json"))["manual"]:
+            raise RuntimeError("Invalid backup")
+        copy = home/"recovered.lun"
+        copy.write_bytes(archive.read("historia.lun"))
+        check_annotation(copy)
+
+
 def paste(display, path, pid, text, crlf=False):
     clipboard = sp.Popen(["xclip", "-quiet", "-selection", "clipboard"], stdin=sp.PIPE,
                          stdout=sp.DEVNULL, stderr=sp.DEVNULL)
@@ -409,7 +483,7 @@ def welcome(display, pid, start, idle):
     return result
 
 
-def run(binary, case, display, idle, cycle):
+def run(binary, case, display, idle, cycle, without_spelling=False):
     with tempfile.TemporaryDirectory(prefix="lunita-lab-") as home:
         folder = Path(home)
         planning = case.startswith(("outline-", "cards-"))
@@ -417,12 +491,12 @@ def run(binary, case, display, idle, cycle):
         path = folder/"Test.lun"
         fixture(path, count, inert_mib=64 if case.endswith("-blob") else 0,
                 long=case in ("typing", "typing-5hz", "autosave"), planning=planning)
-        if case == "spelling":
+        if without_spelling or case in ("spelling", "editorial"):
             config = folder / "lunita-studio"
             config.mkdir()
-            prefs = dict(recent=[], dark=False, reduced_motion=True, font="serif",
-                         size=19, spacing=1.65, typewriter=False, spelling=True,
-                         autocorrect=True, binder=True, inspector=True,
+            prefs = dict(recent=[], dark=False, reduced_motion=case in ("spelling", "editorial"),
+                         font="serif", size=19, spacing=1.65, typewriter=False, spelling=not without_spelling,
+                         autocorrect=(case == "spelling"), backups=True, binder=True, inspector=True,
                          left_width=16.5, right_width=17.5, scale=1.)
             (config / "preferencias.json").write_text(json.dumps(prefs), encoding="utf-8")
         env = dict(os.environ, HOME=home, XDG_DATA_HOME=home, XDG_CONFIG_HOME=home)
@@ -434,6 +508,8 @@ def run(binary, case, display, idle, cycle):
             located = NOW()
             pid = window_process(display, app)
             record = dict(case=case, cycle=cycle)
+            if without_spelling:
+                record["live_spelling"] = False
             if pid != app.pid:
                 record["launcher"] = proc_memory(app.pid)
             if case == "home":
@@ -453,6 +529,8 @@ def run(binary, case, display, idle, cycle):
                     record.update(paste(display, path, pid, text, case.startswith("paste-crlf-")))
             elif planning:
                 record.update(plan(display, path, pid, count, case.startswith("cards-")))
+            elif case == "editorial":
+                record.update(editorial_workflow(display, path))
             elif case == "spelling":
                 record.update(proofreading(display, path))
             elif case == "autosave":
@@ -467,6 +545,9 @@ def run(binary, case, display, idle, cycle):
             display.key("q")
             if app.wait(timeout=5)!=0:
                 raise RuntimeError(f"App exited with {app.returncode}")
+            if case == "editorial":
+                check_archive(folder)
+                record["automatic_backup"] = True
             return record
         finally:
             if app.poll() is None:
@@ -484,6 +565,8 @@ def main():
     parser.add_argument("--comparison-output", type=Path, help="new JSONL file for the second binary")
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--idle", type=int, default=30)
+    parser.add_argument("--no-spelling", action="store_true",
+                        help="measure the same project with live spelling disabled from launch")
     parser.add_argument("--cases", nargs="+", default=[
         "paste-12-50000", "paste-100-50000", "paste-50000-50000",
         "typing", "scenes-10", "scenes-1000", "scenes-1000-blob",
@@ -493,6 +576,8 @@ def main():
         parser.error("Use a private 1440x900 Xvfb and set LUNITA_PRIVATE_XVFB=1")
     if bool(args.compare) != bool(args.comparison_output):
         parser.error("Use --compare and --comparison-output together")
+    if args.no_spelling and "spelling" in args.cases:
+        parser.error("The spelling smoke test needs live spelling")
     display = Display()
     with ExitStack() as stack:
         targets = [(args.executable.resolve(), None)]
@@ -502,7 +587,7 @@ def main():
         for i in range(args.runs):
             for case in args.cases:
                 for binary, dest in targets:
-                    result = run(binary, case, display, args.idle, i+1)
+                    result = run(binary, case, display, args.idle, i+1, args.no_spelling)
                     print(json.dumps(result), file=dest, flush=True)
             targets.reverse()
 

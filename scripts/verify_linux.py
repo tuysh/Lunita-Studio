@@ -103,6 +103,7 @@ def verify(directory, tag, graphical, reference=None):
             smoke(rpmroot / "usr/bin" / NAME, "paste-12-50000", tmp)
             smoke(image, "typing", tmp)
             smoke(image, "spelling", tmp)
+            smoke(debroot / "usr/bin" / NAME, "editorial", tmp)
 
 
 if __name__ == "__main__":
