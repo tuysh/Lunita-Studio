@@ -2,6 +2,31 @@
 
 Abre **La última marea** desde Inicio o pulsa **Ctrl+E**. Si ya tienes proyectos recientes, elige **Abrir ejemplo** junto a la lista. El ejemplo se guarda en tu equipo y conserva tus cambios. Puedes probar el flujo completo sin abrir tu propio manuscrito.
 
+[Traer mi historia de Scrivener](#si-vienes-de-scrivener) · [Revisar en español](#ortografía-y-autocorrección) · [Comentar](#comenta-un-fragmento) · [Exportar](#comparte-tu-manuscrito) · [Recuperar una copia](#recupera-una-historia-completa)
+
+## Si vienes de Scrivener
+
+Puedes empezar con el ejemplo para probar los atajos y luego traer tu historia. Las funciones que más usarás están en estos lugares.
+
+| En Scrivener | En Lunita |
+| --- | --- |
+| Binder | **Proyecto**. Pulsa **F6** para pasar al árbol. |
+| Draft y Research | **Manuscrito** e **Investigación**. Solo compilas el material elegido del manuscrito. |
+| Corkboard y Outliner | [**Fichas** y **Esquema**](#cambia-el-orden-de-dos-escenas) con **Ctrl+2** y **Ctrl+3**. Vuelve a escribir con **Ctrl+1**. |
+| Scrivenings | [**Escritura continua**](#lee-una-transición-y-escribe-sin-distracciones) con **F5**. |
+| Inspector y Snapshots | **F7** para el Inspector y **F9** para [las instantáneas de la escena](#ensaya-un-final-distinto). |
+| Split editor | [**Editor dividido**](#consulta-una-referencia-mientras-escribes) con **Ctrl+Alt+D**. Cambia de panel con **F8**. |
+| Compile | [**Compilar manuscrito**](#comparte-tu-manuscrito) con **Ctrl+Mayús+E**. |
+
+**Para traer un proyecto de Scrivener 2 o 3**
+
+1. Espera a que termine la sincronización del proyecto original y ciérralo. Si lo tienes en un ZIP, descomprímelo. Comprueba que la carpeta `.scriv` contiene tanto el archivo `.scrivx` como la carpeta `Files`.
+2. Elige **Importar manuscrito** en Inicio o pulsa **Ctrl+Mayús+O**. En **Original** elige el archivo `.scrivx`. Elige un nombre de archivo `.lun` nuevo fuera de la carpeta original.
+3. Lee el informe de importación. Comprueba las escenas vacías, sobre todo si había archivos pendientes de descargar. Un documento sin su archivo RTF puede aparecer en el árbol sin texto.
+4. Recorre las partes con **Ctrl+3**. Compara una escena del principio, una del medio y una del final con el original. Comprueba las cursivas, las sinopsis y las notas. En **Ctrl+Mayús+E** revisa qué secciones se incluirán al compilar.
+
+La conversión es **parcial y experimental**. Conserva el original para consultar adjuntos, instantáneas, comentarios y ajustes de compilación. Algunos estados se aproximan a los disponibles en Lunita. Una vez que hayas comprobado la importación, usa **Ctrl+Alt+B → Crear copia** para conservar ese punto de partida. Consulta los [formatos admitidos y sus límites](formato-lun.md#importar-una-historia).
+
 ## Encuentra comandos y documentos
 
 **Ctrl+Mayús+P** abre la **Paleta de comandos**. Puedes buscar por lo que quieres hacer. Prueba con *temporizador*, *exportar a Word* o *diccionario*. Las flechas **↑** y **↓** recorren los resultados. Pulsa **Intro** para abrir el elegido o **Esc** para volver al texto. Si cambiaste un atajo en **F1**, la paleta muestra tu combinación.
@@ -68,7 +93,7 @@ Si una versión anterior te dejó escribir en la propia carpeta **Papelera**, ve
 
 ## Lee una transición y escribe sin distracciones
 
-El menú **Vista** de la barra superior reúne las opciones de lectura y los paneles. En ventanas estrechas se identifica con el icono de una ventana dividida. La barra junto al texto se reserva para navegar y dar formato.
+El menú **Vista** de la barra superior reúne las opciones de lectura y los paneles. En ventanas estrechas se identifica con el icono de una ventana dividida. La barra junto al texto permite navegar, dar formato y abrir **Revisar**.
 
 ![Menú Vista con escritura continua, editor dividido, concentración y paneles](img/vista.png)
 

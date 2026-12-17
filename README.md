@@ -78,7 +78,7 @@ Lunita 1.2.0 abre los archivos `.lun` de las versiones 1.0.0, 1.1.0 y 1.1.1. Con
 
 **[Copias de seguridad](docs/guia.md#recupera-una-historia-completa)** se abre con Ctrl+Alt+B desde Inicio o desde el editor. Lunita conserva las diez últimas copias automáticas de cada historia en este equipo. Puedes crear y conservar copias manuales, buscar por título o ruta y recuperar la historia en un archivo nuevo.
 
-**Importar manuscrito** crea un proyecto independiente a partir de DOCX, TXT, RTF, OpenWriting o un proyecto descomprimido de Scrivener. La conversión desde Scrivener es parcial y experimental. Se ha probado con datos sintéticos. Lee los [formatos admitidos y los límites de conversión](docs/formato-lun.md) antes de importar. Los archivos adjuntos se quedan en el original.
+**Importar manuscrito** crea un proyecto independiente a partir de DOCX, TXT, RTF, OpenWriting o un proyecto descomprimido de Scrivener. La [conversión desde Scrivener](docs/guia.md#si-vienes-de-scrivener) es parcial y experimental. Se ha probado con datos sintéticos. Lee los [formatos admitidos y los límites de conversión](docs/formato-lun.md) antes de importar. Los archivos adjuntos se quedan en el original.
 
 **[Compilar manuscrito](docs/guia.md#comparte-tu-manuscrito)** genera un DOCX para Word y LibreOffice, un EPUB con índice navegable, HTML, Markdown o texto. Revisa el orden y el recuento de palabras, firma con tu nombre o seudónimo y elige si quieres compartir los títulos de tus escenas. La maquetación de portadas y páginas y la personalización del PDF quedan para la última etapa del proyecto.
 
