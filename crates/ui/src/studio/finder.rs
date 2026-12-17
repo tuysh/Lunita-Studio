@@ -327,6 +327,7 @@ impl Finder {
                 if s.plan.mode != Mode::Write && !s.focus_mode {
                     s.plan.transition += 1;
                     s.plan.mode = Mode::Write;
+                    s.atlas = None;
                     s.force_panel = false;
                 }
                 cx.notify();

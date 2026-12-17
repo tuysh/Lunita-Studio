@@ -123,6 +123,9 @@ impl Studio {
         }
     }
     pub(super) fn history(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        if self.plan.mode == super::Mode::Atlas {
+            self.mode(super::Mode::Write, w, cx);
+        }
         self.inspector.history = !self.inspector.history;
         if self.inspector.history {
             self.read_versions(w, cx);
@@ -695,6 +698,7 @@ impl Studio {
                     )
                     .when(history && count > 0, |header| header.child(badge()))
                     .child(div().flex_1())
+                    .when(!history, |v| v.child(self.atlas_inspector(cx)))
                     .child(
                         Button::new("history")
                             .ghost()

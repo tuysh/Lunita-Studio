@@ -95,7 +95,7 @@ impl Studio {
             settings,
             if review { Side::Right } else { self.priority },
             self.force_panel || review,
-            self.focus_mode,
+            self.focus_mode || self.plan.mode == super::Mode::Atlas,
             self.in_trash(cx),
         )
     }
@@ -106,6 +106,9 @@ impl Studio {
         cx.notify();
     }
     pub(super) fn toggle_panel(&mut self, side: Side, w: &mut Window, cx: &mut Context<Self>) {
+        if self.plan.mode == super::Mode::Atlas {
+            self.mode(super::Mode::Write, w, cx);
+        }
         if self.review.is_some() {
             let left_was_visible = self.panels(w, cx).left;
             self.close_review(w, cx);

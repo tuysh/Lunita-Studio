@@ -23,6 +23,25 @@ Selecciona *Parte I · La isla*. Solo *El faro dormido* tiene una meta, de 450 p
 
 Al desplegar más carpetas, el faro deja sitio a las filas del árbol. Vuelve a aparecer si hay espacio. Guarda fichas de personajes, ideas y referencias en **Investigación**.
 
+## Relaciona personajes, lugares y tramas
+
+Pulsa **Ctrl+4**. En una copia nueva de *La última marea* puedes probar el Atlas con seis perfiles. Si ya tenías el ejemplo, tu versión se conserva tal como la dejaste.
+
+1. Elige **Nuevo perfil** o **Desde Investigación** si ya escribiste sobre el personaje. Elige *Personaje*, *Lugar* o *Trama*. Completa los datos y guarda. La casilla «Vincular a…» permite añadir la escena que tenías abierta.
+2. Pulsa **Vincular escenas**. Busca por título de escena o carpeta y marca las que correspondan. Puedes quitar un vínculo pulsando **Vinculada**. En **Apariciones**, elige una fila para ir directamente al texto.
+3. Con el manuscrito abierto, la brújula del Inspector muestra los perfiles de la escena. El filtro **Solo en esta escena** permite volver al listado completo. En **Escenas en común** verás hasta ocho perfiles relacionados, ordenados por número de coincidencias. Pulsa uno para abrirlo.
+4. Abre **Mapa de escenas** y elige una categoría. Pulsa **+** para añadir una relación o la marca de verificación para quitarla. Los títulos de columna abren el perfil y los de fila abren el texto. Usa las flechas si los perfiles ocupan varias páginas.
+
+![Perfil de Vera y apariciones en orden de lectura](img/atlas.png)
+
+![Mapa de escenas en modo oscuro](img/mapa-escenas.png)
+
+Los vínculos los decides tú. Una mención en un diálogo puede importar tanto como la presencia física del personaje. Cambiar los nombres o el orden de las escenas conserva sus vínculos.
+
+**Abrir en Investigación** abre el texto completo. El nombre, el papel o tipo, la descripción y los apuntes del perfil corresponden al título, etiqueta, sinopsis y notas de ese mismo documento. **Quitar del Atlas** separa los vínculos y conserva el documento con sus instantáneas. El texto de Investigación queda fuera de la compilación.
+
+Usa **↑** y **↓** en el directorio para recorrer perfiles, **F2** para editar y **Intro** para abrir el documento. Pulsa **Esc** para volver a Escribir. En ventanas estrechas **Perfiles** permite volver al directorio.
+
 ## Recupera una escena
 
 Selecciona *La casa azul* en el árbol **Proyecto** y pulsa **Supr**. También puedes arrastrarla a **Papelera** o elegir **Mover a la papelera** con el botón derecho. La escena deja de contar para la meta del manuscrito y queda dentro del mismo archivo `.lun`. **La papelera nunca se vacía automáticamente.**

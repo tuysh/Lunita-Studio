@@ -1,3 +1,4 @@
+mod atlas;
 mod binder;
 pub(crate) mod recovery;
 mod trash;
@@ -60,6 +61,7 @@ actions!(
         Write,
         Cards,
         Outline,
+        OpenAtlas,
         ZoomIn,
         ZoomOut,
         ZoomReset,
@@ -113,6 +115,7 @@ pub(super) struct Studio {
     inspector: Inspector,
     review: Option<Review>,
     plan: Plan,
+    atlas: Option<Entity<atlas::Atlas>>,
     selection: Option<selection::SelectionStats>,
     priority: Side,
     force_panel: bool,
@@ -177,6 +180,7 @@ impl Studio {
             inspector,
             review: None,
             plan: Plan::new(cx),
+            atlas: None,
             selection: None,
             priority: Side::Left,
             force_panel: false,
@@ -383,6 +387,11 @@ impl Studio {
         false
     }
     fn select(&mut self, id: Id, w: &mut Window, cx: &mut Context<Self>) {
+        if self.plan.mode == Mode::Atlas {
+            self.plan.mode = Mode::Write;
+            self.atlas = None;
+            self.plan.transition += 1;
+        }
         let Ok(request) = self.book.update(cx, |b, _| b.select(id)) else {
             return;
         };
@@ -605,6 +614,7 @@ impl Render for Studio {
             .on_action(cx.listener(|s, _: &Write, w, cx| s.mode(Mode::Write, w, cx)))
             .on_action(cx.listener(|s, _: &Cards, w, cx| s.mode(Mode::Cards, w, cx)))
             .on_action(cx.listener(|s, _: &Outline, w, cx| s.mode(Mode::Outline, w, cx)))
+            .on_action(cx.listener(|s, _: &OpenAtlas, w, cx| s.mode(Mode::Atlas, w, cx)))
             .on_action(cx.listener(|s, _: &ZoomIn, _, cx| s.adjust_size(1, cx)))
             .on_action(cx.listener(|s, _: &ZoomOut, _, cx| s.adjust_size(-1, cx)))
             .on_action(
@@ -619,12 +629,17 @@ impl Render for Studio {
                     s.composition(w, cx);
                 } else if s.in_trash(cx) {
                     s.trash_back(w, cx);
+                } else if s.plan.mode == Mode::Atlas {
+                    s.mode(Mode::Write, w, cx);
                 } else {
                     cx.propagate();
                 }
             }))
             .on_action(cx.listener(|s, _: &FocusTree, w, cx| {
                 s.end_review(cx);
+                if s.plan.mode == Mode::Atlas {
+                    s.mode(Mode::Write, w, cx);
+                }
                 s.priority = Side::Left;
                 s.force_panel = true;
                 s.prefs.binder = true;

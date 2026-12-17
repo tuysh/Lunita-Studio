@@ -42,6 +42,7 @@ const ENTRIES: &[Entry] = &[
     shortcut!(0, Write, "Escribir", "ctrl-1"),
     shortcut!(0, Cards, "Fichas", "ctrl-2"),
     shortcut!(0, Outline, "Esquema", "ctrl-3"),
+    shortcut!(0, OpenAtlas, "Atlas de la historia", "ctrl-4"),
     shortcut!(0, ToggleBinder, "Panel del proyecto", "ctrl-shift-b"),
     shortcut!(0, FocusTree, "Ir al árbol del proyecto", "f6"),
     shortcut!(0, ToggleInspector, "Inspector", "f7"),

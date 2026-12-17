@@ -81,6 +81,10 @@ En modo dividido los paneles usan el mismo documento y mantienen selecciones ind
 - `Workspace::section` conserva los totales hasta que cambia el número de palabras, una meta o la estructura. `Workspace::scene_number` enumera los documentos de texto del manuscrito en orden de lectura. Su índice solo se reconstruye si cambia el árbol. Plegar una parte o modificar una nota conserva ambos cálculos.
 - La interfaz calcula el espacio para la ilustración con el número de filas desplegadas del árbol y el alto disponible. El desplazamiento de la lista no cambia ese espacio. El formato de millares se aplica al presentar las cifras y el diálogo de metas admite los espacios de agrupación.
 
+### Atlas
+
+[Atlas](../crates/domain/src/atlas.rs) mantiene los enlaces entre documentos de Investigación y escenas mediante identificadores estables. Un índice inverso permite mostrar los perfiles de una escena en el Inspector y calcular qué perfiles aparecen juntos sin consultar el texto de la novela. La selección de Atlas es independiente del cursor de escritura. El directorio, el mapa y los selectores solo dibujan las filas visibles. El guardado incluye los perfiles modificados en la misma transacción que los nodos.
+
 ## Incorporar funciones
 
 - Una nueva operación de edición empieza por una prueba de dominio. Si afecta a varios documentos, las reglas de coordinación pertenecen a `Workspace`.

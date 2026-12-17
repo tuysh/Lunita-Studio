@@ -90,6 +90,7 @@ impl Studio {
                     Mode::Write => self.tip(super::Write),
                     Mode::Cards => self.tip(super::Cards),
                     Mode::Outline => self.tip(super::Outline),
+                    Mode::Atlas => self.tip(super::OpenAtlas),
                 })
                 .on_click(cx.listener(move |s, _, w, cx| s.mode(mode, w, cx)));
             tabs = tabs.child(control);
@@ -277,7 +278,8 @@ impl Studio {
         let space = title_width(w);
         let trash = self.in_trash(cx);
         let t = cx.theme();
-        let compact = space < 64.;
+        let atlas = self.plan.mode == Mode::Atlas;
+        let compact = space < 70.;
         let height = content_size(w).height / w.rem_size();
         let bar = gpui_kit::component::TitleBar::new()
             .bg(t.background)
@@ -360,7 +362,7 @@ impl Studio {
                         )
                         .child(rule(cx))
                     })
-                    .when(space > 25. || trash, |v| {
+                    .when((space > 25. || trash) && !atlas, |v| {
                         v.child(
                             tool("binder", "panel-left", self.tip(super::ToggleBinder))
                                 .selected(panels.left)
@@ -391,7 +393,7 @@ impl Studio {
                         )
                     })
                     .when(!trash, |r| r.child(self.view_menu(space, panels, cx)))
-                    .when(!trash && space > 25., |v| {
+                    .when(!trash && space > 25. && !atlas, |v| {
                         v.child(
                             tool("inspector", "panel-right", self.tip(super::ToggleInspector))
                                 .selected(panels.right)
@@ -785,7 +787,11 @@ impl Studio {
                 })
                 .into_any_element()
         } else {
-            self.planner(width, cx)
+            if let Some(atlas) = &self.atlas {
+                atlas.clone().into_any_element()
+            } else {
+                self.planner(width, cx)
+            }
         };
         h_flex()
             .items_stretch()

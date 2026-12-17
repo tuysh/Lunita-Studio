@@ -31,6 +31,12 @@ Las marcas son ternas `[inicio, fin, bits]` ordenadas y sin solapamientos. Se cu
 
 Los metadatos indican si el nodo es carpeta, su título, sinopsis, notas, etiqueta y estado (0 idea, 1 borrador, 2 en revisión, 3 finalizado). Incluyen su meta, la opción de compilar, los recuentos y la ubicación anterior cuando se mueve a la papelera.
 
+## Atlas de la historia
+
+Las tablas opcionales `atlas(item, category)` y `atlas_scenes(profile, scene)` guardan la categoría de cada texto de Investigación y los vínculos que haya elegido el autor. El identificador es el del documento. El título, la etiqueta, la sinopsis, las notas, la prosa y las instantáneas se comparten con Investigación. Los valores de categoría son 0 (personaje), 1 (lugar) y 2 (trama).
+
+Mover una escena o un perfil a la papelera oculta sus vínculos hasta la restauración. La eliminación definitiva borra los vínculos correspondientes mediante claves foráneas. Para trasladar un perfil al manuscrito, primero hay que quitarlo del Atlas. Los archivos anteriores se abren sin crear estas tablas.
+
 ## Diccionario de la historia
 
 Desde 1.2.0, la tabla opcional `vocabulary(word TEXT PRIMARY KEY)` guarda hasta 10 000 palabras de 64 letras cada una. Se conserva la grafía en Unicode NFC. La búsqueda de duplicados distingue los acentos y admite diferencias de mayúsculas. [El adaptador SQLite](../crates/storage/src/sqlite.rs) crea la tabla al guardar el primer cambio del diccionario. Un archivo sin esta tabla abre con un vocabulario vacío, con la misma versión de formato.

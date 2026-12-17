@@ -104,6 +104,23 @@ impl Project {
                 self.root(scene) == Some(Id::MANUSCRIPT) && self.root(id) == Some(Id::RESEARCH)
             })
     }
+    /// Profiles sharing scenes, ranked by actual overlaps in the manuscript.
+    /// Only the profile's scene links are visited, never a manuscript body.
+    pub fn overlaps(&self, id: Id) -> Vec<(Id, usize)> {
+        let mut shared = BTreeMap::<Id, usize>::new();
+        if let Some(profile) = self.profile(id)
+            && self.is_reference(id)
+        {
+            for &scene in profile.scenes() {
+                for other in self.profiles_for(scene).filter(|&other| other != id) {
+                    *shared.entry(other).or_default() += 1;
+                }
+            }
+        }
+        let mut ranked = shared.into_iter().collect::<Vec<_>>();
+        ranked.sort_unstable_by_key(|&(other, count)| (std::cmp::Reverse(count), other));
+        ranked
+    }
     pub fn is_scene(&self, id: Id) -> bool {
         self.root(id) == Some(Id::MANUSCRIPT) && self.node(id).is_some_and(|n| !n.is_folder())
     }

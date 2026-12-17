@@ -1,4 +1,4 @@
-//! Three views, a single ordered project and a single current document.
+//! Four views, a single ordered project and a single current document.
 use super::{
     Studio,
     binder::{Drag, Movement, status_dot},
@@ -35,12 +35,14 @@ pub(super) enum Mode {
     Write,
     Cards,
     Outline,
+    Atlas,
 }
 impl Mode {
-    pub(super) const ALL: [(Self, &'static str, &'static str); 3] = [
+    pub(super) const ALL: [(Self, &'static str, &'static str); 4] = [
         (Self::Write, "pen-line", "Escribir"),
         (Self::Cards, "layout-grid", "Fichas"),
         (Self::Outline, "list", "Esquema"),
+        (Self::Atlas, "compass", "Atlas"),
     ];
 }
 pub(super) struct Plan {
@@ -73,7 +75,7 @@ impl Plan {
         }
     }
     pub(super) fn refresh(&mut self, b: &Workspace) {
-        if self.mode == Mode::Write {
+        if matches!(self.mode, Mode::Write | Mode::Atlas) {
             return;
         }
         let p = b.project();
@@ -134,7 +136,7 @@ impl Plan {
         }
     }
     pub(super) fn resize(&mut self, width: f32, height: f32, rem: gpui_kit::Pixels, b: &Workspace) {
-        if self.mode == Mode::Write {
+        if matches!(self.mode, Mode::Write | Mode::Atlas) {
             return;
         }
         if self.rows_for != Some((self.mode, self.root, b.tree_revision())) {
@@ -162,6 +164,11 @@ impl Studio {
         self.focus_mode = false;
         self.force_panel = false;
         self.plan.mode = mode;
+        if mode == Mode::Atlas {
+            self.show_atlas(w, cx);
+        } else {
+            self.atlas = None;
+        }
         if mode == Mode::Write {
             self.load_selected(w, cx);
             self.editor.focus_handle(cx).focus(w, cx);
