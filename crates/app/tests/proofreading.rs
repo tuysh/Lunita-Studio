@@ -302,3 +302,63 @@ fn cancelling_a_scan_cannot_move_a_new_caret_or_capture_further_input(cx: &mut T
     });
     story.check_saved(cx, &format!("Vera. 🌙 {source}"));
 }
+
+#[gpui_kit::test]
+fn the_dictionary_can_filter_add_and_recover_a_name_without_changing_the_prose(
+    cx: &mut TestAppContext,
+) {
+    use lunita_application::Workspace;
+    let story = Manuscript::with_setup(cx, "La luna.", 1., |lib, _| {
+        let mut story = lib.example().unwrap();
+        let mut book = Workspace::new(story.project, story.active, story.body);
+        for ch in 'a'..='p' {
+            book.learn_word(&format!("Atherlyon{ch}")).unwrap();
+        }
+        book.learn_word("Zéphira").unwrap();
+        story.repository.save(&book.pending()).unwrap();
+        story.path
+    });
+    story.act(cx, |w, cx| w.press("f3", cx));
+    story.act(cx, |w, cx| w.click("review-dictionary", cx));
+    story.act(cx, |w, cx| {
+        assert_eq!(w.find("dictionary-total").label(), Some("17"));
+        w.click("word-next", cx);
+    });
+    story.act(cx, |w, cx| {
+        assert!(w.find_by_label("Olvidar Zéphira").visible());
+        let field = w.find_by_label("Buscar en el diccionario");
+        w.click(field.path().last().unwrap().clone(), cx);
+        w.input("E\u{301}PHI", cx);
+    });
+    story.act(cx, |w, cx| {
+        assert_eq!(w.find("dictionary-total").label(), Some("1 de 17"));
+        w.click(("forget-word", 0usize), cx);
+    });
+    story.act(cx, |w, cx| {
+        assert_eq!(w.find("dictionary-total").label(), Some("0 de 16"));
+        w.click("undo-forget", cx);
+    });
+    story.act(cx, |w, cx| {
+        assert_eq!(w.find("dictionary-total").label(), Some("1 de 17"));
+        w.click("dictionary-add", cx);
+    });
+    story.act(cx, |w, cx| {
+        w.input("dos palabras", cx);
+        w.press("enter", cx);
+    });
+    story.act(cx, |w, cx| {
+        assert!(w.find("accept").visible());
+        w.press("ctrl-a", cx);
+        w.input("Lúmira", cx);
+        w.press("enter", cx);
+    });
+    story.act(cx, |w, _| {
+        assert_eq!(w.find("dictionary-total").label(), Some("18"));
+        assert!(w.find_by_label("Olvidar Lúmira").visible());
+    });
+    story.check_saved(cx, "La luna.");
+    let saved = story.library.example().unwrap();
+    assert!(saved.project.vocabulary().contains("Zéphira"));
+    assert!(saved.project.vocabulary().contains("Lúmira"));
+    assert_eq!(saved.project.vocabulary().words().len(), 18);
+}

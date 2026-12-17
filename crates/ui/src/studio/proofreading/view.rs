@@ -242,7 +242,7 @@ impl Studio {
                     .when(compact, |b| b.small())
                     .on_click(cx.listener(|s, _, w, cx| s.close_review(w, cx))),
             );
-        let body = if let Some(page) = r.dictionary {
+        let body = if let Some(page) = &r.dictionary {
             self.dictionary_panel(page, cx)
         } else {
             let editor = self.editor.read(cx);

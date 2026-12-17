@@ -53,7 +53,7 @@ pub(super) struct Review {
     scroll: ScrollHandle,
     target: Option<Target>,
     stage: Stage,
-    dictionary: Option<usize>,
+    dictionary: Option<dictionary::Dictionary>,
     choice: usize,
     undo: Option<LastEdit>,
     wrapped: bool,

@@ -35,6 +35,15 @@ impl Vocabulary {
         self.0.values().map(String::as_str)
     }
 
+    /// Match any part of a name using the canonical, case-insensitive keys.
+    /// No lowercasing or allocation per stored entry on a filter change.
+    pub fn matching(&self, query: &str) -> impl Iterator<Item = &str> {
+        let wanted = normalized(query.trim()).to_lowercase();
+        self.0
+            .iter()
+            .filter_map(move |(key, word)| key.contains(&wanted).then_some(word.as_str()))
+    }
+
     /// A misspelt name should still be recognizable to the author. Only
     /// consult the story's spelling for explicit suggestions, never for
     /// automatic edits. Short strings produce too many false matches.
@@ -139,6 +148,8 @@ mod tests {
         assert_eq!(words.learn("íÑIGO"), Ok(false));
         assert!(!words.contains("Iñigo"));
         assert_eq!(words.words().collect::<Vec<_>>(), ["Íñigo"]);
+        assert_eq!(words.matching("i\u{301}Ñ").collect::<Vec<_>>(), ["Íñigo"]);
+        assert_eq!(words.matching("nigo").next(), None);
         assert!(words.forget("íñigo"));
         assert!(!words.contains("Íñigo"));
         assert!(saved.contains("Íñigo"));
