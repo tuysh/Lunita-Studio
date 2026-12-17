@@ -152,6 +152,10 @@ fn reviewing_is_available_at_double_scale(cx: &mut TestAppContext) {
         let header = w.find("close-review").bounds();
         assert!(header.right() <= w.viewport_size().width);
         assert!(header.bottom() <= w.viewport_size().height);
+        let primary = w.find(("suggestion", 0usize)).bounds();
+        assert!(primary.bottom() <= w.viewport_size().height);
+        assert!(primary.right() <= w.viewport_size().width);
+        assert!(primary.top() >= header.bottom());
         w.press("enter", cx);
     });
     story.act(cx, |w, cx| {
@@ -178,4 +182,91 @@ fn review_never_bypasses_a_locked_split_or_changes_views_behind_the_writer(
         assert_eq!(w.find("review-spelling").disabled(), Some(true));
     });
     story.check_saved(cx, "El arbol.");
+}
+
+#[gpui_kit::test]
+fn review_crosses_unloaded_scenes_and_undo_returns_to_the_right_one(cx: &mut TestAppContext) {
+    use lunita_application::Workspace;
+    use lunita_domain::{Id, Kind, Location};
+    let mut ids = None;
+    let story = Manuscript::with_setup(cx, "Un arbol.", 1., |lib, prefs| {
+        prefs.spelling = false;
+        prefs.inspector = false;
+        let path = lib.default_dir().join("Ruta.lun");
+        let mut opened = lib.create(&path, "La ruta").unwrap();
+        let first = opened.active;
+        let mut book = Workspace::new(opened.project, first, opened.body);
+        let mut add = |parent, title, text: &str| {
+            let id = book.add(parent, Kind::Text, title).unwrap();
+            book.edit(id, |d| d.insert(text, false));
+            id
+        };
+        add(Id::MANUSCRIPT, "Sin errores", "El gato.");
+        let other = add(Id::MANUSCRIPT, "La noche", "Una cancion.");
+        add(Id::RESEARCH, "Notas", "qeu");
+        let removed = add(Id::MANUSCRIPT, "Retirada", "gramatica");
+        book.relocate(removed, Location::end(Id::TRASH)).unwrap();
+        opened.repository.save(&book.pending()).unwrap();
+        ids = Some((first, other, path.clone()));
+        path
+    });
+    story.act(cx, |w, cx| w.press("f3", cx));
+    story.act(cx, |w, cx| {
+        assert_eq!(
+            w.find("issue-word").label(),
+            Some("Palabra desconocida · arbol")
+        );
+        w.click("review-scope", cx);
+        w.render_frame(cx);
+        let item = w.find_by_label("Todo el manuscrito");
+        w.within("popup-menu")
+            .click(item.path().last().unwrap().clone(), cx);
+    });
+    story.act(cx, |w, cx| {
+        assert_eq!(
+            w.find("issue-word").label(),
+            Some("Palabra desconocida · arbol")
+        );
+        w.press("enter", cx);
+    });
+    story.act(cx, |w, cx| {
+        assert_eq!(
+            w.find("issue-word").label(),
+            Some("Palabra desconocida · cancion")
+        );
+        assert!(w.find("review-undo").visible());
+        w.press("ctrl-z", cx);
+    });
+    story.act(cx, |w, cx| {
+        assert_eq!(
+            w.find("issue-word").label(),
+            Some("Palabra desconocida · arbol")
+        );
+        w.press("ctrl-shift-z", cx);
+    });
+    story.act(cx, |w, cx| {
+        assert_eq!(
+            w.find("issue-word").label(),
+            Some("Palabra desconocida · cancion")
+        );
+        w.click(("suggestion", 0usize), cx);
+    });
+    story.act(cx, |w, cx| {
+        assert_eq!(
+            w.find("review-done").label(),
+            Some("Sin avisos pendientes en el manuscrito.")
+        );
+        w.press("escape", cx);
+    });
+    story.act(cx, |w, cx| {
+        assert!(w.try_find("history").is_none());
+        w.press("ctrl-shift-w", cx);
+    });
+    cx.run_until_parked();
+    let (first, other, path) = ids.unwrap();
+    let saved = story.library.open(&path).unwrap();
+    assert_eq!(saved.repository.load(first).unwrap().text(), "Un árbol.");
+    assert_eq!(saved.repository.load(other).unwrap().text(), "Una canción.");
+    assert!(!story.library.preferences().unwrap().inspector);
+    assert!(!story.library.preferences().unwrap().spelling);
 }

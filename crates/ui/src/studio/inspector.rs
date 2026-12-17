@@ -630,9 +630,9 @@ impl Studio {
             )
             .into_any_element()
     }
-    pub(super) fn panel(&self, cx: &Context<Self>) -> AnyElement {
+    pub(super) fn panel(&self, w: &Window, cx: &Context<Self>) -> AnyElement {
         if let Some(review) = &self.review {
-            return self.review_panel(review, cx);
+            return self.review_panel(review, w, cx);
         }
         let t = cx.theme();
         let history = self.inspector.history;

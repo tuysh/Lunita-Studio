@@ -12,5 +12,7 @@ pub use workspace::{Load, SaveState, Workspace};
 mod search;
 pub use search::search;
 
+mod review;
+pub use review::{ReviewScope, ReviewSection};
 mod proofreading;
 pub use proofreading::{Finding, Issue, Proofreader};

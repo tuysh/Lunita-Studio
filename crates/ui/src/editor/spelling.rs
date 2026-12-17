@@ -13,6 +13,13 @@ pub(crate) struct Target {
     vocabulary: u64,
 }
 
+impl Target {
+    pub(crate) fn matches_text(self, book: &lunita_application::Workspace) -> bool {
+        book.draft(self.id)
+            .is_some_and(|d| d.revision() == self.revision)
+    }
+}
+
 #[derive(Clone, PartialEq, Eq)]
 struct Area {
     target: Target,

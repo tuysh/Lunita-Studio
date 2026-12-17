@@ -374,7 +374,7 @@ impl Studio {
         let Ok(request) = self.book.update(cx, |b, _| b.select(id)) else {
             return;
         };
-        self.review = None;
+        self.end_review(cx);
         let trash = self.in_trash(cx);
         if trash {
             self.focus_mode = false;
@@ -477,7 +477,7 @@ impl Studio {
         if self.in_trash(cx) {
             return;
         }
-        self.review = None;
+        self.end_review(cx);
         self.focus_mode = !self.focus_mode;
         self.controls_hidden = false;
         self.split_on_load = false;
@@ -611,7 +611,7 @@ impl Render for Studio {
                 }
             }))
             .on_action(cx.listener(|s, _: &FocusTree, w, cx| {
-                s.review = None;
+                s.end_review(cx);
                 s.priority = Side::Left;
                 s.force_panel = true;
                 s.prefs.binder = true;

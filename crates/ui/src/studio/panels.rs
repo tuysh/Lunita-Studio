@@ -100,7 +100,7 @@ impl Studio {
         )
     }
     pub(super) fn dismiss_drawer(&mut self, w: &mut Window, cx: &mut Context<Self>) {
-        self.review = None;
+        self.end_review(cx);
         self.force_panel = false;
         self.focus_content(w, cx);
         cx.notify();
@@ -184,7 +184,7 @@ impl Studio {
                 HandleEdge::Leading,
                 self.prefs.right_width,
                 Preferences::default().right_width,
-                self.panel(cx),
+                self.panel(w, cx),
             ),
         };
         div()
@@ -225,7 +225,7 @@ impl Studio {
     pub(super) fn drawer(&self, side: Side, w: &Window, cx: &Context<Self>) -> AnyElement {
         let (width, panel) = match side {
             Side::Left => (self.prefs.left_width, self.tree(w, cx)),
-            Side::Right => (self.prefs.right_width, self.panel(cx)),
+            Side::Right => (self.prefs.right_width, self.panel(w, cx)),
         };
         div()
             .absolute()

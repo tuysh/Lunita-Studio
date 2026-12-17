@@ -60,6 +60,7 @@ impl Studio {
                 Event::Visible(ids) => s.visible_scenes(ids, cx),
                 Event::Word(word, remember) => s.word(word, *remember, w, cx),
                 Event::Edited(delta) => {
+                    s.pause_stale_review(cx);
                     if s.focus_mode && s.editor == *source {
                         s.controls_hidden = true;
                     }

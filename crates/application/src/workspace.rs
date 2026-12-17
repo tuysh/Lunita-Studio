@@ -39,6 +39,7 @@ pub struct Workspace {
     buffers: BTreeMap<Id, Buffer>,
     bookmarks: BTreeMap<Id, Selection>,
     pinned: BTreeSet<Id>,
+    review_undo: Option<Id>,
     dirty: BTreeMap<Id, u64>,
     bodies: BTreeMap<Id, u64>,
     removed: BTreeMap<Id, u64>,
@@ -76,6 +77,7 @@ impl Workspace {
             buffers,
             bookmarks: BTreeMap::new(),
             pinned: BTreeSet::new(),
+            review_undo: None,
             dirty: BTreeMap::new(),
             bodies: BTreeMap::new(),
             removed: BTreeMap::new(),
@@ -227,6 +229,15 @@ impl Workspace {
         self.buffers.len()
     }
 
+    /// A review can advance to another scene immediately after an edit.
+    /// Retain exactly one previous undo stack independently of split panes.
+    pub fn keep_review_undo(&mut self, id: Option<Id>) {
+        if self.review_undo != id {
+            self.review_undo = id;
+            self.evict();
+        }
+    }
+
     /// Keep another visible document resident, e.g. in the reference pane.
     pub fn pin(&mut self, id: Id, pin: bool) {
         if pin {
@@ -295,6 +306,7 @@ impl Workspace {
                 .iter()
                 .filter(|(id, _)| {
                     **id != self.selected
+                        && self.review_undo != Some(**id)
                         && !self.bodies.contains_key(id)
                         && !self.pinned.contains(id)
                 })
@@ -457,6 +469,9 @@ impl Workspace {
             self.bodies.remove(&id);
             self.snapshot_counts.remove(&id);
             self.dismissed.remove(&id);
+            if self.review_undo == Some(id) {
+                self.review_undo = None;
+            }
             self.removed.insert(id, self.revision);
         }
         if self.project.node(self.selected).is_none() {

@@ -192,14 +192,25 @@ impl Proofreader {
         cancelled: impl Fn() -> bool,
     ) -> Option<Issue> {
         let at = from.min(doc.len());
-        let mut cache = HashMap::new();
-        let mut found = Vec::new();
         let ranges = if forward {
             [at..doc.len(), 0..at]
         } else {
             [0..at, at..doc.len()]
         };
+        self.scan(doc, ranges, forward, cancelled)
+    }
+
+    pub(crate) fn scan(
+        &self,
+        doc: &Document,
+        ranges: impl IntoIterator<Item = Range<usize>>,
+        forward: bool,
+        cancelled: impl Fn() -> bool,
+    ) -> Option<Issue> {
+        let mut cache = HashMap::new();
+        let mut found = Vec::new();
         for mut span in ranges {
+            span.end = span.end.min(doc.len());
             while !span.is_empty() {
                 if cancelled() {
                     return None;

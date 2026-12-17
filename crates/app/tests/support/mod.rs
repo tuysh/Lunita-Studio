@@ -16,6 +16,17 @@ pub struct Manuscript {
 
 impl Manuscript {
     pub fn open(cx: &mut TestAppContext, text: &str, scale: f32) -> Self {
+        Self::with_setup(cx, text, scale, |library, _| {
+            library.example().unwrap().path
+        })
+    }
+
+    pub fn with_setup(
+        cx: &mut TestAppContext,
+        text: &str,
+        scale: f32,
+        setup: impl FnOnce(&LocalLibrary, &mut Preferences) -> std::path::PathBuf,
+    ) -> Self {
         let files = tempfile::tempdir().unwrap();
         let library = Arc::new(LocalLibrary::new(
             files.path().join("config"),
@@ -25,8 +36,8 @@ impl Manuscript {
         let mut prefs = Preferences::default();
         prefs.reduced_motion = true;
         prefs.scale = scale;
+        let path = setup(&library, &mut prefs);
         library.save_preferences(&prefs).unwrap();
-        let path = library.example().unwrap().path;
         cx.update(gpui_kit::init);
         let local = Arc::clone(&library);
         let dims = if scale > 1. {

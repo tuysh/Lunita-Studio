@@ -234,3 +234,68 @@ fn sentence_case_accents_and_single_letter_words_do_not_hide_duplicates() {
         ["el", "a", "árbol", "y"]
     );
 }
+
+#[test]
+fn manuscript_review_follows_folder_prose_and_unsaved_text_and_wraps_once() {
+    use lunita_application::ReviewScope::{Manuscript, Scene};
+    let mut book = story();
+    let origin = book.selected();
+    let mut add = |parent, kind, title, text: &str| {
+        let id = book.add(parent, kind, title).unwrap();
+        book.edit(id, |d| d.insert(text, false));
+        id
+    };
+    let folder = add(Id::MANUSCRIPT, Kind::Folder, "Parte", "pajaro");
+    let middle = add(folder, Kind::Text, "Viaje", "arbol y escrivir.");
+    add(folder, Kind::Folder, "Intermedio", "");
+    let last = add(Id::MANUSCRIPT, Kind::Text, "Final", "corazon");
+    let research = add(Id::RESEARCH, Kind::Text, "Nota", "arvol");
+    let trash = add(Id::MANUSCRIPT, Kind::Text, "Eliminada", "qeu");
+    book.relocate(trash, lunita_domain::Location::end(Id::TRASH))
+        .unwrap();
+    book.edit(origin, |d| d.insert("cancion", false));
+    book.select(middle).unwrap();
+    let inspect = |scope, forward| {
+        book.review_route(scope, 7, forward, false)
+            .into_iter()
+            .map(|section| {
+                let body = book.draft(section.id).unwrap().body();
+                let reader = book.proofreader_for(section.id, &ES);
+                assert!(section.find(&reader, body, || true).is_none());
+                let issue = section.find(&reader, body, || false).unwrap();
+                (section.id, body.slice(issue.range), section.wrapped)
+            })
+            .collect::<Vec<_>>()
+    };
+    let forward = inspect(Manuscript, true);
+    assert_eq!(
+        forward,
+        vec![
+            (middle, "escrivir".into(), false),
+            (last, "corazon".into(), false),
+            (origin, "cancion".into(), true),
+            (folder, "pajaro".into(), true),
+            (middle, "arbol".into(), true)
+        ]
+    );
+    let backward = inspect(Manuscript, false);
+    assert_eq!(
+        backward,
+        vec![
+            (middle, "arbol".into(), false),
+            (folder, "pajaro".into(), false),
+            (origin, "cancion".into(), false),
+            (last, "corazon".into(), true),
+            (middle, "escrivir".into(), true)
+        ]
+    );
+    assert_eq!(inspect(Scene, true).len(), 2);
+    book.select(research).unwrap();
+    assert!(
+        book.review_route(Manuscript, 0, true, true)
+            .iter()
+            .all(|s| s.id == research)
+    );
+    book.select(trash).unwrap();
+    assert!(book.review_route(Manuscript, 0, true, true).is_empty());
+}

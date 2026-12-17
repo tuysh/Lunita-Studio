@@ -12,7 +12,6 @@ use std::sync::Arc;
 
 #[derive(Clone)]
 pub(crate) struct Advice {
-    pub target: Target,
     pub issue: Issue,
     pub word: String,
     pub original: String,
@@ -20,7 +19,7 @@ pub(crate) struct Advice {
 }
 
 impl Advice {
-    pub fn prepare(target: Target, doc: &Document, reader: &Proofreader, issue: Issue) -> Self {
+    pub fn prepare(doc: &Document, reader: &Proofreader, issue: Issue) -> Self {
         let word = doc.slice(issue.range.clone());
         let original = doc.slice(issue.edit_range());
         let options = match issue.finding {
@@ -28,7 +27,6 @@ impl Advice {
             Finding::Spelling => reader.suggestions(&word),
         };
         Self {
-            target,
             issue,
             word,
             original,
@@ -37,6 +35,7 @@ impl Advice {
     }
     pub fn apply(
         &self,
+        target: Target,
         index: usize,
         editor: &mut Editor,
         w: &mut Window,
@@ -46,7 +45,7 @@ impl Advice {
             return false;
         };
         editor.correct(
-            self.target,
+            target,
             self.issue.edit_range(),
             &self.original,
             after,
@@ -132,17 +131,17 @@ impl Editor {
         let weak = owner.clone();
         cx.spawn_in(w, async move |menu, cx| {
             let advice = cx
-                .background_spawn(async move { Advice::prepare(target, &doc, &reader, issue) })
+                .background_spawn(async move { Advice::prepare(&doc, &reader, issue) })
                 .await;
             _ = menu.update_in(cx, |menu, w, cx| {
                 let Some(editor) = weak.upgrade() else {
                     return;
                 };
                 menu.rebuild(w, cx, |menu, _, cx| {
-                    if editor.read(cx).spelling_target(cx) != Some(advice.target) {
+                    if editor.read(cx).spelling_target(cx) != Some(target) {
                         return commands(&editor, menu, cx);
                     }
-                    let menu = corrections(&editor, menu, advice).separator();
+                    let menu = corrections(&editor, menu, target, advice).separator();
                     commands(&editor, menu, cx)
                 });
             });
@@ -152,7 +151,12 @@ impl Editor {
     }
 }
 
-fn corrections(editor: &Entity<Editor>, mut menu: PopupMenu, advice: Advice) -> PopupMenu {
+fn corrections(
+    editor: &Entity<Editor>,
+    mut menu: PopupMenu,
+    target: Target,
+    advice: Advice,
+) -> PopupMenu {
     let advice = Arc::new(advice);
     menu = menu.label(if advice.options.is_empty() {
         "Sin sugerencias"
@@ -169,7 +173,7 @@ fn corrections(editor: &Entity<Editor>, mut menu: PopupMenu, advice: Advice) -> 
                 .icon(icon("spell-check"))
                 .on_click(move |_, w, cx| {
                     _ = owner.update(cx, |e, cx| {
-                        pick.apply(i, e, w, cx);
+                        pick.apply(target, i, e, w, cx);
                     });
                 }),
         );
@@ -185,7 +189,7 @@ fn corrections(editor: &Entity<Editor>, mut menu: PopupMenu, advice: Advice) -> 
         .separator()
         .item(PopupMenuItem::new(label).on_click(move |_, _, cx| {
             _ = owner.update(cx, |e, cx| {
-                e.ignore_once(once.target, &once.issue, cx);
+                e.ignore_once(target, &once.issue, cx);
             });
         }));
     if advice.issue.finding == Finding::Spelling {
@@ -195,7 +199,6 @@ fn corrections(editor: &Entity<Editor>, mut menu: PopupMenu, advice: Advice) -> 
         ] {
             let word = advice.word.clone();
             let owner = editor.downgrade();
-            let target = advice.target;
             menu = menu.item(PopupMenuItem::new(label).on_click(move |_, _, cx| {
                 _ = owner.update(cx, |e, cx| {
                     if e.spelling_target(cx) == Some(target) {
