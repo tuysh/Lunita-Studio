@@ -11,3 +11,6 @@ pub use workspace::{Load, SaveState, Workspace};
 
 mod search;
 pub use search::search;
+
+mod proofreading;
+pub use proofreading::{Finding, Issue, Proofreader};

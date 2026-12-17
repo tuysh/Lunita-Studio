@@ -466,6 +466,7 @@ impl Studio {
             self.remember_place(cx);
             *self = Self::new(
                 Arc::clone(&self.library),
+                Arc::clone(&self.editor.read(cx).speller),
                 *ready,
                 self.writer.clone(),
                 self.prefs.clone(),

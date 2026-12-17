@@ -16,6 +16,7 @@ lunita-application.workspace = true
 gpui-kit.workspace = true
 
 [dev-dependencies]
+lunita-proofreading.workspace = true
 gpui-kit = { workspace = true, features = ["test-support"] }
 [build-dependencies]
 image = { version="0.25.10", default-features=false, features=["jpeg"] }

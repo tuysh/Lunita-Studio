@@ -31,7 +31,13 @@ fn switch_views_split_and_return_from_focus(cx: &mut TestAppContext) {
     let path = library.example().unwrap().path;
     cx.update(gpui_kit::init);
     let window = cx.open_window(size(px(1440.), px(900.)), |w, cx: &mut Context<Root>| {
-        let desktop = Desktop::open(library, Some(path), w, cx);
+        let desktop = Desktop::open(
+            library,
+            lunita_proofreading::Spanish::shared(),
+            Some(path),
+            w,
+            cx,
+        );
         Root::new(desktop, w, cx)
     });
     cx.run_until_parked();
@@ -108,7 +114,7 @@ fn welcome_does_not_create_a_demo_until_requested_and_can_return(cx: &mut TestAp
     let reader = Arc::clone(&library);
     cx.update(gpui_kit::init);
     let window = cx.open_window(size(px(1360.), px(850.)), |w, cx: &mut Context<Root>| {
-        let desktop = Desktop::open(library, None, w, cx);
+        let desktop = Desktop::open(library, lunita_proofreading::Spanish::shared(), None, w, cx);
         Root::new(desktop, w, cx)
     });
     cx.run_until_parked();
@@ -159,7 +165,7 @@ fn create_novel_from_title_and_choose_a_recent_story(cx: &mut TestAppContext) {
     ));
     cx.update(gpui_kit::init);
     let window = cx.open_window(size(px(1440.), px(900.)), |w, cx: &mut Context<Root>| {
-        let desktop = Desktop::open(library, None, w, cx);
+        let desktop = Desktop::open(library, lunita_proofreading::Spanish::shared(), None, w, cx);
         Root::new(desktop, w, cx)
     });
     cx.run_until_parked();
@@ -210,7 +216,13 @@ fn keyboard_shortcut_remap_preserves_the_other_actions(cx: &mut TestAppContext) 
     let reader = Arc::clone(&library);
     cx.update(gpui_kit::init);
     let window = cx.open_window(size(px(1440.), px(900.)), |w, cx: &mut Context<Root>| {
-        let desktop = Desktop::open(library, Some(path), w, cx);
+        let desktop = Desktop::open(
+            library,
+            lunita_proofreading::Spanish::shared(),
+            Some(path),
+            w,
+            cx,
+        );
         Root::new(desktop, w, cx)
     });
     cx.run_until_parked();
@@ -277,7 +289,13 @@ fn continuous_prose_keeps_edits_cursors_and_undo_inside_each_scene(cx: &mut Test
     drop(opened);
     cx.update(gpui_kit::init);
     let window = cx.open_window(size(px(1440.), px(900.)), |w, cx: &mut Context<Root>| {
-        let desktop = Desktop::open(library, Some(path), w, cx);
+        let desktop = Desktop::open(
+            library,
+            lunita_proofreading::Spanish::shared(),
+            Some(path),
+            w,
+            cx,
+        );
         Root::new(desktop, w, cx)
     });
     cx.run_until_parked();
@@ -349,7 +367,7 @@ fn smallest_window_at_double_scale_keeps_primary_actions_and_selected_card_visib
     library.save_preferences(&prefs).unwrap();
     cx.update(gpui_kit::init);
     let window = cx.open_window(size(px(700.), px(460.)), |w, cx: &mut Context<Root>| {
-        let desktop = Desktop::open(library, None, w, cx);
+        let desktop = Desktop::open(library, lunita_proofreading::Spanish::shared(), None, w, cx);
         Root::new(desktop, w, cx)
     });
     cx.run_until_parked();
@@ -469,7 +487,13 @@ fn plan_selection_can_replace_unloaded_text_split_and_capture_versions(cx: &mut 
 
     cx.update(gpui_kit::init);
     let window = cx.open_window(size(px(1440.), px(900.)), |w, cx: &mut Context<Root>| {
-        let desktop = Desktop::open(library, Some(path), w, cx);
+        let desktop = Desktop::open(
+            library,
+            lunita_proofreading::Spanish::shared(),
+            Some(path),
+            w,
+            cx,
+        );
         Root::new(desktop, w, cx)
     });
     cx.run_until_parked();
@@ -592,7 +616,13 @@ fn typing_without_pauses_saves_before_the_writer_stops(cx: &mut TestAppContext) 
     };
     cx.update(gpui_kit::init);
     let window = cx.open_window(size(px(1360.), px(850.)), |w, cx: &mut Context<Root>| {
-        let desktop = Desktop::open(library, Some(path.clone()), w, cx);
+        let desktop = Desktop::open(
+            library,
+            lunita_proofreading::Spanish::shared(),
+            Some(path.clone()),
+            w,
+            cx,
+        );
         Root::new(desktop, w, cx)
     });
     cx.run_until_parked();
@@ -641,7 +671,13 @@ fn selection_counts_follow_the_active_pane_and_ignore_stale_results(cx: &mut Tes
     drop(library.create(&path, "Marea").unwrap());
     cx.update(gpui_kit::init);
     let window = cx.open_window(size(px(1440.), px(900.)), |w, cx: &mut Context<Root>| {
-        let desktop = Desktop::open(library, Some(path), w, cx);
+        let desktop = Desktop::open(
+            library,
+            lunita_proofreading::Spanish::shared(),
+            Some(path),
+            w,
+            cx,
+        );
         Root::new(desktop, w, cx)
     });
     cx.run_until_parked();
@@ -715,7 +751,7 @@ fn client_controls_close_after_the_last_pending_edit(cx: &mut TestAppContext) {
     let reader = Arc::clone(&library);
     cx.update(gpui_kit::init);
     let window = cx.open_window(size(px(1280.), px(850.)), |w, cx: &mut Context<Root>| {
-        let desktop = Desktop::open(library, None, w, cx);
+        let desktop = Desktop::open(library, lunita_proofreading::Spanish::shared(), None, w, cx);
         Root::new(desktop, w, cx)
     });
     cx.run_until_parked();
@@ -787,7 +823,13 @@ fn folding_an_outline_keeps_totals_and_does_not_collapse_the_binder(cx: &mut Tes
     drop(opened);
     cx.update(gpui_kit::init);
     let window = cx.open_window(size(px(1440.), px(928.)), |w, cx: &mut Context<Root>| {
-        let desktop = Desktop::open(library, Some(path), w, cx);
+        let desktop = Desktop::open(
+            library,
+            lunita_proofreading::Spanish::shared(),
+            Some(path),
+            w,
+            cx,
+        );
         Root::new(desktop, w, cx)
     });
     cx.run_until_parked();
@@ -847,7 +889,13 @@ fn cards_preserve_section_breaks_and_reveal_the_active_scene_after_resize(cx: &m
     let path = library.example().unwrap().path;
     cx.update(gpui_kit::init);
     let window = cx.open_window(size(px(1440.), px(928.)), |w, cx: &mut Context<Root>| {
-        let desktop = Desktop::open(library, Some(path), w, cx);
+        let desktop = Desktop::open(
+            library,
+            lunita_proofreading::Spanish::shared(),
+            Some(path),
+            w,
+            cx,
+        );
         Root::new(desktop, w, cx)
     });
     cx.run_until_parked();
@@ -911,7 +959,7 @@ fn a_full_recent_list_fits_the_start_page_without_opening_any_story(cx: &mut Tes
     library.save_preferences(&prefs).unwrap();
     cx.update(gpui_kit::init);
     let window = cx.open_window(size(px(1440.), px(928.)), |w, cx: &mut Context<Root>| {
-        let desktop = Desktop::open(library, None, w, cx);
+        let desktop = Desktop::open(library, lunita_proofreading::Spanish::shared(), None, w, cx);
         Root::new(desktop, w, cx)
     });
     cx.run_until_parked();
@@ -966,7 +1014,13 @@ fn expanding_the_tree_reclaims_the_illustration_space_without_resizing(cx: &mut 
     drop(opened);
     cx.update(gpui_kit::init);
     let window = cx.open_window(size(px(1440.), px(928.)), |w, cx: &mut Context<Root>| {
-        let desktop = Desktop::open(library, Some(path), w, cx);
+        let desktop = Desktop::open(
+            library,
+            lunita_proofreading::Spanish::shared(),
+            Some(path),
+            w,
+            cx,
+        );
         Root::new(desktop, w, cx)
     });
     cx.run_until_parked();
@@ -1000,7 +1054,13 @@ fn focus_mode_fades_after_an_edit_without_moving_the_page(cx: &mut TestAppContex
     let path = library.example().unwrap().path;
     cx.update(gpui_kit::init);
     let window = cx.open_window(size(px(1280.), px(850.)), |w, cx: &mut Context<Root>| {
-        let desktop = Desktop::open(library, Some(path), w, cx);
+        let desktop = Desktop::open(
+            library,
+            lunita_proofreading::Spanish::shared(),
+            Some(path),
+            w,
+            cx,
+        );
         Root::new(desktop, w, cx)
     });
     cx.run_until_parked();
@@ -1068,7 +1128,13 @@ fn snapshot_labels_and_restore_survive_a_resize(cx: &mut TestAppContext) {
     let reader = Arc::clone(&library);
     cx.update(gpui_kit::init);
     let window = cx.open_window(size(px(1440.), px(928.)), |w, cx: &mut Context<Root>| {
-        let desktop = Desktop::open(library, Some(path.clone()), w, cx);
+        let desktop = Desktop::open(
+            library,
+            lunita_proofreading::Spanish::shared(),
+            Some(path.clone()),
+            w,
+            cx,
+        );
         Root::new(desktop, w, cx)
     });
     cx.run_until_parked();
@@ -1179,7 +1245,13 @@ fn a_failed_copy_does_not_mask_or_dismiss_the_save_error(cx: &mut TestAppContext
     drop(library.create(&path, "Marea").unwrap());
     cx.update(gpui_kit::init);
     let window = cx.open_window(size(px(1440.), px(928.)), |w, cx: &mut Context<Root>| {
-        let desktop = Desktop::open(library, Some(path.clone()), w, cx);
+        let desktop = Desktop::open(
+            library,
+            lunita_proofreading::Spanish::shared(),
+            Some(path.clone()),
+            w,
+            cx,
+        );
         Root::new(desktop, w, cx)
     });
     cx.run_until_parked();
@@ -1280,7 +1352,13 @@ fn snapshot_changes_wrap_and_cancel_without_editing_the_scene(cx: &mut TestAppCo
     let reader = Arc::clone(&library);
     cx.update(gpui_kit::init);
     let window = cx.open_window(size(px(1440.), px(928.)), |w, cx: &mut Context<Root>| {
-        let desktop = Desktop::open(library, Some(path.clone()), w, cx);
+        let desktop = Desktop::open(
+            library,
+            lunita_proofreading::Spanish::shared(),
+            Some(path.clone()),
+            w,
+            cx,
+        );
         Root::new(desktop, w, cx)
     });
     cx.run_until_parked();

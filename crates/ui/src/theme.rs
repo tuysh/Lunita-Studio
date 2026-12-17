@@ -54,6 +54,7 @@ icon_assets!(
         RotateCcwClock,
         Save,
         Sparkles,
+        SpellCheck,
         SquarePen,
         StickyNote,
         Strikethrough,

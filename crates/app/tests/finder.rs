@@ -40,7 +40,13 @@ impl Manuscript {
             size(px(1260.), px(800.))
         };
         let window = cx.open_window(dims, |w, cx: &mut Context<Root>| {
-            let desktop = Desktop::open(local, Some(path), w, cx);
+            let desktop = Desktop::open(
+                local,
+                lunita_proofreading::Spanish::shared(),
+                Some(path),
+                w,
+                cx,
+            );
             Root::new(desktop, w, cx)
         });
         let this = Self {

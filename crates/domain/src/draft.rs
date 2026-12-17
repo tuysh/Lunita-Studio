@@ -80,6 +80,13 @@ impl Splice {
             self.start + self.inserted + at.saturating_sub(self.start + self.removed)
         }
     }
+    /// Reuse an annotation only if neither its contents nor its word
+    /// boundaries were touched. A subsequent scan validates the full window.
+    pub fn untouched(self, range: Range<usize>) -> Option<Range<usize>> {
+        (range.end < self.start || range.start > self.start + self.removed)
+            .then(|| self.map(range.start)..self.map(range.end))
+    }
+
     pub fn map_selection(self, sel: Selection) -> Selection {
         Selection {
             anchor: self.map(sel.anchor),

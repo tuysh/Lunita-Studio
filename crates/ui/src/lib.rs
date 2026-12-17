@@ -14,7 +14,7 @@ use gpui_kit::{
     img,
     prelude::*,
 };
-use lunita_application::{Preferences, SharedLibrary};
+use lunita_application::{Preferences, SharedLibrary, SharedSpeller};
 use settings::SettingsWriter;
 use std::{path::PathBuf, sync::Arc};
 use studio::{
@@ -31,6 +31,7 @@ enum Launch {
 
 pub struct Desktop {
     library: SharedLibrary,
+    speller: SharedSpeller,
     studio: Option<Entity<Studio>>,
     form: Option<Entity<new_story::NewStory>>,
     prefs: Preferences,
@@ -48,6 +49,7 @@ pub struct Desktop {
 impl Desktop {
     pub fn open(
         library: SharedLibrary,
+        speller: SharedSpeller,
         path: Option<PathBuf>,
         window: &mut Window,
         cx: &mut App,
@@ -60,6 +62,7 @@ impl Desktop {
         let root = cx.new(|cx| {
             let mut desktop = Self {
                 library,
+                speller,
                 writer,
                 prefs: Preferences::default(),
                 focus: cx.focus_handle().tab_stop(true),
@@ -204,6 +207,7 @@ impl Desktop {
                         let view = cx.new(|cx| {
                             Studio::new(
                                 library,
+                                Arc::clone(&this.speller),
                                 session,
                                 this.writer.clone(),
                                 this.prefs.clone(),

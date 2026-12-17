@@ -66,7 +66,13 @@ impl Story {
             size(px(1440.), px(928.))
         };
         let window = cx.open_window(dims, |w, cx: &mut Context<Root>| {
-            let desktop = Desktop::open(local, Some(opened.path), w, cx);
+            let desktop = Desktop::open(
+                local,
+                lunita_proofreading::Spanish::shared(),
+                Some(opened.path),
+                w,
+                cx,
+            );
             Root::new(desktop, w, cx)
         });
         Self {

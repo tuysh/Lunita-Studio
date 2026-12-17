@@ -4231,6 +4231,7 @@ name = "lunita-proofreading"
 version = "1.1.1"
 dependencies = [
  "lunita-application",
+ "lunita-domain",
  "spellbook",
 ]
 
@@ -4270,6 +4271,7 @@ dependencies = [
  "jiff 0.2.46",
  "lunita-application",
  "lunita-domain",
+ "lunita-proofreading",
 ]
 
 [[package]]

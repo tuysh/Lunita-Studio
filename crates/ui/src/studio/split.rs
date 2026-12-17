@@ -58,6 +58,7 @@ impl Studio {
             match event {
                 Event::Cross(landing) => s.cross(*landing, w, cx),
                 Event::Visible(ids) => s.visible_scenes(ids, cx),
+                Event::Word(word, remember) => s.word(word, *remember, w, cx),
                 Event::Edited(delta) => {
                     if s.focus_mode && s.editor == *source {
                         s.controls_hidden = true;
@@ -130,7 +131,8 @@ impl Studio {
             return;
         }
         self.stop_continuous(cx);
-        let second = cx.new(|cx| Editor::new(self.book.clone(), self.prefs.clone(), cx));
+        let speller = std::sync::Arc::clone(&self.editor.read(cx).speller);
+        let second = cx.new(|cx| Editor::new(self.book.clone(), speller, self.prefs.clone(), cx));
         second.update(cx, |e, cx| e.duplicate_view(self.editor.read(cx)));
         self._subscriptions
             .extend(Self::track_editor(&second, w, cx));

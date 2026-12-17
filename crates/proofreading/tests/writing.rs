@@ -1,0 +1,138 @@
+use lunita_application::{Finding, Proofreader, SharedSpeller, Workspace};
+use lunita_domain::{Document, Id, Kind, Project};
+use lunita_proofreading::Spanish;
+use std::sync::LazyLock;
+
+static ES: LazyLock<SharedSpeller> = LazyLock::new(Spanish::shared);
+
+fn story() -> Workspace {
+    let mut p = Project::new("La costa").unwrap();
+    let id = p.add(Id::MANUSCRIPT, Kind::Text, "Prólogo").unwrap();
+    Workspace::new(p, id, Document::default())
+}
+
+fn words(reader: &Proofreader, doc: &Document) -> Vec<String> {
+    reader
+        .issues(doc, 0..doc.len())
+        .into_iter()
+        .map(|i| doc.slice(i.range))
+        .collect()
+}
+
+#[test]
+fn fiction_keeps_scalar_offsets_across_emoji_accents_and_spanish_dialogue() {
+    let reader = story().proofreader(&ES);
+    let doc = Document::from(
+        "🌙 —¿I\u{301}ñigo? —dijo Vera—. «El arbol, el corazon y el cafe\u{301}».\n¡Vamos! Yo quería escrivir…",
+    );
+    assert_eq!(words(&reader, &doc), ["arbol", "corazon", "escrivir"]);
+    for issue in reader.issues(&doc, 0..doc.len()) {
+        assert_eq!(issue.finding, Finding::Spelling);
+        assert_eq!(issue.range, issue.edit_range());
+        assert!(!reader.suggestions(&doc.slice(issue.range)).is_empty());
+    }
+    let doc = Document::from(
+        "¡Siéntate! Oí a Inés. Vos tenés razón. \n—Te quiero —susurró—. Contándoselo ahora, ¿no?",
+    );
+    assert!(words(&reader, &doc).is_empty());
+}
+
+#[test]
+fn protected_tokens_and_numeric_codes_are_not_sent_to_the_dictionary() {
+    let reader = story().proofreader(&ES);
+    let doc = Document::from(
+        "—Visita https://ejemplo.org/camion. pruebax@dominio.es www.inventadozz.com C3PO 3ABC NASA II #ArbolZ @Havia Xx_zx /tmp/pruebazz.lun 龙中文 Привет O’Neill.\nÁrbol, bolver.",
+    );
+    assert_eq!(words(&reader, &doc), ["bolver"]);
+    for text in [
+        "nombre@arbol",
+        "https://faro.es/arbol",
+        "C3PO",
+        "un_arbol",
+        "@arbol",
+        ".arbol",
+        "...",
+        "arbol.cancion",
+        "qEu",
+        "arbol ",
+    ] {
+        let doc = Document::from(text);
+        assert!(reader.automatic(&doc, doc.len()).is_none(), "{text}");
+    }
+}
+
+#[test]
+fn local_words_suppress_spelling_and_autocorrection_without_affecting_another_story() {
+    let mut session = story();
+    let old = session.proofreader(&ES);
+    let doc = Document::from("—¡Arbol! Atherlyon ☀");
+    assert_eq!(words(&old, &doc), ["Arbol", "Atherlyon"]);
+    assert_eq!(old.automatic(&doc, 8), Some((2..7, "Árbol".to_string())));
+    session.learn_word("Arbol").unwrap();
+    session.ignore_word("Atherlyon").unwrap();
+    let reader = session.proofreader(&ES);
+    assert!(words(&reader, &doc).is_empty());
+    assert_eq!(reader.automatic(&doc, 8), None);
+    session.reset_ignored();
+    assert_eq!(words(&session.proofreader(&ES), &doc), ["Atherlyon"]);
+    assert_eq!(words(&old, &doc), ["Arbol", "Atherlyon"]);
+    assert_eq!(
+        words(&story().proofreader(&ES), &doc),
+        ["Arbol", "Atherlyon"]
+    );
+}
+
+#[test]
+fn only_adjacent_words_with_horizontal_spaces_are_repeats() {
+    let reader = story().proofreader(&ES);
+    let doc =
+        Document::from("No, no. El mar.\nEl mar mar, el  el cielo. Noche\nNoche. Luna —luna—.");
+    let issues = reader.issues(&doc, 0..doc.len());
+    assert_eq!(issues.len(), 2, "{issues:?}");
+    assert_eq!(doc.slice(issues[0].edit_range()), " mar");
+    assert_eq!(doc.slice(issues[1].edit_range()), "  el");
+}
+
+#[test]
+fn next_and_previous_wrap_and_handle_repeats_urls_and_accents_at_block_edges() {
+    let reader = story().proofreader(&ES);
+    let source = format!(
+        "{}cancion {}hola hola {}https://hola.es/abccddd {}a\u{301}rbol, cafe.",
+        " ".repeat(8190),
+        " ".repeat(8192 - 12),
+        " ".repeat(8192 - 10),
+        " ".repeat(8192 - 25)
+    );
+    let doc = Document::from(source.as_str());
+    let all = reader.issues(&doc, 0..doc.len());
+    assert_eq!(words(&reader, &doc), ["cancion", "hola", "cafe"]);
+    for i in 0..all.len() {
+        let issue = &all[i];
+        let next = &all[(i + 1) % all.len()];
+        let prev = &all[(i + all.len() - 1) % all.len()];
+        assert_eq!(
+            reader.seek(&doc, issue.range.end, true, || false).as_ref(),
+            Some(next)
+        );
+        assert_eq!(
+            reader
+                .seek(&doc, issue.range.start, false, || false)
+                .as_ref(),
+            Some(prev)
+        );
+        let one = reader.issues(&doc, issue.range.start..issue.range.start + 1);
+        assert_eq!(one.as_slice(), std::slice::from_ref(issue));
+    }
+    assert!(reader.seek(&doc, 0, true, || true).is_none());
+}
+
+#[test]
+fn very_long_tokens_do_not_turn_into_invented_words_at_the_viewport_edge() {
+    let reader = story().proofreader(&ES);
+    let source = format!("{} qeu", "zzw".repeat(35_000));
+    let doc = Document::from(source.as_str());
+    assert!(reader.issues(&doc, 60_000..61_000).is_empty());
+    assert_eq!(words(&reader, &doc), ["qeu"]);
+    assert!(reader.automatic(&doc, 60_000).is_none());
+    assert_eq!(reader.automatic(&doc, doc.len()).unwrap().1, "que");
+}

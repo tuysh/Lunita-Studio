@@ -12,3 +12,6 @@ workspace = true
 [dependencies]
 lunita-application.workspace = true
 spellbook = "0.4.2"
+
+[dev-dependencies]
+lunita-domain.workspace = true

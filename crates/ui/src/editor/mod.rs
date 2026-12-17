@@ -1,11 +1,14 @@
 //! Manuscript input, independent viewport state and native text service bridge.
 mod clipboard;
+mod context;
 mod continuous;
 pub(crate) use continuous::Landing;
 use continuous::Sequence;
 mod input;
 mod layout;
 mod preview;
+mod spelling;
+use gpui_kit::component::menu::ContextMenuExt;
 use gpui_kit::{
     App, ElementInputHandler, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent,
     MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Role, ScrollEvent,
@@ -15,6 +18,8 @@ use layout::{Frame, Page, Scroll};
 use lunita_application::{Preferences, Workspace};
 use lunita_domain::{Document, Draft, Id, Mark, Selection, Splice};
 pub(crate) use preview::Comparison;
+use spelling::Live;
+pub(crate) use spelling::Target;
 use std::{collections::BTreeMap, ops::Range};
 
 #[derive(Debug, Clone, Copy)]
@@ -36,6 +41,7 @@ pub(crate) enum Event {
     Focused,
     Cross(Landing),
     Visible(Vec<Id>),
+    Word(String, bool),
 }
 
 pub(crate) struct Editor {
@@ -43,6 +49,10 @@ pub(crate) struct Editor {
     book: Entity<Workspace>,
     focus: FocusHandle,
     prefs: Preferences,
+    pub(crate) speller: lunita_application::SharedSpeller,
+    live: Live,
+    typed_end: Option<usize>,
+    pub(crate) recent_fix: Option<(String, String)>,
     frame: Option<Frame>,
     sequence: Option<Sequence>,
     scroll: Scroll,
@@ -67,12 +77,21 @@ impl Focusable for Editor {
 }
 
 impl Editor {
-    pub fn new(book: Entity<Workspace>, prefs: Preferences, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        book: Entity<Workspace>,
+        speller: lunita_application::SharedSpeller,
+        prefs: Preferences,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let id = book.read(cx).selected();
         let mut editor = Self {
             book,
             id,
             prefs,
+            speller,
+            live: Live::default(),
+            typed_end: None,
+            recent_fix: None,
             focus: cx.focus_handle().tab_stop(true),
             frame: None,
             sequence: None,
@@ -126,7 +145,10 @@ impl Editor {
     }
 
     pub fn show(&mut self, id: Id, cx: &mut Context<Self>) {
+        self.typed_end = None;
+        self.recent_fix = None;
         if self.id != id {
+            self.live = Live::default();
             self.bookmarks
                 .insert(self.id, (self.scroll, self.selection));
             self.id = id;
@@ -180,6 +202,9 @@ impl Editor {
             }
         };
         if id == self.id {
+            self.typed_end = None;
+            self.recent_fix = None;
+            self.live.edited(id, change);
             map(&mut self.scroll, &mut self.selection);
             self.marked = None;
             cx.notify();
@@ -221,6 +246,8 @@ impl Editor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.typed_end = None;
+        self.recent_fix = None;
         let changed = self.book.update(cx, |w, _| {
             w.edit(self.id, |draft| {
                 if let Some(selection) = self.selection {
@@ -239,6 +266,7 @@ impl Editor {
                 .read(cx)
                 .draft(self.id)
                 .and_then(Draft::last_splice);
+            self.live.edited(self.id, delta);
             cx.emit(Event::Edited(delta));
         } else {
             window.notify_text_selection_changed(&self.focus);
@@ -249,6 +277,8 @@ impl Editor {
 
     pub fn select(&mut self, s: Selection, window: &mut Window, cx: &mut Context<Self>) {
         self.marked = None;
+        self.recent_fix = None;
+        self.typed_end = None;
         let Some(draft) = self.book.read(cx).draft(self.id) else {
             return;
         };
@@ -472,7 +502,7 @@ impl Editor {
                 "up" | "down" | "left" | "right" | "home" | "end" | "pageup" | "pagedown" => {
                     self.navigate(key, m.shift, m.control, window, cx)
                 }
-                "enter" if !m.control => self.insert("\n", window, cx),
+                "enter" if !m.control => self.typed("\n", window, cx),
                 "backspace" | "delete" if !self.read_only(cx) => {
                     self.change(|d| d.erase(key == "delete", m.control), window, cx)
                 }
@@ -647,6 +677,7 @@ impl Render for Editor {
             .when(!locked, |region| region.cursor_text())
             .on_key_down(cx.listener(Self::key))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
+            .on_mouse_down(MouseButton::Right, cx.listener(Self::context_down))
             .on_mouse_move(cx.listener(Self::mouse_move))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::mouse_up))
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::mouse_up))
@@ -679,13 +710,24 @@ impl Render for Editor {
                                 cx,
                             );
                         }
-                        for (_, part, frame) in &spread.others {
+                        for (id, part, frame) in &spread.others {
                             frame.paint(part, false, w, cx);
+                            editor.read(cx).paint_issues(*id, part, frame, w, cx);
                         }
                         spread
                             .current
                             .paint(&page, !locked && focus.is_focused(w), w, cx);
-                        editor.update(cx, |this, cx| this.record_spread(spread, w, cx));
+                        editor.read(cx).paint_issues(
+                            editor.read(cx).id,
+                            &page,
+                            &spread.current,
+                            w,
+                            cx,
+                        );
+                        editor.update(cx, |this, cx| {
+                            this.request_spelling(&spread, w, cx);
+                            this.record_spread(spread, w, cx)
+                        });
                     },
                 )
                 .size_full(),
@@ -699,7 +741,8 @@ impl Render for Editor {
                 .text_color(cx.theme().muted_foreground)
                 .child("Abriendo documento…");
         }
-        region
+        let owner = cx.weak_entity();
+        region.context_menu(move |menu, w, cx| Self::context_menu(&owner, menu, w, cx))
     }
 }
 

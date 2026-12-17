@@ -15,7 +15,14 @@ fn keyboard_clipboard_and_marked_ranges(cx: &mut TestAppContext) {
         let mut p = Project::new("La costa").unwrap();
         let id = p.add(Id::MANUSCRIPT, Kind::Text, "Primera escena").unwrap();
         let book = cx.new(|_| Workspace::new(p, id, Document::default()));
-        let editor = cx.new(|cx| Editor::new(book, Preferences::default(), cx));
+        let editor = cx.new(|cx| {
+            Editor::new(
+                book,
+                lunita_proofreading::Spanish::shared(),
+                Preferences::default(),
+                cx,
+            )
+        });
         editor.focus_handle(cx).focus(w, cx);
         view = Some(editor.clone());
         Root::new(editor, w, cx)
@@ -88,7 +95,14 @@ fn discarded_text_can_be_copied_but_not_changed_by_a_stale_input_handler(cx: &mu
         let mut p = Project::new("El puerto").unwrap();
         let id = p.add(Id::MANUSCRIPT, Kind::Text, "Mar").unwrap();
         let book = cx.new(|_| Workspace::new(p, id, Document::from("Isla 海")));
-        let editor = cx.new(|cx| Editor::new(book, Preferences::default(), cx));
+        let editor = cx.new(|cx| {
+            Editor::new(
+                book,
+                lunita_proofreading::Spanish::shared(),
+                Preferences::default(),
+                cx,
+            )
+        });
         editor.focus_handle(cx).focus(w, cx);
         view = Some(editor.clone());
         Root::new(editor, w, cx)
@@ -136,6 +150,83 @@ fn discarded_text_can_be_copied_but_not_changed_by_a_stale_input_handler(cx: &mu
         w.render_frame(cx);
         w.input("Restaurada", cx);
         assert_eq!(book.read(cx).current().unwrap().body().text(), "Restaurada");
+    })
+    .unwrap();
+}
+
+#[gpui_kit::test]
+fn autocorrection_respects_input_source_history_and_editor_state(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let mut view = None;
+    let window = cx.open_window(size(px(940.), px(680.)), |w, cx: &mut Context<Root>| {
+        let mut p = Project::new("El bosque").unwrap();
+        let id = p.add(Id::MANUSCRIPT, Kind::Text, "Escena").unwrap();
+        let book = cx.new(|_| Workspace::new(p, id, Document::default()));
+        let editor = cx.new(|cx| {
+            Editor::new(
+                book,
+                lunita_proofreading::Spanish::shared(),
+                {
+                    let mut prefs = Preferences::default();
+                    prefs.autocorrect = true;
+                    prefs
+                },
+                cx,
+            )
+        });
+        editor.focus_handle(cx).focus(w, cx);
+        view = Some(editor.clone());
+        Root::new(editor, w, cx)
+    });
+    let editor = view.unwrap();
+    let body = |cx: &App| editor.read(cx).snapshot(cx).unwrap().0.text();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        let type_word = |w: &mut Window, cx: &mut App| {
+            for letter in ["a", "r", "b", "o", "l"] {
+                w.input(letter, cx);
+            }
+        };
+        type_word(w, cx);
+        let before = editor.read(cx).spelling_target(cx).unwrap();
+        w.input(" ", cx);
+        assert_eq!(body(cx), "árbol ");
+        assert_eq!(editor.read(cx).position(), Selection::caret(6));
+        assert!(editor.read(cx).recent_fix.is_some());
+        w.press("ctrl-z", cx);
+        assert_eq!(body(cx), "arbol ");
+        assert!(editor.read(cx).recent_fix.is_none());
+        // The same text may reappear after undo. Never apply stale advice.
+        assert!(!editor.update(cx, |e, cx| e.correct(before, 0..5, "arbol", "árbol", w, cx)));
+        w.press("ctrl-shift-z", cx);
+        assert_eq!(body(cx), "árbol ");
+        type_word(w, cx);
+        w.input(",", cx);
+        w.press("enter", cx);
+        assert_eq!(body(cx), "árbol árbol,\n");
+        cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string("arbol".to_string()));
+        w.press("ctrl-v", cx);
+        w.input(" ", cx);
+        type_word(w, cx);
+        w.press("left", cx);
+        w.press("right", cx);
+        w.input(" ", cx);
+        let bounds = editor.read(cx).frame.as_ref().unwrap().bounds;
+        let mut ime = TestInput::new(ElementInputHandler::new(bounds, editor.clone()), w);
+        ime.compose_text(None, "arb", Some(3..3), cx);
+        ime.commit_text("arbol", cx);
+        w.input(" ", cx);
+        assert_eq!(body(cx), "árbol árbol,\narbol arbol arbol ");
+        let book = editor.read(cx).book.clone();
+        book.update(cx, |b, _| b.learn_word("Arbol").unwrap());
+        type_word(w, cx);
+        w.input(" ", cx);
+        let current = editor.read(cx).spelling_target(cx).unwrap();
+        editor.update(cx, |e, cx| {
+            e.locked = true;
+            assert!(!e.correct(current, 13..18, "arbol", "árbol", w, cx));
+        });
+        assert_eq!(body(cx), "árbol árbol,\narbol arbol arbol arbol ");
     })
     .unwrap();
 }

@@ -84,6 +84,10 @@ impl EntityInputHandler for Editor {
         };
         let marked = self.marked.take();
         let area = range.map(|r| chars(&doc, r)).or_else(|| marked.clone());
+        if area.is_none() {
+            self.typed(text, w, cx);
+            return;
+        }
         self.change(
             |d| {
                 if let Some(r) = area {

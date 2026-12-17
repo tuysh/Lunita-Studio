@@ -100,6 +100,7 @@ impl Studio {
         let owner = cx.weak_entity();
         let p = &self.prefs;
         let (dark, steady, typewriter, scale) = (p.dark, p.reduced_motion, p.typewriter, p.scale);
+        let (spelling, automatic) = (p.spelling, p.autocorrect);
         tool("settings", "settings-2", "Preferencias")
             .dropdown_menu(move |mut m, w, _| {
                 let toggle = |label, checked, f: fn(&mut Preferences)| {
@@ -127,6 +128,14 @@ impl Studio {
                     }))
                     .item(toggle("Reducir movimiento", steady, |p| {
                         p.reduced_motion = !p.reduced_motion
+                    }))
+                    .separator()
+                    .label("Ortografía · Español")
+                    .item(toggle("Subrayar al escribir", spelling, |p| {
+                        p.spelling = !p.spelling
+                    }))
+                    .item(toggle("Autocorregir al escribir", automatic, |p| {
+                        p.autocorrect = !p.autocorrect
                     }))
                     .separator()
                     .label("Tamaño de la interfaz");
@@ -605,50 +614,81 @@ impl Studio {
                 )
                 .child(rule(cx))
             })
-            .child(if let Some(stats) = &self.selection {
-                let wide = room >= if small { 48. } else { 37. };
-                let label = stats.label(words, wide);
-                h_flex()
-                    .id("selection-stats")
-                    .role(Role::Group)
-                    .aria_label(format!("Selección, {}", stats.label(words, true)))
-                    .test_support()
-                    .flex_1()
-                    .min_w_0()
-                    .gap_2()
-                    .overflow_hidden()
-                    .child(
-                        div()
-                            .flex_none()
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(cx.theme().primary)
-                            .child("Selección"),
-                    )
-                    .child(div().truncate().min_w_0().child(label))
-                    .into_any_element()
-            } else {
-                let words_text = word_label(words);
-                let characters_text = character_label(chars);
-                h_flex()
-                    .id("scene-stats")
-                    .role(Role::Group)
-                    .aria_label(format!("{words_text}, {characters_text}"))
-                    .test_support()
-                    .flex_1()
-                    .min_w_0()
-                    .gap_2()
-                    .overflow_hidden()
-                    .child(div().flex_none().child(words_text))
-                    .when(room > if small { 38. } else { 26. }, |v| {
-                        v.child("·").child(div().flex_none().child(characters_text))
-                    })
-                    .when(room > if small { 49. } else { 40. }, |v| {
-                        v.child(rule(cx))
-                            .child(icon("clock").size_3p5())
-                            .child(format!("{} min", number(reading)))
-                    })
-                    .into_any_element()
-            })
+            .child(
+                if let Some((before, after)) = &self.editor.read(cx).recent_fix {
+                    let title = format!("{before} → {after}");
+                    h_flex()
+                        .flex_1()
+                        .min_w_0()
+                        .gap_1()
+                        .overflow_hidden()
+                        .child(
+                            Button::new("undo-autocorrect")
+                                .ghost()
+                                .small()
+                                .accessibility_label(format!(
+                                    "Deshacer autocorrección de «{before}» a «{after}»"
+                                ))
+                                .tooltip("Deshacer autocorrección · Ctrl+Z")
+                                .icon(icon("undo-2"))
+                                .label("Deshacer")
+                                .on_click(cx.listener(|s, _, w, cx| {
+                                    s.editor.update(cx, |e, cx| e.command(Command::Undo, w, cx))
+                                })),
+                        )
+                        .child(
+                            div()
+                                .min_w_0()
+                                .truncate()
+                                .text_color(cx.theme().foreground)
+                                .child(title),
+                        )
+                        .into_any_element()
+                } else if let Some(stats) = &self.selection {
+                    let wide = room >= if small { 48. } else { 37. };
+                    let label = stats.label(words, wide);
+                    h_flex()
+                        .id("selection-stats")
+                        .role(Role::Group)
+                        .aria_label(format!("Selección, {}", stats.label(words, true)))
+                        .test_support()
+                        .flex_1()
+                        .min_w_0()
+                        .gap_2()
+                        .overflow_hidden()
+                        .child(
+                            div()
+                                .flex_none()
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(cx.theme().primary)
+                                .child("Selección"),
+                        )
+                        .child(div().truncate().min_w_0().child(label))
+                        .into_any_element()
+                } else {
+                    let words_text = word_label(words);
+                    let characters_text = character_label(chars);
+                    h_flex()
+                        .id("scene-stats")
+                        .role(Role::Group)
+                        .aria_label(format!("{words_text}, {characters_text}"))
+                        .test_support()
+                        .flex_1()
+                        .min_w_0()
+                        .gap_2()
+                        .overflow_hidden()
+                        .child(div().flex_none().child(words_text))
+                        .when(room > if small { 38. } else { 26. }, |v| {
+                            v.child("·").child(div().flex_none().child(characters_text))
+                        })
+                        .when(room > if small { 49. } else { 40. }, |v| {
+                            v.child(rule(cx))
+                                .child(icon("clock").size_3p5())
+                                .child(format!("{} min", number(reading)))
+                        })
+                        .into_any_element()
+                },
+            )
             .when(
                 small && room > 21. && !matches!(b.state(), SaveState::Error(_)),
                 |v| v.child(self.save_status(cx)),

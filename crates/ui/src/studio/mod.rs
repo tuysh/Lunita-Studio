@@ -128,6 +128,7 @@ pub(super) struct Studio {
 impl Studio {
     pub(super) fn new(
         library: SharedLibrary,
+        speller: lunita_application::SharedSpeller,
         session: Opened,
         writer: SettingsWriter,
         mut prefs: Preferences,
@@ -145,7 +146,7 @@ impl Studio {
         prefs.remember(path.clone());
         window.set_window_title(&format!("{} · Lunita Studio", workspace.project().title()));
         let book = cx.new(|_| workspace);
-        let editor = cx.new(|cx| Editor::new(book.clone(), prefs.clone(), cx));
+        let editor = cx.new(|cx| Editor::new(book.clone(), speller, prefs.clone(), cx));
         let resume = prefs
             .bookmark(&path)
             .filter(|b| book.read(cx).project().node(b.active).is_some())
@@ -207,6 +208,31 @@ impl Studio {
         view.remember_place(cx);
         view.save_preferences(cx);
         view
+    }
+
+    fn word(&mut self, word: &str, remember: bool, w: &mut Window, cx: &mut Context<Self>) {
+        if self.in_trash(cx) || self.editor.read(cx).read_only(cx) {
+            return;
+        }
+        match self.book.update(cx, |b, _| {
+            if remember {
+                b.learn_word(word)
+            } else {
+                b.ignore_word(word)
+            }
+        }) {
+            Ok(true) => {
+                if remember {
+                    self.changed(w, cx);
+                }
+                cx.notify();
+            }
+            Ok(false) => {}
+            Err(e) => {
+                self.notice = Some(e.to_string());
+                cx.notify();
+            }
+        }
     }
 
     fn save_preferences(&mut self, cx: &mut Context<Self>) {

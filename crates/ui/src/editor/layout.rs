@@ -651,6 +651,54 @@ impl Frame {
         }
     }
 
+    pub(super) fn visible_range(&self) -> Range<usize> {
+        let mut visible = self
+            .blocks
+            .iter()
+            .filter(|b| b.end() >= self.bounds.top() && b.y < self.bounds.bottom());
+        let Some(first) = visible.next() else {
+            return 0..0;
+        };
+        let last = visible.next_back().unwrap_or(first);
+        first.range.start.saturating_sub(64)..last.range.end
+    }
+
+    pub(super) fn underline(
+        &self,
+        doc: &Document,
+        issues: &[lunita_application::Issue],
+        w: &mut Window,
+        cx: &App,
+    ) {
+        let m = &self.metrics;
+        for block in &self.blocks {
+            if block.end() < self.bounds.top() || block.y > self.bounds.bottom() {
+                continue;
+            }
+            let start = issues.partition_point(|issue| issue.range.end <= block.range.start);
+            for issue in &issues[start..] {
+                if issue.range.start >= block.range.end {
+                    break;
+                }
+                let repeated =
+                    matches!(issue.finding, lunita_application::Finding::Repeated { .. });
+                let line = UnderlineStyle {
+                    thickness: (m.rem * 0.074).max(px(1.)),
+                    color: Some(if repeated {
+                        cx.theme().primary
+                    } else {
+                        cx.theme().danger
+                    }),
+                    wavy: !repeated,
+                };
+                for rect in block.rectangles(doc, &issue.range, m) {
+                    let y = rect.top() + m.line * 0.5 + m.font_size * 0.59;
+                    w.paint_underline(point(rect.left(), y), rect.size.width, &line);
+                }
+            }
+        }
+    }
+
     pub fn paint(&self, page: &Page, focus: bool, window: &mut Window, cx: &mut App) {
         self.paint_with_highlights(page, focus, None, window, cx);
     }

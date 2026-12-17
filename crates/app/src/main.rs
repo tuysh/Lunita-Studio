@@ -64,7 +64,7 @@ fn main() {
             let window = gpui_kit::open_window(options, cx, move |w, cx| {
                 #[cfg(target_os = "linux")]
                 graphics::check_adapter(w, path.as_deref());
-                Desktop::open(library, path, w, cx)
+                Desktop::open(library, lunita_proofreading::Spanish::shared(), path, w, cx)
             });
             cx.spawn(async move |_| {
                 if let Err(error) = window.await {
