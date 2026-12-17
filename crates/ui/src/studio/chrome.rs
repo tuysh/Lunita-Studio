@@ -709,10 +709,10 @@ impl Studio {
                         .gap_2()
                         .overflow_hidden()
                         .child(div().flex_none().child(words_text))
-                        .when(room > if small { 38. } else { 26. }, |v| {
+                        .when(room > if small { 42. } else { 30. }, |v| {
                             v.child("·").child(div().flex_none().child(characters_text))
                         })
-                        .when(room > if small { 49. } else { 40. }, |v| {
+                        .when(room > if small { 53. } else { 44. }, |v| {
                             v.child(rule(cx))
                                 .child(icon("clock").size_3p5())
                                 .child(format!("{} min", number(reading)))
@@ -724,7 +724,8 @@ impl Studio {
                 small && room > 21. && !matches!(b.state(), SaveState::Error(_)),
                 |v| v.child(self.save_status(cx)),
             )
-            .when(room > 30., |v| {
+            .when(room > 16., |v| v.child(self.progress_link(room, small, cx)))
+            .when(room > 34., |v| {
                 v.child(
                     tool("smaller", "minus", "Reducir letra · Ctrl+−")
                         .disabled(size == 12)

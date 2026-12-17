@@ -616,6 +616,11 @@ impl Studio {
                 m.separator()
                     .item(field("Nombre del proyecto", "pencil", Field::ProjectName))
                     .item(field("Meta del manuscrito", "target", Field::BookGoal))
+                    .item(
+                        PopupMenuItem::new("Progreso de escritura…")
+                            .icon(icon("chart-no-axes-column"))
+                            .action(Box::new(super::Progress)),
+                    )
                     .separator()
                     .item(op("Importar manuscrito…", "file-input", Operation::Import))
                     .item(op("Guardar una copia…", "copy", Operation::Copy))

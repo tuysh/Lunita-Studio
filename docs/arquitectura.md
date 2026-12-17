@@ -81,6 +81,10 @@ En modo dividido los paneles usan el mismo documento y mantienen selecciones ind
 - `Workspace::section` conserva los totales hasta que cambia el número de palabras, una meta o la estructura. `Workspace::scene_number` enumera los documentos de texto del manuscrito en orden de lectura. Su índice solo se reconstruye si cambia el árbol. Plegar una parte o modificar una nota conserva ambos cálculos.
 - La interfaz calcula el espacio para la ilustración con el número de filas desplegadas del árbol y el alto disponible. El desplazamiento de la lista no cambia ese espacio. El formato de millares se aplica al presentar las cifras y el diálogo de metas admite los espacios de agrupación.
 
+### Progreso de escritura
+
+`Workspace::edit_on` calcula la diferencia entre recuentos incrementales de la misma escena de manuscrito, incluidos deshacer y rehacer. Solo consulta el día local si varía el número de palabras. No atribuye el texto de una escena a una fecha nueva cuando cambia de carpeta. [Progress](../crates/domain/src/progress.rs) conserva el saldo por día y [Sprint](../crates/application/src/sprint.rs) gestiona las pausas con un reloj monotónico. El adaptador gráfico mantiene una tarea mientras la sesión está en curso y actualiza el reloj visible una vez por segundo.
+
 ### Atlas
 
 [Atlas](../crates/domain/src/atlas.rs) mantiene los enlaces entre documentos de Investigación y escenas mediante identificadores estables. Un índice inverso permite mostrar los perfiles de una escena en el Inspector y calcular qué perfiles aparecen juntos sin consultar el texto de la novela. La selección de Atlas es independiente del cursor de escritura. El directorio, el mapa y los selectores solo dibujan las filas visibles. El guardado incluye los perfiles modificados en la misma transacción que los nodos.

@@ -22,6 +22,7 @@ Elige **Nueva historia** y escribe un título. Decide dónde guardar el archivo 
 - **Planifica** con las fichas agrupadas por parte. En [Esquema](docs/img/esquema.png) puedes plegar una carpeta sin perder su recuento de palabras. La indicación **Parcial** distingue las metas que solo cubren parte del texto. Las escenas conservan el mismo orden en las tres vistas.
 - **Conecta** personajes, lugares y tramas en el [Atlas de la historia](docs/guia.md#relaciona-personajes-lugares-y-tramas). Consulta sus apariciones y las escenas en común. En el mapa puedes ver y editar las relaciones sin cargar la prosa.
 - **Escribe** en una escena, recorre el libro en continuo o abre dos paneles desde [Vista](docs/img/vista.png). El pie identifica el panel activo y cuenta las palabras de la escena o de la selección. En **Concentración** los controles desaparecen al escribir y vuelven al mover el puntero.
+- **Sigue tu avance** con una [meta diaria y sesiones cronometradas](docs/guia.md#consulta-tu-avance-y-escribe-con-temporizador). El gráfico distingue días de crecimiento y días de recorte. El reloj se puede pausar sin interrumpir el editor.
 - **Corrige** nombres o frases con [Buscar y reemplazar](docs/guia.md#buscar-y-reemplazar). Puedes avanzar aparición por aparición o cambiarlas todas en la escena y deshacer el lote en un paso. Los filtros distinguen mayúsculas, palabras completas y expresiones regulares.
 - **Recupera** escenas y carpetas desde la [Papelera](docs/guia.md#recupera-una-escena). Puedes leer y copiar el texto antes de restaurarlo. La papelera se vacía únicamente cuando lo confirmas.
 - **Revisa** la sinopsis y las notas en el Inspector. El reloj muestra cuántas [instantáneas](docs/img/historial.png) tiene cada escena. Al [comparar dos versiones](docs/img/comparar.png) puedes saltar entre las frases añadidas y retiradas y ver cuánto varió el recuento de palabras. Al restaurar, Lunita conserva el texto que reemplazas.
@@ -40,6 +41,7 @@ Elige **Nueva historia** y escribe un título. Decide dónde guardar el archivo 
 | Crear una escena o una carpeta | Ctrl+N o Ctrl+Alt+N |
 | Cambiar entre Escribir, Fichas y Esquema | Ctrl+1, Ctrl+2 o Ctrl+3 |
 | Abrir el Atlas y su mapa de escenas | Ctrl+4 |
+| Consultar el progreso o iniciar una sesión | Ctrl+5 |
 | Enviar la selección del árbol a Papelera | Supr |
 | Volver de una vista previa a Papelera | Esc |
 | Ver y recuperar copias de seguridad | Ctrl+Alt+B |

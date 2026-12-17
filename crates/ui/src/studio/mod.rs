@@ -8,6 +8,7 @@ use continuous::Continuous;
 mod split;
 use split::Split;
 mod chrome;
+mod pace;
 mod panels;
 mod proofreading;
 use proofreading::Review;
@@ -62,6 +63,7 @@ actions!(
         Cards,
         Outline,
         OpenAtlas,
+        Progress,
         ZoomIn,
         ZoomOut,
         ZoomReset,
@@ -115,6 +117,7 @@ pub(super) struct Studio {
     inspector: Inspector,
     review: Option<Review>,
     plan: Plan,
+    clock: Entity<pace::Clock>,
     atlas: Option<Entity<atlas::Atlas>>,
     selection: Option<selection::SelectionStats>,
     priority: Side,
@@ -170,7 +173,9 @@ impl Studio {
         let inspector = Inspector::new(&book, false, window, cx);
         let hooks = Self::track_editor(&editor, window, cx);
         editor.focus_handle(cx).focus(window, cx);
+        let clock = cx.new(|_| pace::Clock::new(book.clone()));
         let mut view = Self {
+            clock,
             going_home: false,
             writer,
             book,
@@ -614,6 +619,7 @@ impl Render for Studio {
             .on_action(cx.listener(|s, _: &Write, w, cx| s.mode(Mode::Write, w, cx)))
             .on_action(cx.listener(|s, _: &Cards, w, cx| s.mode(Mode::Cards, w, cx)))
             .on_action(cx.listener(|s, _: &Outline, w, cx| s.mode(Mode::Outline, w, cx)))
+            .on_action(cx.listener(|s, _: &Progress, w, cx| s.progress(w, cx)))
             .on_action(cx.listener(|s, _: &OpenAtlas, w, cx| s.mode(Mode::Atlas, w, cx)))
             .on_action(cx.listener(|s, _: &ZoomIn, _, cx| s.adjust_size(1, cx)))
             .on_action(cx.listener(|s, _: &ZoomOut, _, cx| s.adjust_size(-1, cx)))

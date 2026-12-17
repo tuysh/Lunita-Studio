@@ -72,6 +72,19 @@ Pulsa **F11** para ocultar los paneles y la barra de formato. Al escribir se des
 
 ![Escritura sin paneles en el tema oscuro de Lunita](img/concentracion.png)
 
+## Consulta tu avance y escribe con temporizador
+
+Abre **Progreso de escritura** desde el menú del proyecto, el gráfico del pie del editor o **Ctrl+5**.
+
+- **Meta diaria** pertenece a esta historia. Pulsa el lápiz para indicar las palabras que quieres escribir al día. Con **0** la desactivas. La meta total del manuscrito se configura aparte.
+- **Hoy** muestra el cambio neto de palabras del manuscrito durante el día local. Cuenta pegados, borrados, deshacer, rehacer y restauraciones de texto. Una sesión de revisión puede terminar con un valor negativo. Reordenar el árbol, restaurar un elemento de la papelera, escribir en Investigación o cambiar los metadatos deja el recuento diario intacto.
+- **Últimos 7 días** y **Racha** se refieren a hoy. La racha cuenta los días seguidos con saldo positivo y te da hasta medianoche para continuar la del día anterior. Usa las flechas para recorrer la gráfica de siete en siete días y **Hoy** para volver. El historial empieza cuando editas la historia con esta versión.
+- **Sesión de escritura** ofrece 10, 25 o 45 minutos. El lápiz permite elegir entre 1 y 180. Pulsa **Empezar** para volver al texto. Abre de nuevo **Ctrl+5** para pausar, reanudar o finalizar. Al agotarse el tiempo verás un aviso y podrás seguir escribiendo. La sesión excluye las pausas, incluso si escribes durante ellas. El saldo diario incluye todos los cambios.
+
+![Progreso de escritura con datos de ejemplo, incluidos los recortes de un día de revisión](img/progreso.png)
+
+La captura utiliza un historial de prueba. El reloj y el resumen de la última sesión duran hasta que cierres o cambies de proyecto. La meta diaria y el historial viajan dentro del archivo `.lun`.
+
 ## Consulta una referencia mientras escribes
 
 Elige **Vista → Editor dividido** o pulsa **Ctrl+Alt+D**. Si el atajo oculta las ventanas en tu sistema, pulsa **F1** en Lunita para asignar otro. Aparecerá la misma escena en dos paneles. Abre *Mapa de la isla* desde **Investigación** en uno de ellos. Su candado permite dejarlo en modo de lectura. Cambia de panel con **F8** o haciendo clic en el texto.

@@ -31,6 +31,10 @@ Las marcas son ternas `[inicio, fin, bits]` ordenadas y sin solapamientos. Se cu
 
 Los metadatos indican si el nodo es carpeta, su título, sinopsis, notas, etiqueta y estado (0 idea, 1 borrador, 2 en revisión, 3 finalizado). Incluyen su meta, la opción de compilar, los recuentos y la ubicación anterior cuando se mueve a la papelera.
 
+## Progreso de escritura
+
+`writing_goal` conserva la meta diaria en palabras. `writing_days` guarda el saldo neto del manuscrito por fecha local en formato `AAAA-MM-DD`. Solo se conservan fechas con cambios netos distintos de cero. El guardado utiliza totales absolutos por fecha para que un reintento no duplique el trabajo. No se guardan pulsaciones, horas de conexión ni duraciones de sesiones. La compilación excluye este historial.
+
 ## Atlas de la historia
 
 Las tablas opcionales `atlas(item, category)` y `atlas_scenes(profile, scene)` guardan la categoría de cada texto de Investigación y los vínculos que haya elegido el autor. El identificador es el del documento. El título, la etiqueta, la sinopsis, las notas, la prosa y las instantáneas se comparten con Investigación. Los valores de categoría son 0 (personaje), 1 (lugar) y 2 (trama).
