@@ -104,6 +104,7 @@ def verify(directory, tag, graphical, reference=None):
             smoke(image, "typing", tmp)
             smoke(image, "spelling", tmp)
             smoke(debroot / "usr/bin" / NAME, "editorial", tmp)
+            smoke(rpmroot / "usr/bin" / NAME, "x11-transfer", tmp)
 
 
 if __name__ == "__main__":

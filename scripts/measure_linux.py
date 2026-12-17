@@ -529,6 +529,9 @@ def run(binary, case, display, idle, cycle, without_spelling=False):
                     record.update(paste(display, path, pid, text, case.startswith("paste-crlf-")))
             elif planning:
                 record.update(plan(display, path, pid, count, case.startswith("cards-")))
+            elif case == "x11-transfer":
+                from slow_clipboard import check
+                record.update(check(display, path, verify))
             elif case == "editorial":
                 record.update(editorial_workflow(display, path))
             elif case == "spelling":
