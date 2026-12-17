@@ -59,6 +59,12 @@ impl Studio {
                 Event::Cross(landing) => s.cross(*landing, w, cx),
                 Event::Visible(ids) => s.visible_scenes(ids, cx),
                 Event::Word(word, remember) => s.word(word, *remember, w, cx),
+                Event::PasteUnavailable => {
+                    s.notice = Some(
+                        "No se pudo pegar el texto. Vuelve a copiarlo e inténtalo de nuevo.".into(),
+                    );
+                    cx.notify();
+                }
                 Event::Edited(delta) => {
                     s.pause_stale_review(cx);
                     if s.focus_mode && s.editor == *source {

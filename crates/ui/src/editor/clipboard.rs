@@ -1,6 +1,8 @@
 //! The OS always gets plain text. GPUI can also return our private style
 //! metadata if the clipboard still belongs to this process.
-use gpui_kit::{ClipboardEntry, ClipboardItem};
+#[cfg(target_os = "linux")]
+mod x11;
+use gpui_kit::{App, ClipboardEntry, ClipboardItem};
 use lunita_application::normalize_newlines;
 use lunita_domain::{Document, Span, Style};
 use std::ops::Range;
@@ -28,6 +30,15 @@ pub(super) fn copy(doc: &Document, range: Range<usize>) -> ClipboardItem {
     } else {
         ClipboardItem::new_string_with_json_metadata(text, (FORMAT, marks))
     }
+}
+
+pub(super) fn read(cx: &App) -> Option<ClipboardItem> {
+    let item = cx.read_from_clipboard();
+    #[cfg(target_os = "linux")]
+    if item.is_none() && cx.compositor_name() == "X11" {
+        return x11::retry().ok().flatten().map(ClipboardItem::new_string);
+    }
+    item
 }
 
 pub(super) fn paste(mut item: ClipboardItem, plain: bool) -> Option<(String, Option<Vec<Span>>)> {

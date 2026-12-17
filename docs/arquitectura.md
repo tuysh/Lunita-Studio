@@ -100,6 +100,10 @@ En modo dividido los paneles usan el mismo documento y mantienen selecciones ind
 - Las vistas usan los mismos identificadores del árbol. Evita guardar índices visuales como identidad o cargar todos los cuerpos al construir otra vista.
 - [Edition](../crates/application/src/edition.rs) selecciona la prosa y los encabezados del manuscrito. La vista previa y los cinco formatos recorren el mismo esquema. [El adaptador de salida](../crates/storage/src/output.rs) lee una escena cada vez, escribe el archivo temporal y publica el destino tras cerrar el contenedor. El diseño de portadas y páginas y la personalización del PDF quedan pendientes.
 
+### Portapapeles de X11
+
+La lectura normal de GPUI conserva las marcas de formato entre documentos de Lunita. Si falla al pegar en el editor en X11, el [adaptador de texto](../crates/ui/src/editor/clipboard/x11.rs) abre una conexión temporal, solicita UTF-8 y espera hasta 750 ms para el reintento completo. La espera utiliza el descriptor de X11. Al recibir una transferencia incremental, solo entrega el texto al editor cuando llega el bloque final vacío y la secuencia UTF-8 está completa. Las pulsaciones posteriores conservan su orden. Si no se obtiene texto, la selección y el historial quedan intactos. Wayland mantiene la ruta nativa.
+
 ## Verificación
 
 ```sh

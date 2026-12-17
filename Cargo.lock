@@ -4287,6 +4287,8 @@ dependencies = [
  "lunita-application",
  "lunita-domain",
  "lunita-proofreading",
+ "rustix",
+ "x11rb",
 ]
 
 [[package]]

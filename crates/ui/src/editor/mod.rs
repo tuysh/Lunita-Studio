@@ -43,6 +43,7 @@ pub(crate) enum Event {
     Cross(Landing),
     Visible(Vec<Id>),
     Word(String, bool),
+    PasteUnavailable,
 }
 
 pub(crate) struct Editor {
@@ -361,9 +362,8 @@ impl Editor {
             }
             Command::Paste | Command::PastePlain => {
                 let plain = matches!(command, Command::PastePlain);
-                if let Some((text, marks)) = cx
-                    .read_from_clipboard()
-                    .and_then(|item| clipboard::paste(item, plain))
+                if let Some((text, marks)) =
+                    clipboard::read(cx).and_then(|item| clipboard::paste(item, plain))
                 {
                     self.change(
                         |d| {
@@ -377,6 +377,8 @@ impl Editor {
                         window,
                         cx,
                     );
+                } else {
+                    cx.emit(Event::PasteUnavailable);
                 }
             }
             Command::Undo => self.change(Draft::undo, window, cx),

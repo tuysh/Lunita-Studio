@@ -20,3 +20,8 @@ lunita-proofreading.workspace = true
 gpui-kit = { workspace = true, features = ["test-support"] }
 [build-dependencies]
 image = { version="0.25.10", default-features=false, features=["jpeg"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Also used by GPUI. The text fallback waits for X11's last INCR block.
+x11rb = "0.13.2"
+rustix = { version = "1", features = ["event"] }
