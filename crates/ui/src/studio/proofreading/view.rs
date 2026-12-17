@@ -462,12 +462,12 @@ impl Studio {
             .flex_none()
             .when(compact, |v| v.gap_2())
             .child(context)
-            .when(r.wrapped && !compact, |v| {
+            .when_some(r.wrap_note.filter(|_| !compact), |v, note| {
                 v.child(
                     div()
                         .text_size(tiny())
                         .text_color(t.muted_foreground)
-                        .child("Has vuelto al inicio de la revisión."),
+                        .child(note),
                 )
             })
             .when(spelling && (!compact || a.options.is_empty()), |v| {

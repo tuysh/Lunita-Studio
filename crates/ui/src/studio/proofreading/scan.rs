@@ -9,7 +9,7 @@ pub(super) struct Request {
     pub start: Target,
     pub selection: Selection,
     pub revision: u64,
-    pub report_wrap: bool,
+    pub wrap_note: Option<&'static str>,
     pub cancelled: Arc<AtomicBool>,
 }
 
@@ -153,7 +153,7 @@ impl Request {
                     return;
                 };
                 review.target = s.editor.read(cx).spelling_target(cx);
-                review.wrapped = hit.wrapped && self.report_wrap;
+                review.wrap_note = self.wrap_note.filter(|_| hit.wrapped);
                 let range = &hit.advice.issue.range;
                 s.editor.update(cx, |e, cx| {
                     e.select(

@@ -453,7 +453,7 @@ impl Studio {
                             s.split_on_load = false;
                             s.jump = None;
                             s.deferred = Some(load);
-                            s.notice = Some(err.to_string());
+                            s.report_load_error(err.to_string());
                         }
                     }
                     cx.notify();

@@ -56,7 +56,7 @@ pub(super) struct Review {
     dictionary: Option<dictionary::Dictionary>,
     choice: usize,
     undo: Option<LastEdit>,
-    wrapped: bool,
+    wrap_note: Option<&'static str>,
 }
 
 impl Studio {
@@ -65,6 +65,18 @@ impl Studio {
         self.force_panel = false;
         self.focus_content(w, cx);
         cx.notify();
+    }
+
+    // Show the retry affordance in the same place as the loading indicator.
+    // A closed review leaves the ordinary file notice in charge.
+    pub(super) fn report_load_error(&mut self, problem: String) {
+        if let Some(r) = &mut self.review
+            && matches!(r.stage, Stage::Loading(_))
+        {
+            r.stage = Stage::Failed(problem);
+        } else {
+            self.notice = Some(problem);
+        }
     }
 
     pub(super) fn resume_review(&mut self, w: &mut Window, cx: &mut Context<Self>) {
@@ -115,13 +127,13 @@ impl Studio {
             dictionary: None,
             choice: 0,
             undo: None,
-            wrapped: false,
+            wrap_note: None,
         });
         review.dictionary = None;
         review.scroll = ScrollHandle::new();
         review.focus.focus(w, cx);
         review.choice = 0;
-        review.wrapped = false;
+        review.wrap_note = None;
         cx.notify();
         let editor = self.editor.read(cx);
         review.target = editor.spelling_target(cx);
@@ -140,7 +152,11 @@ impl Studio {
             start: target,
             selection: editor.position(),
             revision: book.revision(),
-            report_wrap: !include,
+            wrap_note: (!include).then_some(if forward {
+                "La revisión continúa desde el principio."
+            } else {
+                "La revisión continúa desde el final."
+            }),
             cancelled: Arc::new(AtomicBool::new(false)),
         };
         review.stage = request.start(route, self.io.clone(), w, cx);

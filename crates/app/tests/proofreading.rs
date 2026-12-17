@@ -362,3 +362,52 @@ fn the_dictionary_can_filter_add_and_recover_a_name_without_changing_the_prose(
     assert!(saved.project.vocabulary().contains("Lúmira"));
     assert_eq!(saved.project.vocabulary().words().len(), 18);
 }
+
+#[gpui_kit::test]
+fn review_can_retry_an_unreadable_scene_opened_from_the_board(cx: &mut TestAppContext) {
+    // Only the next scene has invalid style data. The project still opens,
+    // and the cards view can navigate to it before the first body read.
+    let mut damaged = None;
+    let story = Manuscript::with_setup(cx, "El mar.", 1., |lib, _| {
+        let opened = lib.example().unwrap();
+        let second = opened
+            .project
+            .text_neighbors(opened.active, true)
+            .next()
+            .unwrap();
+        let path = opened.path.clone();
+        drop(opened);
+        let db = rusqlite::Connection::open(&path).unwrap();
+        db.execute("UPDATE bodies SET marks='?' WHERE id=?1", [second.get()])
+            .unwrap();
+        damaged = Some((path.clone(), second));
+        path
+    });
+    story.act(cx, |w, cx| {
+        w.press("ctrl-2", cx);
+        w.press("right", cx);
+        w.press("f3", cx);
+    });
+    story.act(cx, |w, _| {
+        assert!(w.find("retry-review").visible());
+        assert!(w.try_find("file-notice").is_none());
+        assert!(w.try_find("reading").is_none());
+        assert!(w.try_find("review-done").is_none());
+    });
+    let (path, id) = damaged.unwrap();
+    rusqlite::Connection::open(path)
+        .unwrap()
+        .execute(
+            "UPDATE bodies SET marks='[]', text='Una cancion.' WHERE id=?1",
+            [id.get()],
+        )
+        .unwrap();
+    story.act(cx, |w, cx| w.click("retry-review", cx));
+    story.act(cx, |w, _| {
+        assert_eq!(
+            w.find("issue-word").label(),
+            Some("Palabra desconocida · cancion")
+        );
+        assert!(w.try_find("retry-review").is_none());
+    });
+}
