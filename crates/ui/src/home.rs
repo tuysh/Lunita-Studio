@@ -29,6 +29,7 @@ pub(super) fn bind(cx: &mut App) {
         KeyBinding::new("ctrl-shift-o", Import, Some("Welcome")),
         KeyBinding::new("ctrl-shift-l", Theme, Some("Welcome")),
         KeyBinding::new("ctrl-e", Example, Some("Welcome")),
+        KeyBinding::new("ctrl-alt-b", crate::studio::ShowBackups, Some("Welcome")),
         KeyBinding::new("ctrl-q", Quit, Some("Welcome")),
         KeyBinding::new("ctrl-w", Quit, Some("Welcome")),
     ]);
@@ -594,6 +595,17 @@ impl Desktop {
                             .child(div().flex_1())
                             .when(!self.loading, |v| {
                                 v.child(
+                                    Button::new("home-backups")
+                                        .ghost()
+                                        .icon(icon("database-backup"))
+                                        .when(!narrow && inner > 26., |b| b.label("Copias"))
+                                        .tooltip("Copias de seguridad · Ctrl+Alt+B")
+                                        .accessibility_label("Copias de seguridad")
+                                        .on_click(cx.listener(|s, _, w, cx| s.show_backups(w, cx))),
+                                )
+                            })
+                            .when(!self.loading, |v| {
+                                v.child(
                                     Button::new("home-keys")
                                         .ghost()
                                         .icon(icon("keyboard"))
@@ -638,6 +650,9 @@ impl Desktop {
             .track_focus(&self.focus)
             .key_context("Welcome")
             .on_action(cx.listener(|s, _: &crate::studio::ShowKeys, w, cx| s.show_keys(w, cx)))
+            .on_action(
+                cx.listener(|s, _: &crate::studio::ShowBackups, w, cx| s.show_backups(w, cx)),
+            )
             .on_action(cx.listener(|s, _: &CancelStory, w, cx| s.cancel_form(w, cx)))
             .on_action(cx.listener(|s, _: &Create, w, cx| s.choose(Operation::New, w, cx)))
             .on_action(cx.listener(|s, _: &Open, w, cx| s.choose(Operation::Open, w, cx)))

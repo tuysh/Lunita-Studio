@@ -78,7 +78,7 @@ impl Request {
             story: Some((title, template)),
         }
     }
-    fn open(path: PathBuf) -> Self {
+    pub(super) fn open(path: PathBuf) -> Self {
         Self {
             operation: Operation::Open,
             path,
@@ -107,7 +107,7 @@ impl Request {
 pub(super) struct Files {
     pub(super) active: bool,
     queued: Option<Request>,
-    ready: Option<Box<Opened>>,
+    pub(super) ready: Option<Box<Opened>>,
     edition: Option<Edition>,
 }
 fn extension(format: Output) -> &'static str {
@@ -119,7 +119,7 @@ fn extension(format: Output) -> &'static str {
         Output::Epub => "epub",
     }
 }
-fn resolve(dir: &Path, value: &str) -> Result<PathBuf> {
+pub(super) fn resolve(dir: &Path, value: &str) -> Result<PathBuf> {
     let value = value.trim();
     if value.is_empty() || value.ends_with('/') || Path::new(value).file_name().is_none() {
         return Err(Failure::Message(
@@ -128,7 +128,7 @@ fn resolve(dir: &Path, value: &str) -> Result<PathBuf> {
     }
     Ok(dir.join(value))
 }
-fn add_extension(mut path: PathBuf, ext: &str) -> PathBuf {
+pub(super) fn add_extension(mut path: PathBuf, ext: &str) -> PathBuf {
     if !path
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case(ext))
@@ -138,7 +138,7 @@ fn add_extension(mut path: PathBuf, ext: &str) -> PathBuf {
     path
 }
 
-fn path_field(
+pub(super) fn path_field(
     name: &'static str,
     state: &Entity<InputState>,
     read: bool,
@@ -401,7 +401,12 @@ impl Studio {
                 .map_err(|_| Failure::Disconnected)?
         });
     }
-    fn submit(&mut self, request: Request, w: &mut Window, cx: &mut Context<Self>) -> Result<()> {
+    pub(super) fn submit(
+        &mut self,
+        request: Request,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<()> {
         if self.files.active || self.closing {
             return Err(Failure::Message("Ya hay una operación en curso.".into()));
         }
@@ -438,6 +443,9 @@ impl Studio {
             self.save(w, cx);
             return;
         }
+        if self.files.ready.is_some() && self.checkpoint(true, w, cx) {
+            return;
+        }
         if let Some(ready) = self.files.ready.take() {
             self.remember_place(cx);
             *self = Self::new(
@@ -458,7 +466,7 @@ impl Studio {
         let library = Arc::clone(&self.library);
         let book = self.book.clone();
         let io = self.io.clone();
-        let pending = copy.then(|| b.pending());
+        let pending = copy.then(|| self.book.read(cx).pending());
         let op = req.operation;
         let path = req.path.display().to_string();
         cx.spawn_in(w, async move |this, cx| {
@@ -611,6 +619,11 @@ impl Studio {
                     .separator()
                     .item(op("Importar manuscrito…", "file-input", Operation::Import))
                     .item(op("Guardar una copia…", "copy", Operation::Copy))
+                    .item(
+                        PopupMenuItem::new("Copias de seguridad…")
+                            .icon(icon("database-backup"))
+                            .action(Box::new(super::ShowBackups)),
+                    )
                     .item(op("Compilar manuscrito…", "book-up", Operation::Compile))
                     .separator()
                     .item(

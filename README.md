@@ -36,6 +36,7 @@ Elige **Nueva historia** y escribe un título. Decide dónde guardar el archivo 
 | Cambiar entre Escribir, Fichas y Esquema | Ctrl+1, Ctrl+2 o Ctrl+3 |
 | Enviar la selección del árbol a Papelera | Supr |
 | Volver de una vista previa a Papelera | Esc |
+| Ver y recuperar copias de seguridad | Ctrl+Alt+B |
 | Abrir el buscador de proyecto | Ctrl+K |
 | Revisar la ortografía o ir al aviso siguiente | F3 |
 | Volver al aviso anterior | Mayús+F3 |
@@ -62,6 +63,8 @@ Pulsa **F3** para revisar una escena o el manuscrito entero. El panel muestra ca
 ## Archivos y compatibilidad
 
 Lunita 1.2.0 abre los archivos `.lun` de las versiones 1.0.0, 1.1.0 y 1.1.1. Conserva una copia independiente de tus manuscritos. El guardado automático se activa al hacer una pausa de medio segundo, al cambiar de ventana o cada diez segundos si sigues escribiendo. **Guardar una copia** permite elegir otro archivo sin interrumpir la edición del original.
+
+**[Copias de seguridad](docs/guia.md#recupera-una-historia-completa)** se abre con Ctrl+Alt+B desde Inicio o desde el editor. Lunita conserva las diez últimas copias automáticas de cada historia en este equipo. Puedes crear y conservar copias manuales, buscar por título o ruta y recuperar la historia en un archivo nuevo.
 
 **Importar manuscrito** crea un proyecto independiente a partir de DOCX, TXT, RTF, OpenWriting o un proyecto descomprimido de Scrivener. La conversión desde Scrivener es parcial y experimental. Se ha probado con datos sintéticos. Lee los [formatos admitidos y los límites de conversión](docs/formato-lun.md) antes de importar. Los archivos adjuntos se quedan en el original.
 

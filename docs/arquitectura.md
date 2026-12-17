@@ -36,6 +36,12 @@ flowchart LR
 
 Al rescatar un archivo, el adaptador SQLite copia por bloques a un archivo temporal y aplica las ediciones pendientes antes de publicarlo. Si una escritura externa impide leer el original, devuelve el control al terminar la espera de SQLite. El aviso de error de la copia es independiente del estado del guardado del original.
 
+### Copias de seguridad
+
+`BackupSchedule` compara revisiones confirmadas y tiempo monotónico. El primer guardado con cambios arma un único temporizador. Mientras no haya novedades, el editor no despierta para consultar el disco. La copia pasa por la misma cola que el guardado y se identifica con su revisión. Al salir se vuelve a consultar la revisión para cubrir las ediciones que hayan llegado mientras se archivaba el proyecto.
+
+El adaptador de almacenamiento obtiene una imagen SQLite cerrada, crea un ZIP temporal, lo publica y después retira las copias automáticas antiguas de la misma ruta. Si falla la última copia, la aplicación conserva el original guardado, avisa y permite un segundo intento de salida. Los fallos del guardado del propio proyecto mantienen la protección contra el cierre.
+
 ## Lectura y memoria
 
 Al abrir un archivo se leen la estructura del árbol, los metadatos, las notas y sinopsis y el cuerpo activo. La carga de otro cuerpo se identifica por documento y turno de selección. Una respuesta tardía nunca sustituye al documento actual. En el panel de referencia solo se admite para su propio identificador.

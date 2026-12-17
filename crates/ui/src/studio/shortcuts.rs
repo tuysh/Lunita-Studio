@@ -57,6 +57,7 @@ const ENTRIES: &[Entry] = &[
     shortcut!(1, ImportBook, "Importar manuscrito", "ctrl-shift-o"),
     shortcut!(1, Save, "Guardar", "ctrl-s"),
     shortcut!(1, SaveCopy, "Guardar una copia", "ctrl-shift-s"),
+    shortcut!(1, ShowBackups, "Copias de seguridad", "ctrl-alt-b"),
     shortcut!(1, Compile, "Compilar manuscrito", "ctrl-shift-e"),
     shortcut!(1, NewScene, "Nueva escena", "ctrl-n"),
     shortcut!(1, NewFolder, "Nueva carpeta", "ctrl-alt-n"),

@@ -51,6 +51,12 @@ El formato no está cifrado. El bloqueo es cooperativo y el almacenamiento está
 
 Las preferencias y la posición de lectura se guardan por separado en `$XDG_CONFIG_HOME/lunita-studio/preferencias.json`, con `~/.config` como directorio predeterminado. La lista de ocho recientes incluye rutas, títulos, recuentos, selección y carpetas desplegadas. Quitar una entrada de la lista conserva el archivo. El ejemplo editable vive en `$XDG_DATA_HOME/lunita-studio`, habitualmente en `~/.local/share/lunita-studio`.
 
+### Archivo local de copias
+
+En `$XDG_DATA_HOME/lunita-studio/copias` se guarda un ZIP por copia. Cada ZIP contiene `historia.lun` y `lunita.json` con identificador, origen, título, fecha, tamaño, palabras y tipo de copia. Los archivos se crean con permisos privados. Carecen de cifrado y pueden conservar documentos eliminados posteriormente del original. Para llevar una copia a otro equipo puedes extraer `historia.lun` en una carpeta nueva y abrirla con Lunita.
+
+**Recuperar y abrir** comprueba los tamaños, el CRC del ZIP, la coherencia de SQLite, el árbol, el título y el recuento antes de publicar un archivo nuevo. La aplicación admite archivos de hasta 16 GiB en esta función. Deja espacio para la base temporal y la copia comprimida. Se conservan diez automáticas por ruta y todas las manuales. Cambiar el nombre del original inicia un historial en la nueva ruta. El anterior seguirá accesible desde Inicio.
+
 ## Importar una historia
 
 En Inicio elige **Importar manuscrito**. Selecciona el original e indica un destino nuevo. Guarda y cierra el proyecto de origen en su programa antes de convertirlo. En archivos grandes, deja que termine la importación y revisa el texto resultante antes de empezar a editar.

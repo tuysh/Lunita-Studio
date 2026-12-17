@@ -1,4 +1,5 @@
 mod binder;
+pub(crate) mod recovery;
 mod trash;
 use trash::Trash;
 mod continuous;
@@ -42,6 +43,7 @@ actions!(
     studio,
     [
         Save,
+        ShowBackups,
         Quit,
         ReturnHome,
         ShowKeys,
@@ -126,6 +128,7 @@ pub(super) struct Studio {
     closing: bool,
     focus_mode: bool,
     controls_hidden: bool,
+    protection: recovery::Protection,
     files: Files,
     notice: Option<String>,
 }
@@ -198,6 +201,7 @@ impl Studio {
             jump: None,
             focus_mode: false,
             controls_hidden: false,
+            protection: recovery::Protection::new(cx.background_executor().now()),
             files: Files::default(),
             notice: None,
         };
@@ -324,31 +328,35 @@ impl Studio {
                 if !failed && history_changed && s.inspector.history && !s.in_trash(cx) {
                     s.read_versions(w, cx);
                 }
+                if failed {
+                    s.backup_save_failed(cx);
+                }
                 if s.files.active {
                     s.advance_files(failed, w, cx);
                 } else if failed {
                     s.going_home = false;
                     s.closing = false;
                 } else if s.closing {
-                    if book.read(cx).is_dirty() {
-                        s.save(w, cx);
-                    } else {
-                        s.remember_place(cx);
-                        s.save_preferences(cx);
-                        if s.going_home {
-                            cx.emit(Home(s.prefs.clone()));
-                        } else {
-                            w.remove_window();
-                        }
-                    }
+                    s.finish_close(w, cx);
                 } else if book.read(cx).is_dirty() {
                     s.changed(w, cx);
+                } else {
+                    s.checkpoint(false, w, cx);
                 }
                 cx.notify();
             });
         })
         .detach();
         cx.notify();
+    }
+    fn finish_close(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        if self.should_close(w, cx) {
+            if self.going_home {
+                cx.emit(Home(self.prefs.clone()));
+            } else {
+                w.remove_window();
+            }
+        }
     }
     fn quit(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         if self.should_close(w, cx) {
@@ -362,6 +370,10 @@ impl Studio {
             return false;
         }
         if !self.book.read(cx).is_dirty() {
+            if self.checkpoint(true, w, cx) {
+                self.closing = true;
+                return false;
+            }
             self.remember_place(cx);
             self.save_preferences(cx);
             return true;
@@ -573,6 +585,7 @@ impl Render for Studio {
             .on_action(
                 cx.listener(|s, _: &ImportBook, w, cx| s.file_dialog(Operation::Import, w, cx)),
             )
+            .on_action(cx.listener(|s, _: &ShowBackups, w, cx| s.show_backups(w, cx)))
             .on_action(cx.listener(|s, _: &SaveCopy, w, cx| s.file_dialog(Operation::Copy, w, cx)))
             .on_action(
                 cx.listener(|s, _: &Compile, w, cx| s.file_dialog(Operation::Compile, w, cx)),

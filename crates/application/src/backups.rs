@@ -43,9 +43,11 @@ impl BackupSchedule {
             revision: 0,
         }
     }
+    pub fn remaining(&self, now: Instant) -> Duration {
+        INTERVAL.saturating_sub(now.saturating_duration_since(self.checked))
+    }
     pub fn due(&self, now: Instant, committed: u64, leaving: bool) -> bool {
-        committed > self.revision
-            && (leaving || now.saturating_duration_since(self.checked) >= INTERVAL)
+        committed > self.revision && (leaving || self.remaining(now).is_zero())
     }
     pub fn completed(&mut self, now: Instant, committed: u64) {
         self.checked = now;

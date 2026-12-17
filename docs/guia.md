@@ -134,6 +134,19 @@ Elige un nombre nuevo y pulsa **Crear**. Lunita guarda los cambios pendientes an
 
 Para traer un manuscrito de Word, pulsa **Ctrl+Mayús+O**, elige el DOCX e indica dónde guardar el nuevo `.lun`. Lunita usa los niveles de título para separar el texto en partes y escenas. Comprueba la [lista de elementos que se convierten](formato-lun.md#importar-una-historia) antes de empezar a editar.
 
+## Recupera una historia completa
+
+1. En el menú del proyecto elige **Copias de seguridad** o pulsa **Ctrl+Alt+B**. **Crear copia** guarda los cambios pendientes antes de archivar el proyecto entero. La copia incluye el contenido de la papelera y las instantáneas.
+2. En **Inicio → Copias** también encontrarás las copias de historias que cambiaste de sitio o quitaste de Recientes. Puedes buscar por título o ruta.
+3. Elige una fecha y pulsa **Recuperar…**. Revisa el nombre y la carpeta de destino. **Recuperar y abrir** verifica la copia y la abre en un nuevo archivo `.lun`. Si el nombre ya existe, elige otro. El original se conserva.
+4. Para quitar una copia, pulsa su papelera y confirma **Eliminar copia**. Se elimina únicamente esa copia.
+
+![Copias de seguridad de La última marea](img/copias.png)
+
+Las **copias automáticas** están activadas de inicio. Lunita archiva los cambios cada 15 minutos y al salir de una historia. Si ya existe una copia de esa revisión, evita duplicarla. Conserva las diez automáticas más recientes por ruta y todas las manuales hasta que decidas eliminarlas. Puedes desactivar la opción en este equipo. El autoguardado seguirá funcionando.
+
+El icono junto a **En este equipo** copia la ruta de la carpeta. Los archivos se guardan en el disco local sin cifrar. Las copias anteriores pueden contener textos que ya hayas borrado de la papelera. Conserva también una copia en otro dispositivo para proteger tu historia de una avería del disco.
+
 ## Guarda una copia y vuelve mañana
 
 Desde el menú del proyecto elige **Guardar una copia** o pulsa **Ctrl+Mayús+S**. Usa un archivo nuevo, preferiblemente en otro disco. Las instantáneas viven dentro del mismo `.lun`, así que conviene mantener también esa copia independiente.
