@@ -25,6 +25,7 @@ icon_assets!(
         BookPlus,
         BookUp,
         ChartNoAxesColumn,
+        Check,
         CheckCheck,
         ChevronsDownUp,
         ChevronsUpDown,
@@ -56,6 +57,8 @@ icon_assets!(
         Lock,
         LockOpen,
         MapPin,
+        MessageSquarePlus,
+        MessageSquareText,
         NotebookTabs,
         PanelsTopLeft,
         Pause,
@@ -64,6 +67,7 @@ icon_assets!(
         Pilcrow,
         Play,
         Regex,
+        RotateCcw,
         RotateCcwClock,
         Route,
         Save,
@@ -237,6 +241,15 @@ pub fn tag(cx: &App) -> Hsla {
         0xc9d4df
     } else {
         0x4d6273
+    })
+    .into()
+}
+
+pub fn comment(cx: &App) -> Hsla {
+    rgb(if cx.theme().is_dark() {
+        0x81dacb
+    } else {
+        0x19736d
     })
     .into()
 }

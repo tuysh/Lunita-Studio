@@ -81,6 +81,10 @@ En modo dividido los paneles usan el mismo documento y mantienen selecciones ind
 - `Workspace::section` conserva los totales hasta que cambia el número de palabras, una meta o la estructura. `Workspace::scene_number` enumera los documentos de texto del manuscrito en orden de lectura. Su índice solo se reconstruye si cambia el árbol. Plegar una parte o modificar una nota conserva ambos cálculos.
 - La interfaz calcula el espacio para la ilustración con el número de filas desplegadas del árbol y el alto disponible. El desplazamiento de la lista no cambia ese espacio. El formato de millares se aplica al presentar las cifras y el diálogo de metas admite los espacios de agrupación.
 
+### Comentarios sobre pasajes
+
+`Draft` mantiene las posiciones de los comentarios en caracteres y comparte el texto de las notas con su historial. Deshacer solo restaura los vínculos de las notas que siguen existiendo. Un cambio de estado o una eliminación manual se mantiene. En reemplazos masivos se proyectan los dos extremos de cada intervalo durante el recorrido del texto, sin crear un registro por coincidencia. La interfaz combina marcas solapadas en el área visible y recorre las notas del proyecto sin cargar los cuerpos de otras escenas. Los exportadores reciben exclusivamente los textos y los estilos destinados a publicación.
+
 ### Progreso de escritura
 
 `Workspace::edit_on` calcula la diferencia entre recuentos incrementales de la misma escena de manuscrito, incluidos deshacer y rehacer. Solo consulta el día local si varía el número de palabras. No atribuye el texto de una escena a una fecha nueva cuando cambia de carpeta. [Progress](../crates/domain/src/progress.rs) conserva el saldo por día y [Sprint](../crates/application/src/sprint.rs) gestiona las pausas con un reloj monotónico. El adaptador gráfico mantiene una tarea mientras la sesión está en curso y actualiza el reloj visible una vez por segundo.

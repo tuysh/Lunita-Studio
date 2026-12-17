@@ -206,6 +206,7 @@ impl Draft {
 
     fn checkpoint(&mut self, changed: usize, join: bool, splice: Option<Splice>) {
         self.last_splice = splice;
+        let mut movement = splice;
         self.revision += 1;
         self.cost -= self.redo.iter().map(|step| step.cost).sum::<usize>();
         self.redo.clear();
@@ -215,6 +216,12 @@ impl Draft {
         {
             if let (Some(old), Some(new)) = (step.splice, splice) {
                 step.splice = Some(old.then(new));
+                // When retyping a selection or composing a character, follow
+                // the replacement as one word, not just its first keystroke.
+                if old.removed > 0 && !step.comments.all().is_empty() {
+                    self.comments = step.comments.clone();
+                    movement = step.splice;
+                }
             }
             step.cost += changed;
             self.cost += changed;
@@ -230,7 +237,7 @@ impl Draft {
             });
             self.cost += cost;
         }
-        if let Some(delta) = splice {
+        if let Some(delta) = movement {
             self.comments.follow(delta);
         }
         self.join_typing = join;
@@ -327,11 +334,14 @@ impl Draft {
             return;
         }
         let cost = self.body().byte(selection.end) - self.body().byte(selection.start) + text.len();
-        let join = typing
-            && selection.is_empty()
-            && text.len() <= 4
-            && !text.chars().any(char::is_whitespace);
-        self.checkpoint(cost, join, Some(Splice::new(selection.clone(), len)));
+        let word = typing && text.len() <= 4 && !text.chars().any(char::is_whitespace);
+        self.checkpoint(
+            cost,
+            word && selection.is_empty(),
+            Some(Splice::new(selection.clone(), len)),
+        );
+        // A replacement starts a new step. The rest of the typed word belongs to it.
+        self.join_typing = word;
         let end = self.current.body.replace_parts(selection, text, len, spans);
         self.current.selected = Selection::caret(end);
     }

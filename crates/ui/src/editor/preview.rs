@@ -78,7 +78,7 @@ impl Render for Preview {
                     move |_, (page, frame), w, cx| {
                         let highlights = Highlights {
                             ranges: &ranges,
-                            active,
+                            active: Some(active),
                             tint,
                             ink,
                         };

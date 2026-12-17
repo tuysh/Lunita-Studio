@@ -207,19 +207,7 @@ impl Finder {
                 if s.book != book {
                     return;
                 }
-                s.select(hit.id, w, cx);
-                s.mode(Mode::Write, w, cx);
-                if let Some(at) = hit.offset {
-                    s.jump = Some(Destination {
-                        id: hit.id,
-                        selection: Selection {
-                            anchor: at,
-                            head: at + hit.length,
-                        },
-                    });
-                    s.reveal_match(w, cx);
-                }
-                s.focus_content(w, cx);
+                s.open_passage(hit.id, hit.offset.map(|at| at..at + hit.length), w, cx);
             });
         });
         true
@@ -496,6 +484,27 @@ impl Studio {
                 f.select_all(w, cx);
             })
         });
+    }
+    pub(super) fn open_passage(
+        &mut self,
+        id: Id,
+        range: Option<std::ops::Range<usize>>,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.select(id, w, cx);
+        self.mode(Mode::Write, w, cx);
+        if let Some(range) = range {
+            self.jump = Some(Destination {
+                id,
+                selection: Selection {
+                    anchor: range.start,
+                    head: range.end,
+                },
+            });
+            self.reveal_match(w, cx);
+        }
+        self.focus_content(w, cx);
     }
     pub(super) fn reveal_match(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         if self.book.read(cx).current().is_some()

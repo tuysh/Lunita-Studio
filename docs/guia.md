@@ -131,6 +131,19 @@ El botón **`.*`** activa los patrones. Por defecto, los puntos, paréntesis y d
 
 Lunita ignora las coincidencias de longitud cero. Si el patrón es inválido o el reemplazo menciona un grupo inexistente, verás un aviso y se conservará el texto. La [sintaxis de regex de Rust](https://docs.rs/regex/latest/regex/#syntax) admite grupos y alternativas. Las búsquedas con referencias hacia atrás o condiciones de anticipación y retrospección quedan fuera de esa sintaxis.
 
+## Comenta un fragmento
+
+1. Selecciona una frase y pulsa **Ctrl+Alt+M**. También puedes elegir **Comentar** en el pie del editor o **Comentar selección** con el botón derecho.
+2. Escribe una nota. **Intro** añade una línea y **Ctrl+Intro** guarda. Una marca verde agua indica los pasajes pendientes de revisión.
+3. Pulsa **Ctrl+Mayús+M** o abre **Comentarios** desde **Vista** o el Inspector. Alterna entre **Documento** y **Proyecto**. Haz clic en una nota para saltar al pasaje. El lápiz abre el comentario completo.
+4. **Resolver** retira la marca sin borrar la nota. En **Resueltos** puedes volver a abrirla. La papelera de la fila pide confirmación y elimina solo ese comentario.
+
+![Comentarios pendientes y sus citas en El faro dormido](img/comentarios.png)
+
+Cada nota conserva una cita breve del texto seleccionado. Al escribir antes del fragmento, la marca se desplaza con él. Si lo borras o restauras otra versión del texto, la nota puede quedar **Sin vínculo**. Puedes deshacer el cambio de texto, o seleccionar un fragmento nuevo en el mismo documento, volver a **Comentarios** y pulsar **Vincular a la selección**.
+
+Las notas de documentos enviados a Papelera permanecen ocultas hasta que los restaures. Los comentarios se guardan en el proyecto y en sus copias de seguridad. Se excluyen de la compilación y del texto que copies al portapapeles. Quien reciba el archivo `.lun` completo sí podrá leerlos.
+
 ## Ensaya un final distinto
 
 1. Abre una escena, haz clic en el reloj del Inspector o pulsa **F9**, elige **Nueva instantánea** y ponle un nombre como *Antes de cambiar el final*.

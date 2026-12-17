@@ -452,10 +452,10 @@ pub(super) struct Frame {
     heading: Heading,
 }
 
-/// Comparison only. The document's own styles and selection are untouched.
+/// Non-printing overlays. The document's styles and selection stay untouched.
 pub(super) struct Highlights<'a> {
     pub ranges: &'a [Range<usize>],
-    pub active: usize,
+    pub active: Option<usize>,
     pub tint: Hsla,
     pub ink: Hsla,
 }
@@ -699,8 +699,49 @@ impl Frame {
         }
     }
 
-    pub fn paint(&self, page: &Page, focus: bool, window: &mut Window, cx: &mut App) {
-        self.paint_with_highlights(page, focus, None, window, cx);
+    pub fn paint(
+        &self,
+        page: &Page,
+        focus: bool,
+        notes: Option<lunita_domain::Comments>,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let Some(notes) = notes.filter(|c| !c.all().is_empty()) else {
+            self.paint_with_highlights(page, focus, None, window, cx);
+            return;
+        };
+        let visible = self.visible_range();
+        let mut ranges: Vec<_> = notes
+            .all()
+            .iter()
+            .filter(|n| !n.resolved())
+            .filter_map(|n| n.range())
+            .filter(|r| r.start < visible.end && r.end > visible.start)
+            .collect();
+        ranges.sort_unstable_by_key(|r| r.start);
+        // A sentence with multiple comments should receive a single wash.
+        ranges.dedup_by(|b, a| {
+            if b.start < a.end {
+                a.end = a.end.max(b.end);
+                true
+            } else {
+                false
+            }
+        });
+        let ink = theme::comment(cx);
+        self.paint_with_highlights(
+            page,
+            focus,
+            Some(Highlights {
+                ranges: &ranges,
+                active: None,
+                ink,
+                tint: ink.opacity(if cx.theme().is_dark() { 0.16 } else { 0.12 }),
+            }),
+            window,
+            cx,
+        );
     }
 
     pub fn paint_with_highlights(
@@ -741,10 +782,10 @@ impl Frame {
                         rect.origin.y += m.line * 0.065;
                         rect.size.height *= 0.87;
                         window.paint_quad(fill(rect, marks.tint).corner_radii(m.rem * 0.18));
-                        if i == marks.active {
+                        if marks.active.is_none_or(|active| i == active) {
                             // Several independent edits can share a line.
                             // The underline moves even when the gutter cannot.
-                            if marks.ranges.len() > 1 {
+                            if marks.active.is_some() && marks.ranges.len() > 1 {
                                 let underline = Bounds::new(
                                     point(rect.left(), rect.bottom() - m.rem * 0.045),
                                     size(rect.size.width, m.rem * 0.12),

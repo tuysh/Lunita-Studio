@@ -31,6 +31,12 @@ Las marcas son ternas `[inicio, fin, bits]` ordenadas y sin solapamientos. Se cu
 
 Los metadatos indican si el nodo es carpeta, su título, sinopsis, notas, etiqueta y estado (0 idea, 1 borrador, 2 en revisión, 3 finalizado). Incluyen su meta, la opción de compilar, los recuentos y la ubicación anterior cuando se mueve a la papelera.
 
+## Comentarios
+
+La tabla opcional `comments(item, id, first, last, excerpt, note, resolved)` se crea al guardar comentarios. El identificador es local al documento. Los límites del fragmento forman un intervalo semiabierto en valores escalares Unicode, como las marcas de formato. Ambos son nulos cuando el comentario queda sin vínculo. La cita conserva hasta 180 caracteres de la selección original. Cada nota admite hasta 16 384 caracteres.
+
+El guardado escribe cuerpo y comentarios en la misma transacción. Si una versión anterior a la 1.2.0 reescribe el cuerpo, dos disparadores de SQLite cubren las operaciones de inserción y actualización para dejar las notas sin vínculo en ese documento. Así se conservan las citas sin señalar pasajes incorrectos. Para mantener los vínculos, edita esos archivos con la versión 1.2.0 o posterior.
+
 ## Progreso de escritura
 
 `writing_goal` conserva la meta diaria en palabras. `writing_days` guarda el saldo neto del manuscrito por fecha local en formato `AAAA-MM-DD`. Solo se conservan fechas con cambios netos distintos de cero. El guardado utiliza totales absolutos por fecha para que un reintento no duplique el trabajo. No se guardan pulsaciones, horas de conexión ni duraciones de sesiones. La compilación excluye este historial.

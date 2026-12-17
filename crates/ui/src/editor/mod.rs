@@ -715,13 +715,19 @@ impl Render for Editor {
                                 cx,
                             );
                         }
+                        let book = editor.read(cx).book.clone();
+                        let notes = |id, cx: &App| book.read(cx).project().comments(id).cloned();
                         for (id, part, frame) in &spread.others {
-                            frame.paint(part, false, w, cx);
+                            frame.paint(part, false, notes(*id, cx), w, cx);
                             editor.read(cx).paint_issues(*id, part, frame, w, cx);
                         }
-                        spread
-                            .current
-                            .paint(&page, !locked && focus.is_focused(w), w, cx);
+                        spread.current.paint(
+                            &page,
+                            !locked && focus.is_focused(w),
+                            notes(editor.read(cx).id, cx),
+                            w,
+                            cx,
+                        );
                         editor.read(cx).paint_issues(
                             editor.read(cx).id,
                             &page,

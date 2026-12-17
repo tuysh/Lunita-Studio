@@ -48,6 +48,8 @@ const ENTRIES: &[Entry] = &[
     shortcut!(0, FocusTree, "Ir al árbol del proyecto", "f6"),
     shortcut!(0, ToggleInspector, "Inspector", "f7"),
     shortcut!(0, ShowVersions, "Instantáneas", "f9"),
+    shortcut!(0, ShowComments, "Comentarios", "ctrl-shift-m"),
+    shortcut!(1, NewComment, "Comentar selección", "ctrl-alt-m"),
     shortcut!(0, ToggleContinuous, "Escritura continua", "f5"),
     shortcut!(0, ToggleSplit, "Dividir editor", "ctrl-alt-d"),
     shortcut!(0, OtherPane, "Cambiar de panel", "f8"),
@@ -171,13 +173,21 @@ fn valid(keys: &Keys) -> bool {
     })
 }
 
-// Older releases let writers assign F3 and Shift+F3 to other actions.
+// Older releases allowed all these keys to be assigned to other actions.
 // Find a free key for the new action instead of discarding their shortcuts.
-fn migrate_review_keys(keys: &mut Arc<Keys>) {
-    for &entry in ENTRIES
-        .iter()
-        .filter(|e| matches!(e.id, "ReviewSpelling" | "PreviousIssue"))
-    {
+fn migrate_new_keys(keys: &mut Arc<Keys>) {
+    for &entry in ENTRIES.iter().filter(|e| {
+        matches!(
+            e.id,
+            "ReviewSpelling"
+                | "PreviousIssue"
+                | "ShowBackups"
+                | "OpenAtlas"
+                | "Progress"
+                | "ShowComments"
+                | "NewComment"
+        )
+    }) {
         if keys.contains_key(entry.id) || !keys.values().any(|s| s == entry.default) {
             continue;
         }
@@ -192,7 +202,7 @@ fn migrate_review_keys(keys: &mut Arc<Keys>) {
 }
 
 pub(crate) fn install(prefs: &mut Preferences, cx: &mut App) {
-    migrate_review_keys(&mut prefs.shortcuts);
+    migrate_new_keys(&mut prefs.shortcuts);
     if !valid(&prefs.shortcuts) {
         prefs.shortcuts = Arc::default();
     }
@@ -509,11 +519,19 @@ mod tests {
     fn adding_review_keeps_previously_assigned_function_keys() {
         let mut keys = Arc::new(Keys::from([
             ("Cards".into(), "f3".into()),
+            ("Outline".into(), "ctrl-4".into()),
+            ("NewProject".into(), "ctrl-shift-m".into()),
+            ("Save".into(), "ctrl-5".into()),
+            ("QuickSearch".into(), "ctrl-alt-b".into()),
             ("SaveCopy".into(), "shift-f3".into()),
         ]));
-        migrate_review_keys(&mut keys);
+        migrate_new_keys(&mut keys);
         assert!(valid(&keys));
         assert_eq!(keys["Cards"], "f3");
+        assert_eq!(keys["Outline"], "ctrl-4");
+        assert_eq!(keys["NewProject"], "ctrl-shift-m");
+        assert_eq!(keys["Save"], "ctrl-5");
+        assert_eq!(keys["QuickSearch"], "ctrl-alt-b");
         assert_eq!(keys["SaveCopy"], "shift-f3");
         assert_ne!(keys["ReviewSpelling"], keys["PreviousIssue"]);
     }

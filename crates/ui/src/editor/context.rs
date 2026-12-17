@@ -264,6 +264,30 @@ fn commands(editor: &Entity<Editor>, mut menu: PopupMenu, cx: &App) -> PopupMenu
     let e = editor.read(cx);
     let writable = e.spelling_target(cx).is_some();
     let empty = e.position().is_empty();
+    if writable && !empty {
+        menu = menu
+            .item(
+                PopupMenuItem::new("Comentar selección")
+                    .icon(icon("message-square-plus"))
+                    .action(Box::new(crate::studio::NewComment)),
+            )
+            .separator();
+    }
+    if writable
+        && e.book
+            .read(cx)
+            .project()
+            .comments(e.id)
+            .is_some_and(|c| !c.all().is_empty())
+    {
+        menu = menu
+            .item(
+                PopupMenuItem::new("Ver comentarios")
+                    .icon(icon("message-square-text"))
+                    .action(Box::new(crate::studio::ShowComments)),
+            )
+            .separator();
+    }
     for (label, command, disabled) in [
         ("Cortar", Command::Cut, empty),
         ("Copiar", Command::Copy, empty),

@@ -23,6 +23,7 @@ Elige **Nueva historia** y escribe un título. Decide dónde guardar el archivo 
 - **Conecta** personajes, lugares y tramas en el [Atlas de la historia](docs/guia.md#relaciona-personajes-lugares-y-tramas). Consulta sus apariciones y las escenas en común. En el mapa puedes ver y editar las relaciones sin cargar la prosa.
 - **Escribe** en una escena, recorre el libro en continuo o abre dos paneles desde [Vista](docs/img/vista.png). El pie identifica el panel activo y cuenta las palabras de la escena o de la selección. En **Concentración** los controles desaparecen al escribir y vuelven al mover el puntero.
 - **Sigue tu avance** con una [meta diaria y sesiones cronometradas](docs/guia.md#consulta-tu-avance-y-escribe-con-temporizador). El gráfico distingue días de crecimiento y días de recorte. El reloj se puede pausar sin interrumpir el editor.
+- **Comenta** un pasaje sin cambiar la prosa. Puedes [saltar de una nota a su fragmento](docs/guia.md#comenta-un-fragmento), resolverla e incluso volver a vincularla si quitas la frase original.
 - **Corrige** nombres o frases con [Buscar y reemplazar](docs/guia.md#buscar-y-reemplazar). Puedes avanzar aparición por aparición o cambiarlas todas en la escena y deshacer el lote en un paso. Los filtros distinguen mayúsculas, palabras completas y expresiones regulares.
 - **Recupera** escenas y carpetas desde la [Papelera](docs/guia.md#recupera-una-escena). Puedes leer y copiar el texto antes de restaurarlo. La papelera se vacía únicamente cuando lo confirmas.
 - **Revisa** la sinopsis y las notas en el Inspector. El reloj muestra cuántas [instantáneas](docs/img/historial.png) tiene cada escena. Al [comparar dos versiones](docs/img/comparar.png) puedes saltar entre las frases añadidas y retiradas y ver cuánto varió el recuento de palabras. Al restaurar, Lunita conserva el texto que reemplazas.
@@ -46,6 +47,8 @@ Elige **Nueva historia** y escribe un título. Decide dónde guardar el archivo 
 | Volver de una vista previa a Papelera | Esc |
 | Ver y recuperar copias de seguridad | Ctrl+Alt+B |
 | Abrir el buscador de proyecto | Ctrl+K |
+| Comentar el texto seleccionado | Ctrl+Alt+M |
+| Consultar comentarios del proyecto | Ctrl+Mayús+M |
 | Revisar la ortografía o ir al aviso siguiente | F3 |
 | Volver al aviso anterior | Mayús+F3 |
 | Ver sugerencias en el cursor | Mayús+F10 |

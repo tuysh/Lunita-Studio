@@ -261,6 +261,11 @@ impl Studio {
                             .icon(icon("panel-right"))
                             .checked(panels.right)
                             .action(Box::new(super::ToggleInspector)),
+                    )
+                    .item(
+                        PopupMenuItem::new("Comentarios")
+                            .icon(icon("message-square-text"))
+                            .action(Box::new(super::ShowComments)),
                     );
                 if space <= 32. {
                     m = m.separator().item(
@@ -695,6 +700,21 @@ impl Studio {
                                 .child("Selección"),
                         )
                         .child(div().truncate().min_w_0().child(label))
+                        .when(!self.editor.read(cx).read_only(cx) && room >= 26., |v| {
+                            v.child(
+                                tool(
+                                    "comment-selection",
+                                    "message-square-plus",
+                                    self.tip(super::NewComment),
+                                )
+                                .small()
+                                .flex_none()
+                                .when(room >= if small { 54. } else { 46. }, |b| {
+                                    b.label("Comentar")
+                                })
+                                .on_click(cx.listener(|s, _, w, cx| s.comments(true, w, cx))),
+                            )
+                        })
                         .into_any_element()
                 } else {
                     let words_text = word_label(words);

@@ -8,6 +8,7 @@ use continuous::Continuous;
 mod split;
 use split::Split;
 mod chrome;
+mod comments;
 mod pace;
 mod panels;
 mod proofreading;
@@ -50,6 +51,8 @@ actions!(
         ReturnHome,
         ShowKeys,
         ShowVersions,
+        NewComment,
+        ShowComments,
         NextScene,
         PreviousScene,
         ToggleTheme,
@@ -575,6 +578,8 @@ impl Render for Studio {
             })
             .on_action(cx.listener(|s, _: &ShowKeys, w, cx| s.shortcuts(w, cx)))
             .on_action(cx.listener(|s, _: &ShowVersions, w, cx| s.show_versions(w, cx)))
+            .on_action(cx.listener(|s, _: &NewComment, w, cx| s.comments(true, w, cx)))
+            .on_action(cx.listener(|s, _: &ShowComments, w, cx| s.comments(false, w, cx)))
             .on_mouse_up(
                 gpui_kit::MouseButton::Left,
                 cx.listener(|s, _, _, cx| s.finish_resize(cx)),

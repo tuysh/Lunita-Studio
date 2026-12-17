@@ -126,3 +126,22 @@ fn offsets_survive_replacements_beyond_the_visible_match_window() {
     d.undo();
     assert_eq!(d.comments().get(1).unwrap().range(), Some(4000..4005));
 }
+
+#[test]
+fn retyping_a_selection_tracks_the_whole_word_and_undo_treats_it_as_one_edit() {
+    let mut d = annotated("Una isla.", 4..8);
+    d.select(Selection { anchor: 4, head: 8 });
+    for ch in ["p", "l", "a", "y", "a"] {
+        d.insert(ch, true);
+    }
+    assert_eq!(fragment(&d).as_deref(), Some("playa"));
+    d.insert(" ", true);
+    d.insert("a", true);
+    assert_eq!(fragment(&d).as_deref(), Some("playa"));
+    d.undo();
+    d.undo();
+    d.undo();
+    assert_eq!(fragment(&d).as_deref(), Some("isla"));
+    d.redo();
+    assert_eq!(fragment(&d).as_deref(), Some("playa"));
+}

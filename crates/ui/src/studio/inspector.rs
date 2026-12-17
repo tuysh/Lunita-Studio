@@ -631,6 +631,23 @@ impl Studio {
                     })
                     .on_click(cx.listener(move |s, _, w, cx| s.prompt(goal_field, w, cx))),
             )
+            .child(separator(cx))
+            .child({
+                let count = b.project().comments(id).map_or(0, |notes| notes.pending());
+                let caption = if count == 0 {
+                    "Comentarios".to_string()
+                } else {
+                    format!("Comentarios  ·  {}", number(count))
+                };
+                Button::new("scene-comments")
+                    .outline()
+                    .w_full()
+                    .accessibility_label(caption.clone())
+                    .tooltip(self.tip(super::ShowComments))
+                    .icon(icon("message-square-text"))
+                    .label(caption)
+                    .on_click(cx.listener(|s, _, w, cx| s.comments(false, w, cx)))
+            })
             .into_any_element()
     }
     pub(super) fn panel(&self, w: &Window, cx: &Context<Self>) -> AnyElement {
