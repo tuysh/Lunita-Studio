@@ -65,9 +65,12 @@ const ENTRIES: &[Entry] = &[
     shortcut!(1, QuickSearch, "Buscar en el proyecto", "ctrl-k"),
     shortcut!(1, FindText, "Buscar en esta escena", "ctrl-f"),
     shortcut!(1, ReplaceText, "Buscar y reemplazar", "ctrl-h"),
+    shortcut!(1, ReviewSpelling, "Revisar ortografía", "f3"),
+    shortcut!(1, PreviousIssue, "Aviso anterior", "shift-f3"),
 ];
 
 const FIXED: &[(&str, &str)] = &[
+    ("Menú de la palabra", "Mayús+F10"),
     ("Deshacer", "Ctrl+Z"),
     ("Rehacer", "Ctrl+Mayús+Z"),
     ("Negrita", "Ctrl+B"),
@@ -165,7 +168,28 @@ fn valid(keys: &Keys) -> bool {
     })
 }
 
+// Older releases let writers assign F3 and Shift+F3 to other actions.
+// Find a free key for the new action instead of discarding their shortcuts.
+fn migrate_review_keys(keys: &mut Arc<Keys>) {
+    for &entry in ENTRIES
+        .iter()
+        .filter(|e| matches!(e.id, "ReviewSpelling" | "PreviousIssue"))
+    {
+        if keys.contains_key(entry.id) || !keys.values().any(|s| s == entry.default) {
+            continue;
+        }
+        let free = ["ctrl-", "ctrl-shift-", "shift-"]
+            .into_iter()
+            .flat_map(|prefix| (3..=12).map(move |i| format!("{prefix}f{i}")))
+            .find(|k| k != "shift-f10" && ENTRIES.iter().all(|&e| key(e, keys) != k));
+        if let Some(k) = free {
+            Arc::make_mut(keys).insert(entry.id.to_string(), k);
+        }
+    }
+}
+
 pub(crate) fn install(prefs: &mut Preferences, cx: &mut App) {
+    migrate_review_keys(&mut prefs.shortcuts);
     if !valid(&prefs.shortcuts) {
         prefs.shortcuts = Arc::default();
     }
@@ -230,6 +254,12 @@ impl Studio {
         });
     }
     pub(super) fn show_versions(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        if self.review.is_some() {
+            self.close_review(w, cx);
+            if self.inspector.history && self.panels(w, cx).right {
+                return;
+            }
+        }
         if self.in_trash(cx) {
             return;
         }
@@ -472,6 +502,18 @@ pub(crate) fn dialog(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn adding_review_keeps_previously_assigned_function_keys() {
+        let mut keys = Arc::new(Keys::from([
+            ("Cards".into(), "f3".into()),
+            ("SaveCopy".into(), "shift-f3".into()),
+        ]));
+        migrate_review_keys(&mut keys);
+        assert!(valid(&keys));
+        assert_eq!(keys["Cards"], "f3");
+        assert_eq!(keys["SaveCopy"], "shift-f3");
+        assert_ne!(keys["ReviewSpelling"], keys["PreviousIssue"]);
+    }
     #[test]
     fn default_bindings_are_valid_and_an_unsafe_or_duplicate_change_is_rejected() {
         let mut keys = Keys::new();

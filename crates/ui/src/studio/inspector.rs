@@ -631,6 +631,9 @@ impl Studio {
             .into_any_element()
     }
     pub(super) fn panel(&self, cx: &Context<Self>) -> AnyElement {
+        if let Some(review) = &self.review {
+            return self.review_panel(review, cx);
+        }
         let t = cx.theme();
         let history = self.inspector.history;
         let count = self.book.read(cx).snapshot_count(self.inspector.id);

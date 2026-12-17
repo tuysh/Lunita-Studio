@@ -1,6 +1,7 @@
 //! Manuscript input, independent viewport state and native text service bridge.
 mod clipboard;
 mod context;
+pub(crate) use context::Advice;
 mod continuous;
 pub(crate) use continuous::Landing;
 use continuous::Sequence;

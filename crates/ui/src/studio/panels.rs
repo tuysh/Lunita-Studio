@@ -81,21 +81,38 @@ impl Panels {
 
 impl Studio {
     pub(super) fn panels(&self, w: &Window, cx: &App) -> Panels {
+        let review = self.review.is_some();
+        let mut temporary;
+        let settings = if review && !self.prefs.inspector {
+            temporary = self.prefs.clone();
+            temporary.inspector = true;
+            &temporary
+        } else {
+            &self.prefs
+        };
         Panels::layout(
             content_size(w).width / w.rem_size(),
-            &self.prefs,
-            self.priority,
-            self.force_panel,
+            settings,
+            if review { Side::Right } else { self.priority },
+            self.force_panel || review,
             self.focus_mode,
             self.in_trash(cx),
         )
     }
     pub(super) fn dismiss_drawer(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        self.review = None;
         self.force_panel = false;
         self.focus_content(w, cx);
         cx.notify();
     }
     pub(super) fn toggle_panel(&mut self, side: Side, w: &mut Window, cx: &mut Context<Self>) {
+        if self.review.is_some() {
+            let left_was_visible = self.panels(w, cx).left;
+            self.close_review(w, cx);
+            if side == Side::Right || (!left_was_visible && self.panels(w, cx).left) {
+                return;
+            }
+        }
         let panels = self.panels(w, cx);
         if side == Side::Right && self.in_trash(cx) {
             return;

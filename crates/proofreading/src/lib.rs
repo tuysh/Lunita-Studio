@@ -132,8 +132,12 @@ impl Speller for Spanish {
                 choices.push(candidate);
             }
         };
+        // An audited correction already identifies the intended form.
+        // Filling five slots with unrelated inflections makes these slower
+        // to review, especially in literary dialogue.
         if let Some(target) = AUTOMATIC.get(lower.as_str()) {
             offer(match_case(word, target));
+            return choices;
         }
         let preferred: &[&str] = match lower.as_str() {
             "qe" | "ke" => &["que", "qué"],
@@ -156,6 +160,9 @@ impl Speller for Spanish {
         };
         for target in preferred {
             offer(match_case(word, target));
+        }
+        if !preferred.is_empty() {
+            return choices;
         }
         // Accent-only edits take precedence over unrelated valid words.
         // Also recover a second error (missing accent after swapping two
@@ -307,6 +314,13 @@ mod tests {
         ] {
             assert!(!SPANISH.accepts(word), "{word}");
         }
+    }
+
+    #[test]
+    fn a_clear_correction_does_not_offer_unrelated_words() {
+        assert_eq!(SPANISH.suggestions("pajaro"), ["pájaro"]);
+        assert_eq!(SPANISH.suggestions("Tambien"), ["También"]);
+        assert_eq!(SPANISH.suggestions("qe"), ["que", "qué"]);
     }
 
     #[test]

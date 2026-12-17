@@ -155,6 +155,7 @@ impl Studio {
         if self.in_trash(cx) {
             return;
         }
+        self.review = None;
         if self.plan.mode != mode || self.focus_mode {
             self.plan.transition += 1;
         }

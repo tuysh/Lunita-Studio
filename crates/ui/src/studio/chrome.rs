@@ -101,6 +101,8 @@ impl Studio {
         let p = &self.prefs;
         let (dark, steady, typewriter, scale) = (p.dark, p.reduced_motion, p.typewriter, p.scale);
         let (spelling, automatic) = (p.spelling, p.autocorrect);
+        let review_label = self.tip(super::ReviewSpelling);
+        let can_review = !self.in_trash(cx) && !self.editor.read(cx).read_only(cx);
         tool("settings", "settings-2", "Preferencias")
             .dropdown_menu(move |mut m, w, _| {
                 let toggle = |label, checked, f: fn(&mut Preferences)| {
@@ -112,6 +114,7 @@ impl Studio {
                         })
                 };
                 let keys = owner.clone();
+                let review = owner.clone();
                 m = fit_menu(m, w)
                     .item(
                         PopupMenuItem::new("Atajos de teclado · F1")
@@ -131,6 +134,14 @@ impl Studio {
                     }))
                     .separator()
                     .label("Ortografía · Español")
+                    .item(
+                        PopupMenuItem::new(review_label.clone())
+                            .icon(icon("spell-check"))
+                            .disabled(!can_review)
+                            .on_click(move |_, w, cx| {
+                                _ = review.update(cx, |s, cx| s.review_step(true, w, cx));
+                            }),
+                    )
                     .item(toggle("Subrayar al escribir", spelling, |p| {
                         p.spelling = !p.spelling
                     }))
@@ -529,7 +540,25 @@ impl Studio {
             )
             .when(width > 27., |v| v.child(rule(cx)).child(self.spacing(cx)))
             .child(div().flex_1())
-            .when(width > 44., |v| v.child(div().w(rems(4.125)).flex_none()))
+            .when(width > 30., |v| {
+                v.child(
+                    tool(
+                        "review-spelling",
+                        "spell-check",
+                        self.tip(super::ReviewSpelling),
+                    )
+                    .selected(self.review.is_some())
+                    .disabled(self.editor.read(cx).read_only(cx))
+                    .when(width > 48., |b| b.label("Revisar"))
+                    .on_click(cx.listener(|s, _, w, cx| {
+                        if s.review.is_some() {
+                            s.close_review(w, cx);
+                        } else {
+                            s.review_step(true, w, cx);
+                        }
+                    })),
+                )
+            })
             .into_any_element()
     }
 

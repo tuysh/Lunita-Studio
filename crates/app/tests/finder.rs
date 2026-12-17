@@ -1,84 +1,19 @@
-//! Native keyboard navigation, editing and saving through the real file adapter.
+//! Finder integration through native input and the real file adapter.
+mod support;
 use gpui_kit::{
-    App, AppContext, Context, TestAppContext, Window, WindowHandle,
-    base::Root,
-    px, size,
+    TestAppContext, px,
     test::{TestQueryExt, TestWindowExt},
 };
-use lunita_application::{Library, Preferences};
-use lunita_storage::LocalLibrary;
-use lunita_ui::Desktop;
-use std::{sync::Arc, time::Duration};
-
-struct Manuscript {
-    window: WindowHandle<Root>,
-    library: Arc<LocalLibrary>,
-    _files: tempfile::TempDir,
-}
+use support::Manuscript;
 
 impl Manuscript {
     fn new(cx: &mut TestAppContext, text: &str) -> Self {
         Self::sized(cx, text, 1.)
     }
     fn sized(cx: &mut TestAppContext, text: &str, scale: f32) -> Self {
-        let files = tempfile::tempdir().unwrap();
-        let library = Arc::new(LocalLibrary::new(
-            files.path().join("config"),
-            files.path().join("data"),
-            files.path().into(),
-        ));
-        let mut prefs = Preferences::default();
-        prefs.reduced_motion = true;
-        prefs.scale = scale;
-        library.save_preferences(&prefs).unwrap();
-        let path = library.example().unwrap().path;
-        cx.update(gpui_kit::init);
-        let local = Arc::clone(&library);
-        let dims = if scale > 1. {
-            size(px(700.), px(460.))
-        } else {
-            size(px(1260.), px(800.))
-        };
-        let window = cx.open_window(dims, |w, cx: &mut Context<Root>| {
-            let desktop = Desktop::open(
-                local,
-                lunita_proofreading::Spanish::shared(),
-                Some(path),
-                w,
-                cx,
-            );
-            Root::new(desktop, w, cx)
-        });
-        let this = Self {
-            window,
-            library,
-            _files: files,
-        };
-        this.act(cx, |w, cx| {
-            w.press("ctrl-a", cx);
-            cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(text.into()));
-            w.press("ctrl-v", cx);
-            w.press("ctrl-h", cx);
-        });
-        this
-    }
-
-    fn act(&self, cx: &mut TestAppContext, f: impl FnOnce(&mut Window, &mut App)) {
-        cx.run_until_parked();
-        cx.executor().advance_clock(Duration::from_millis(300));
-        cx.run_until_parked();
-        cx.update_window(self.window.into(), |_, w, cx| {
-            w.simulate_next_frame(cx);
-            w.render_frame(cx);
-            f(w, cx);
-        })
-        .unwrap();
-    }
-
-    fn check_saved(&self, cx: &mut TestAppContext, expected: &str) {
-        self.act(cx, |w, cx| w.press("ctrl-shift-w", cx));
-        cx.run_until_parked();
-        assert_eq!(self.library.example().unwrap().body.text(), expected);
+        let story = Self::open(cx, text, scale);
+        story.act(cx, |w, cx| w.press("ctrl-h", cx));
+        story
     }
 }
 

@@ -7,6 +7,8 @@ mod split;
 use split::Split;
 mod chrome;
 mod panels;
+mod proofreading;
+use proofreading::Review;
 mod plan;
 mod selection;
 use panels::Side;
@@ -68,6 +70,8 @@ actions!(
         QuickSearch,
         FindText,
         ReplaceText,
+        ReviewSpelling,
+        PreviousIssue,
         ToggleSplit,
         ToggleContinuous,
         OtherPane
@@ -105,6 +109,7 @@ pub(super) struct Studio {
     binder: Binder,
     trash: Trash,
     inspector: Inspector,
+    review: Option<Review>,
     plan: Plan,
     selection: Option<selection::SelectionStats>,
     priority: Side,
@@ -167,6 +172,7 @@ impl Studio {
             binder,
             trash: Trash::new(cx),
             inspector,
+            review: None,
             plan: Plan::new(cx),
             selection: None,
             priority: Side::Left,
@@ -368,6 +374,7 @@ impl Studio {
         let Ok(request) = self.book.update(cx, |b, _| b.select(id)) else {
             return;
         };
+        self.review = None;
         let trash = self.in_trash(cx);
         if trash {
             self.focus_mode = false;
@@ -437,6 +444,7 @@ impl Studio {
                             s.book.update(cx, |b, _| b.loaded(load, body));
                             s.editor.update(cx, |e, cx| e.show(id, cx));
                             s.reveal_match(w, cx);
+                            s.resume_review(w, cx);
                             if std::mem::take(&mut s.split_on_load) {
                                 s.toggle_split(w, cx);
                             }
@@ -469,6 +477,7 @@ impl Studio {
         if self.in_trash(cx) {
             return;
         }
+        self.review = None;
         self.focus_mode = !self.focus_mode;
         self.controls_hidden = false;
         self.split_on_load = false;
@@ -555,6 +564,8 @@ impl Render for Studio {
             .on_action(cx.listener(|s, _: &QuickSearch, w, cx| s.find(Scope::Project, w, cx)))
             .on_action(cx.listener(|s, _: &FindText, w, cx| s.find(Scope::Scene, w, cx)))
             .on_action(cx.listener(|s, _: &ReplaceText, w, cx| s.find(Scope::Replace, w, cx)))
+            .on_action(cx.listener(|s, _: &ReviewSpelling, w, cx| s.review_step(true, w, cx)))
+            .on_action(cx.listener(|s, _: &PreviousIssue, w, cx| s.review_step(false, w, cx)))
             .on_action(
                 cx.listener(|s, _: &OpenProject, w, cx| s.file_dialog(Operation::Open, w, cx)),
             )
@@ -587,7 +598,9 @@ impl Render for Studio {
                 cx.listener(|s, _: &ZoomReset, _, cx| s.preference(cx, |p| p.font_size = 19)),
             )
             .on_action(cx.listener(|s, _: &EndFocus, w, cx| {
-                if s.panels(w, cx).drawer.is_some() {
+                if s.review.is_some() {
+                    s.close_review(w, cx);
+                } else if s.panels(w, cx).drawer.is_some() {
                     s.dismiss_drawer(w, cx);
                 } else if s.focus_mode {
                     s.composition(w, cx);
@@ -598,6 +611,7 @@ impl Render for Studio {
                 }
             }))
             .on_action(cx.listener(|s, _: &FocusTree, w, cx| {
+                s.review = None;
                 s.priority = Side::Left;
                 s.force_panel = true;
                 s.prefs.binder = true;
