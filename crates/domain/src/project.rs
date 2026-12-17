@@ -143,6 +143,10 @@ pub enum TreeError {
     NotInTrash,
     #[error("Restaura el elemento para poder editarlo.")]
     InTrash,
+    #[error("Elige un documento de Investigación y una escena del manuscrito.")]
+    Reference,
+    #[error("Quita primero los perfiles del Atlas para mover su texto privado al manuscrito.")]
+    PrivateProfile,
 }
 
 /// Aggregate metadata for a section, independent of any view's expansion state.
@@ -170,6 +174,7 @@ pub struct Project {
     nodes: BTreeMap<Id, Node>,
     manuscript_words: usize,
     vocabulary: crate::Vocabulary,
+    pub(crate) atlas: crate::atlas::Atlas,
 }
 
 const MAX_DEPTH: usize = 64;
@@ -244,6 +249,7 @@ impl Project {
             nodes,
             manuscript_words: 0,
             vocabulary: crate::Vocabulary::default(),
+            atlas: crate::atlas::Atlas::default(),
         };
         project.recount();
         Ok(project)
@@ -468,8 +474,8 @@ impl Project {
         if dest.parent == id || parents.contains(&id) {
             return Err(TreeError::Cycle);
         }
-        if self
-            .rows(id, |_| true)
+        let subtree = self.rows(id, |_| true);
+        if subtree
             .iter()
             .any(|(_, d)| d + 1 + parents.len() > MAX_DEPTH)
         {
@@ -477,6 +483,12 @@ impl Project {
         }
         let was = self.root(id);
         let now = self.root(dest.parent);
+        if was != now
+            && now == Some(Id::MANUSCRIPT)
+            && subtree.iter().any(|(item, _)| self.atlas.contains(*item))
+        {
+            return Err(TreeError::PrivateProfile);
+        }
         self.nodes
             .get_mut(&before.parent)
             .unwrap()
@@ -507,17 +519,24 @@ impl Project {
         if !self.in_trash(id) {
             return Err(TreeError::NotInTrash);
         }
+        let private = self.subtree(id).iter().any(|i| self.atlas.contains(*i));
         let mut at = id;
         while at != Id::TRASH {
             let node = &self.nodes[&at];
             if let Some(loc) = node.original
-                && self.root(loc.parent).is_some_and(|root| root != Id::TRASH)
+                && self
+                    .root(loc.parent)
+                    .is_some_and(|root| root != Id::TRASH && (!private || root == Id::RESEARCH))
             {
                 return Ok(loc);
             }
             at = node.parent.ok_or(TreeError::Missing)?;
         }
-        Ok(Location::end(Id::MANUSCRIPT))
+        Ok(Location::end(if private {
+            Id::RESEARCH
+        } else {
+            Id::MANUSCRIPT
+        }))
     }
     pub fn restore(&mut self, id: Id) -> Result<Location> {
         self.relocate(id, self.restore_location(id)?)
@@ -536,6 +555,7 @@ impl Project {
             .unwrap()
             .children
             .remove(location.index);
+        self.atlas.purge(&removed);
         for id in &removed {
             self.nodes.remove(id);
         }
@@ -546,6 +566,7 @@ impl Project {
     pub fn empty_trash(&mut self) -> Vec<Id> {
         let removed: Vec<_> = self.subtree(Id::TRASH).into_iter().skip(1).collect();
         self.nodes.get_mut(&Id::TRASH).unwrap().children.clear();
+        self.atlas.purge(&removed);
         for id in &removed {
             self.nodes.remove(id);
         }

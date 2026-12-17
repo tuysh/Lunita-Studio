@@ -10,6 +10,8 @@ pub use document::{
 };
 pub use draft::{Draft, Selection, Splice};
 
+mod atlas;
+pub use atlas::{Category, Profile};
 mod vocabulary;
 pub use vocabulary::{Vocabulary, WordError, normalized};
 mod project;

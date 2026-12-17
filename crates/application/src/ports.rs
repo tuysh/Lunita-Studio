@@ -167,6 +167,8 @@ pub struct WriteBatch {
     pub recovered_trash: Option<Id>,
     /// None leaves any existing dictionary alone, including on save-as.
     pub vocabulary: Option<lunita_domain::Vocabulary>,
+    /// Only changed research profiles. None detaches the profile, keeping the document.
+    pub profiles: Vec<(Id, Option<lunita_domain::Profile>)>,
     pub captures: Vec<Capture>,
 }
 

@@ -50,6 +50,7 @@ pub struct Workspace {
     scene_numbers: OnceCell<BTreeMap<Id, usize>>,
     ignored: Vocabulary,
     dismissed: BTreeMap<Id, Arc<Vec<crate::Issue>>>,
+    profiles: BTreeMap<Id, u64>,
     vocabulary_revision: u64,
     spelling_revision: u64,
     tree_revision: u64,
@@ -88,6 +89,7 @@ impl Workspace {
             scene_numbers: OnceCell::new(),
             ignored: Vocabulary::default(),
             dismissed: BTreeMap::new(),
+            profiles: BTreeMap::new(),
             vocabulary_revision: 0,
             spelling_revision: 0,
             tree_revision: 0,
@@ -392,6 +394,40 @@ impl Workspace {
         self.touch(&[id]);
         Ok(())
     }
+    /// Create the reference in the corresponding research folder if it exists.
+    /// Projects with a custom structure keep that structure.
+    pub fn create_profile(&mut self, category: lunita_domain::Category, title: &str) -> Result<Id> {
+        let parent = self
+            .project
+            .node(Id::RESEARCH)
+            .unwrap()
+            .children
+            .iter()
+            .copied()
+            .find(|id| {
+                self.project
+                    .node(*id)
+                    .is_some_and(|n| n.is_folder() && n.title == category.label())
+            })
+            .unwrap_or(Id::RESEARCH);
+        let id = self.add(parent, Kind::Text, title)?;
+        self.classify(id, Some(category))?;
+        Ok(id)
+    }
+    pub fn classify(&mut self, id: Id, category: Option<lunita_domain::Category>) -> Result<()> {
+        if self.project.set_category(id, category)? {
+            self.touch(&[]);
+            self.profiles.insert(id, self.revision);
+        }
+        Ok(())
+    }
+    pub fn link_scene(&mut self, profile: Id, scene: Id, linked: bool) -> Result<()> {
+        if self.project.link_scene(profile, scene, linked)? {
+            self.touch(&[]);
+            self.profiles.insert(profile, self.revision);
+        }
+        Ok(())
+    }
     pub fn title(&mut self, value: &str) -> Result<()> {
         self.project.set_title(value)?;
         self.touch(&[]);
@@ -466,6 +502,7 @@ impl Workspace {
             self.bookmarks.remove(&id);
             self.pinned.remove(&id);
             self.dirty.remove(&id);
+            self.profiles.remove(&id);
             self.bodies.remove(&id);
             self.snapshot_counts.remove(&id);
             self.dismissed.remove(&id);
@@ -581,6 +618,11 @@ impl Workspace {
     pub fn pending(&self) -> WriteBatch {
         WriteBatch {
             header: Header::new(&self.project, self.selected),
+            profiles: self
+                .profiles
+                .keys()
+                .map(|&id| (id, self.project.profile(id).cloned()))
+                .collect(),
             vocabulary: (self.vocabulary_revision > self.durable)
                 .then(|| self.project.vocabulary().clone()),
             revision: self.revision,
@@ -618,6 +660,7 @@ impl Workspace {
         }
         self.durable = revision;
         self.dirty.retain(|_, rev| *rev > revision);
+        self.profiles.retain(|_, rev| *rev > revision);
         self.bodies.retain(|_, rev| *rev > revision);
         self.removed.retain(|_, rev| *rev > revision);
         if self.recovered_trash.is_some_and(|(rev, _)| rev <= revision) {
