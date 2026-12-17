@@ -70,6 +70,7 @@ pub(crate) fn initial(
         bodies,
         removed: vec![],
         recovered_trash: None,
+        vocabulary: None,
         captures: vec![],
     })
 }
@@ -98,6 +99,10 @@ struct Settings {
     size: u8,
     spacing: f32,
     typewriter: bool,
+    #[serde(default)]
+    spelling: Option<bool>,
+    #[serde(default)]
+    autocorrect: bool,
     binder: bool,
     inspector: bool,
     left_width: f32,
@@ -155,6 +160,8 @@ impl Library for LocalLibrary {
             value.font_size = settings.size.clamp(12, 38);
             value.line_spacing = settings.spacing.clamp(1.2, 2.2);
             value.typewriter = settings.typewriter;
+            value.spelling = settings.spelling.unwrap_or(value.spelling);
+            value.autocorrect = settings.autocorrect;
             value.binder = settings.binder;
             value.inspector = settings.inspector;
             value.left_width = settings.left_width.clamp(13., 24.);
@@ -191,6 +198,8 @@ impl Library for LocalLibrary {
             size: p.font_size,
             spacing: p.line_spacing,
             typewriter: p.typewriter,
+            spelling: Some(p.spelling),
+            autocorrect: p.autocorrect,
             binder: p.binder,
             inspector: p.inspector,
             left_width: p.left_width,

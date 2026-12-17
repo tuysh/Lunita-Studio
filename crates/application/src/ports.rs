@@ -10,6 +10,8 @@ pub type Result<T> = std::result::Result<T, Failure>;
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum Failure {
     #[error("{0}")]
+    Word(#[from] lunita_domain::WordError),
+    #[error("{0}")]
     Tree(#[from] TreeError),
     #[error("{0}")]
     Message(String),
@@ -63,6 +65,8 @@ pub struct Preferences {
     pub font_size: u8,
     pub line_spacing: f32,
     pub typewriter: bool,
+    pub spelling: bool,
+    pub autocorrect: bool,
     pub binder: bool,
     pub inspector: bool,
     pub left_width: f32,
@@ -82,6 +86,8 @@ impl Default for Preferences {
             font_size: 19,
             line_spacing: 1.65,
             typewriter: false,
+            spelling: true,
+            autocorrect: false,
             binder: true,
             inspector: true,
             left_width: 16.5,
@@ -156,6 +162,8 @@ pub struct WriteBatch {
     pub removed: Vec<Id>,
     /// Reassign pre-existing versions without reading or rewriting their dates.
     pub recovered_trash: Option<Id>,
+    /// None leaves any existing dictionary alone, including on save-as.
+    pub vocabulary: Option<lunita_domain::Vocabulary>,
     pub captures: Vec<Capture>,
 }
 

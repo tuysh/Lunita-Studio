@@ -616,3 +616,97 @@ fn legacy_trash_prose_is_protected_and_can_be_recovered_with_its_original_histor
     assert!(file.repository.load(root).unwrap().is_empty());
     assert!(file.project.node(root).unwrap().details.notes.is_empty());
 }
+
+#[test]
+fn story_words_follow_copies_and_retry_but_ignores_never_enter_the_file() {
+    let (dir, lib) = library();
+    let src = dir.path().join("Nombres.lun");
+    let copy = dir.path().join("Nombres 2.lun");
+    let mut file = lib.create(&src, "Nombres").unwrap();
+    let mut w = Workspace::new(file.project, file.active, file.body);
+    assert!(w.ignore_word("Lumeria").unwrap());
+    assert!(!w.is_dirty());
+    assert!(w.learn_word("Íñigo").unwrap());
+    assert!(!w.learn_word("íÑIGO").unwrap());
+    let mut invalid = w.begin_save().unwrap();
+    invalid.bodies.push((Id::new(999), Document::default()));
+    let result = file.repository.save(&invalid);
+    assert!(result.is_err());
+    w.finish_save(invalid.revision, result);
+    assert!(w.is_dirty());
+    let db = Connection::open(&src).unwrap();
+    assert_eq!(
+        db.query_row(
+            "SELECT count(*) FROM sqlite_schema WHERE name='vocabulary'",
+            [],
+            |r| r.get::<_, usize>(0)
+        )
+        .unwrap(),
+        0
+    );
+    let batch = w.begin_save().unwrap();
+    w.learn_word("Áurelyn").unwrap();
+    file.repository.save(&batch).unwrap();
+    w.finish_save(batch.revision, Ok(()));
+    assert!(w.is_dirty());
+    file.repository.copy(&copy, &w.pending()).unwrap();
+    assert_eq!(
+        lib.open(&copy)
+            .unwrap()
+            .project
+            .vocabulary()
+            .words()
+            .collect::<Vec<_>>(),
+        ["Áurelyn", "Íñigo"]
+    );
+    assert!(w.forget_word("Íñigo"));
+    assert!(!w.forget_word("Íñigo"));
+    let batch = w.begin_save().unwrap();
+    file.repository.save(&batch).unwrap();
+    w.finish_save(batch.revision, Ok(()));
+    assert!(w.pending().vocabulary.is_none());
+    drop(file.repository);
+    let mut reopened = lib.open(&src).unwrap();
+    let names = reopened.project.vocabulary();
+    assert_eq!(names.words().collect::<Vec<_>>(), ["Áurelyn"]);
+    assert!(!names.contains("Lumeria"));
+    assert!(names.contains("a\u{301}urelyn"));
+    assert_eq!(
+        db.query_row("PRAGMA user_version", [], |r| r.get::<_, usize>(0))
+            .unwrap(),
+        1
+    );
+    assert_eq!(
+        db.query_row("PRAGMA integrity_check", [], |r| r.get::<_, String>(0))
+            .unwrap(),
+        "ok"
+    );
+    let mut w = Workspace::new(reopened.project, reopened.active, reopened.body);
+    assert!(w.forget_word("Áurelyn"));
+    reopened.repository.save(&w.pending()).unwrap();
+    drop(reopened.repository);
+    assert_eq!(
+        lib.open(&src).unwrap().project.vocabulary().words().len(),
+        0
+    );
+}
+
+#[test]
+fn proofreading_preferences_preserve_old_files_and_require_opt_in_to_change_text() {
+    let (dir, lib) = library();
+    let mut preferences = lib.preferences().unwrap();
+    assert!(preferences.spelling);
+    assert!(!preferences.autocorrect);
+    preferences.spelling = false;
+    preferences.autocorrect = true;
+    preferences.dark = true;
+    lib.save_preferences(&preferences).unwrap();
+    assert_eq!(lib.preferences().unwrap(), preferences);
+    let path = dir.path().join("config/preferencias.json");
+    let mut old: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    old.as_object_mut().unwrap().remove("spelling");
+    old.as_object_mut().unwrap().remove("autocorrect");
+    fs::write(&path, serde_json::to_vec(&old).unwrap()).unwrap();
+    let prefs = lib.preferences().unwrap();
+    assert!(prefs.dark && prefs.spelling && !prefs.autocorrect);
+}

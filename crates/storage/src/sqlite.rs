@@ -170,7 +170,29 @@ pub(crate) fn open(path: &Path) -> Result<Opened> {
     })?;
     let db = connection(&path, true)?;
     verify(&db)?;
-    let (project, active) = read_tree(&db)?;
+    let (mut project, active) = read_tree(&db)?;
+    // A version-one .lun without learned words needs no migration on open.
+    if db
+        .query_row(
+            "SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE type='table' AND name='vocabulary')",
+            [],
+            |r| r.get::<_, bool>(0),
+        )
+        .map_err(disk)?
+    {
+        let mut entries = db.prepare("SELECT word FROM vocabulary").map_err(disk)?;
+        let mut rows = entries.query([]).map_err(disk)?;
+        while let Some(row) = rows.next().map_err(disk)? {
+            let word = row.get_ref(0).map_err(disk)?.as_str().map_err(disk)?;
+            if !project
+                .vocabulary_mut()
+                .learn(word)
+                .map_err(|_| Failure::Corrupt)?
+            {
+                return Err(Failure::Corrupt);
+            }
+        }
+    }
     let body = read_body(&db, active)?;
     // The covering index by_item lets SQLite count without reading version bodies.
     let snapshot_counts = db
@@ -335,6 +357,19 @@ fn write_body(db: &Connection, id: Id, doc: &Document) -> Result<()> {
 fn write(db: &mut Connection, batch: &WriteBatch) -> Result<()> {
     let tx = db.transaction().map_err(write_error)?;
     write_header(&tx, &batch.header)?;
+    if let Some(words) = &batch.vocabulary {
+        tx.execute_batch(
+            "CREATE TABLE IF NOT EXISTS vocabulary(word TEXT PRIMARY KEY) STRICT;
+                          DELETE FROM vocabulary;",
+        )
+        .map_err(write_error)?;
+        let mut insert = tx
+            .prepare("INSERT INTO vocabulary(word) VALUES (?1)")
+            .map_err(write_error)?;
+        for word in words.words() {
+            insert.execute([word]).map_err(write_error)?;
+        }
+    }
     for id in &batch.removed {
         tx.execute("DELETE FROM nodes WHERE id=?1", [id.get()])
             .map_err(write_error)?;

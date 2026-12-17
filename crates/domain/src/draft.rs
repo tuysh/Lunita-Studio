@@ -218,6 +218,52 @@ impl Draft {
         self.insert_parts(text, typing, len, self.style().cover(len));
     }
 
+    /// Replace a verified word (or remove its duplicate) as an independent
+    /// undo step. A delimiter just typed after it keeps its own text and style.
+    pub fn correct(&mut self, range: Range<usize>, expected: &str, replacement: &str) -> bool {
+        if range.is_empty()
+            || range.end > self.body().len()
+            || expected == replacement
+            || self.body().slice(range.clone()) != expected
+        {
+            return false;
+        }
+        let len = replacement.chars().count();
+        let splice = Splice::new(range.clone(), len);
+        let mut selection = splice.map_selection(self.selection());
+        if !self.selection().is_empty() && self.selection().range() == range {
+            selection = Selection::caret(range.start + len);
+        }
+        // Keep the unchanged suffix aligned even when the fix inserts a
+        // missing letter at the front. New letters inherit the adjacent run.
+        let suffix = expected
+            .chars()
+            .rev()
+            .zip(replacement.chars().rev())
+            .take_while(|(a, b)| a == b)
+            .count();
+        let mut spans = Vec::new();
+        if !self.body().spans().is_empty() {
+            for i in 0..len {
+                let source = if i >= len - suffix {
+                    range.end - (len - i)
+                } else {
+                    (range.start + i).min(range.end - 1)
+                };
+                let style = self.body().style_at(source);
+                if style != Style::default() {
+                    spans.push(Span::new(i..i + 1, style));
+                }
+            }
+        }
+        self.checkpoint(expected.len() + replacement.len(), false, Some(splice));
+        self.current
+            .body
+            .replace_parts(range, replacement, len, spans);
+        self.current.selected = selection;
+        true
+    }
+
     /// Paste a rich fragment from another scene in a single undo step.
     /// Reject bad metadata before touching the selection or history.
     pub fn paste_formatted(&mut self, text: &str, spans: Vec<Span>) -> Result<(), InvalidSpan> {

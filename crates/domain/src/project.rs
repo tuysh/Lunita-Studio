@@ -169,6 +169,7 @@ pub struct Project {
     next: u64,
     nodes: BTreeMap<Id, Node>,
     manuscript_words: usize,
+    vocabulary: crate::Vocabulary,
 }
 
 const MAX_DEPTH: usize = 64;
@@ -242,9 +243,16 @@ impl Project {
             next,
             nodes,
             manuscript_words: 0,
+            vocabulary: crate::Vocabulary::default(),
         };
         project.recount();
         Ok(project)
+    }
+    pub fn vocabulary(&self) -> &crate::Vocabulary {
+        &self.vocabulary
+    }
+    pub fn vocabulary_mut(&mut self) -> &mut crate::Vocabulary {
+        &mut self.vocabulary
     }
     pub fn title(&self) -> &str {
         &self.title

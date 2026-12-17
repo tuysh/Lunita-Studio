@@ -1,5 +1,6 @@
 use lunita_domain::{
     Details, Document, Draft, Id, Kind, Location, Project, SectionTotals, Selection, TreeError,
+    Vocabulary,
 };
 use std::{
     cell::OnceCell,
@@ -45,6 +46,9 @@ pub struct Workspace {
     recovered_trash: Option<(u64, Id)>,
     sections: OnceCell<BTreeMap<Id, SectionTotals>>,
     scene_numbers: OnceCell<BTreeMap<Id, usize>>,
+    ignored: Vocabulary,
+    vocabulary_revision: u64,
+    spelling_revision: u64,
     tree_revision: u64,
     revision: u64,
     durable: u64,
@@ -78,6 +82,9 @@ impl Workspace {
             recovered_trash: None,
             sections: OnceCell::new(),
             scene_numbers: OnceCell::new(),
+            ignored: Vocabulary::default(),
+            vocabulary_revision: 0,
+            spelling_revision: 0,
             tree_revision: 0,
             revision: 0,
             durable: 0,
@@ -121,6 +128,43 @@ impl Workspace {
             .get(&id)
             .copied()
     }
+    pub fn spelling_revision(&self) -> u64 {
+        self.spelling_revision
+    }
+    pub fn ignored(&self) -> &Vocabulary {
+        &self.ignored
+    }
+    /// Session exceptions do not dirty the story or enter its file.
+    pub fn ignore_word(&mut self, word: &str) -> Result<bool> {
+        let changed = self.ignored.learn(word)?;
+        self.spelling_revision += u64::from(changed);
+        Ok(changed)
+    }
+    pub fn reset_ignored(&mut self) {
+        self.ignored = Vocabulary::default();
+        self.spelling_revision += 1;
+    }
+    pub fn learn_word(&mut self, word: &str) -> Result<bool> {
+        if !self.project.vocabulary_mut().learn(word)? {
+            return Ok(false);
+        }
+        self.ignored.forget(word);
+        self.vocabulary_changed();
+        Ok(true)
+    }
+    pub fn forget_word(&mut self, word: &str) -> bool {
+        if !self.project.vocabulary_mut().forget(word) {
+            return false;
+        }
+        self.vocabulary_changed();
+        true
+    }
+    fn vocabulary_changed(&mut self) {
+        self.touch(&[]);
+        self.vocabulary_revision = self.revision;
+        self.spelling_revision += 1;
+    }
+
     pub fn tree_revision(&self) -> u64 {
         self.tree_revision
     }
@@ -471,6 +515,8 @@ impl Workspace {
     pub fn pending(&self) -> WriteBatch {
         WriteBatch {
             header: Header::new(&self.project, self.selected),
+            vocabulary: (self.vocabulary_revision > self.durable)
+                .then(|| self.project.vocabulary().clone()),
             revision: self.revision,
             nodes: self
                 .dirty

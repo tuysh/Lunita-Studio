@@ -1,0 +1,84 @@
+//! User words belong to a single story. Keep their original spelling for
+//! display, but recognize capitalization and canonically equivalent accents.
+use std::{borrow::Cow, collections::BTreeMap, sync::Arc};
+use unicode_normalization::{IsNormalized, UnicodeNormalization, is_nfc_quick};
+
+pub const MAX_LETTERS: usize = 64;
+
+pub fn normalized(word: &str) -> Cow<'_, str> {
+    if word.is_ascii() || is_nfc_quick(word.chars()) == IsNormalized::Yes {
+        Cow::Borrowed(word)
+    } else {
+        Cow::Owned(word.nfc().collect())
+    }
+}
+
+#[derive(Debug, Copy, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum WordError {
+    #[error("Escribe una sola palabra de hasta 64 letras.")]
+    Invalid,
+    #[error("El diccionario ya contiene 10 000 palabras.")]
+    Full,
+}
+
+#[derive(Clone, Default, Debug, PartialEq, Eq)]
+pub struct Vocabulary(Arc<BTreeMap<String, String>>);
+
+impl Vocabulary {
+    pub const MAX_LETTERS: usize = MAX_LETTERS;
+
+    pub fn contains(&self, word: &str) -> bool {
+        !self.0.is_empty() && self.0.contains_key(&normalized(word).to_lowercase())
+    }
+
+    pub fn words(&self) -> impl ExactSizeIterator<Item = &str> {
+        self.0.values().map(String::as_str)
+    }
+
+    pub fn learn(&mut self, word: &str) -> Result<bool, WordError> {
+        let word = word.trim();
+        if word.is_empty() || word.len() > MAX_LETTERS * 4 {
+            return Err(WordError::Invalid);
+        }
+        let word = normalized(word);
+        if word.chars().count() > MAX_LETTERS || !word.chars().all(char::is_alphabetic) {
+            return Err(WordError::Invalid);
+        }
+        let key = word.to_lowercase();
+        if self.0.contains_key(&key) {
+            return Ok(false);
+        }
+        if self.0.len() >= 10_000 {
+            return Err(WordError::Full);
+        }
+        Arc::make_mut(&mut self.0).insert(key, word.into_owned());
+        Ok(true)
+    }
+
+    pub fn forget(&mut self, word: &str) -> bool {
+        Arc::make_mut(&mut self.0)
+            .remove(&normalized(word).to_lowercase())
+            .is_some()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn words_keep_accents_and_spelling_without_changing_a_snapshot() {
+        let mut words = Vocabulary::default();
+        assert_eq!(words.learn("  I\u{301}ñigo "), Ok(true));
+        let saved = words.clone();
+        assert_eq!(words.learn("íÑIGO"), Ok(false));
+        assert!(!words.contains("Iñigo"));
+        assert_eq!(words.words().collect::<Vec<_>>(), ["Íñigo"]);
+        assert!(words.forget("íñigo"));
+        assert!(!words.contains("Íñigo"));
+        assert!(saved.contains("Íñigo"));
+        for invalid in ["", "dos líneas", "👨‍👩‍👧", "63", "a/b", "la.", &"x".repeat(65)]
+        {
+            assert_eq!(words.learn(invalid), Err(WordError::Invalid));
+        }
+    }
+}

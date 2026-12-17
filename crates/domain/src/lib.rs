@@ -10,6 +10,8 @@ pub use document::{
 };
 pub use draft::{Draft, Selection, Splice};
 
+mod vocabulary;
+pub use vocabulary::{Vocabulary, WordError, normalized};
 mod project;
 pub use project::{Details, Id, Kind, Location, Node, Project, SectionTotals, Status, TreeError};
 mod template;
