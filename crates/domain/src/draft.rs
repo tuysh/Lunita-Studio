@@ -1,3 +1,4 @@
+use crate::document::CommentMapping;
 use crate::{Document, InvalidSpan, Mark, Replacement, Span, Style};
 use std::{collections::VecDeque, ops::Range};
 
@@ -398,12 +399,12 @@ impl Draft {
     /// Accept a prepared replacement only against its original text and styles.
     /// Skip the undo step if the spelling was already exact.
     pub fn apply_replacement(&mut self, edit: Replacement) -> bool {
-        if edit
-            .tracked
-            .as_ref()
-            .is_some_and(|(before, _)| before != &self.comments)
-            || !self.body().same_source(&edit.before)
-        {
+        let matches_comments = match &edit.tracked {
+            CommentMapping::Single => true,
+            CommentMapping::Empty => self.comments.all().is_empty(),
+            CommentMapping::Projected(before, _) => before == &self.comments,
+        };
+        if !matches_comments || !self.body().same_source(&edit.before) {
             return false;
         }
         if edit.changed {
@@ -411,7 +412,7 @@ impl Draft {
                 + (edit.after.byte(edit.replaced.start + edit.inserted)
                     - edit.after.byte(edit.replaced.start));
             self.checkpoint(cost, false, Some(Splice::new(edit.replaced, edit.inserted)));
-            if let Some((_, mapped)) = edit.tracked {
+            if let CommentMapping::Projected(_, mapped) = edit.tracked {
                 self.comments = mapped;
             }
             self.current = State {

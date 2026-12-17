@@ -2,6 +2,7 @@
 mod changes;
 mod replacements;
 pub use changes::{PassageChange, TextChanges};
+pub(crate) use replacements::CommentMapping;
 pub use replacements::{ReplaceError, Replacement, Replacements};
 use ropey::Rope;
 use std::{ops::Range, sync::Arc};

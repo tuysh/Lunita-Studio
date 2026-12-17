@@ -39,6 +39,14 @@ pub enum ReplaceError {
     Capture,
 }
 
+/// A single splice can follow the current notes. A batch needs the exact
+/// set it projected, including the case where there were no notes yet.
+pub(crate) enum CommentMapping {
+    Single,
+    Empty,
+    Projected(crate::Comments, crate::Comments),
+}
+
 /// One undoable operation prepared away from the UI thread.
 pub struct Replacement {
     pub(crate) before: Document,
@@ -47,7 +55,7 @@ pub struct Replacement {
     pub(crate) inserted: usize,
     pub(crate) caret: usize,
     pub(crate) changed: bool,
-    pub(crate) tracked: Option<(crate::Comments, crate::Comments)>,
+    pub(crate) tracked: CommentMapping,
 }
 
 impl Replacement {
@@ -238,7 +246,7 @@ impl Replacements {
             before,
             after: self.doc.clone(),
             caret: range.start + inserted,
-            tracked: None,
+            tracked: CommentMapping::Single,
             replaced: range,
             inserted,
             changed,
@@ -302,8 +310,9 @@ impl Replacements {
         output.keep(&self.doc, last..self.doc.len(), &mut chars);
         let after = output.finish();
         let changed = !self.doc.same_source(&after);
-        let tracked = tracked
-            .map(|(notes, projection)| (notes, projection.finish(self.doc.len(), after.len())));
+        let tracked = tracked.map_or(CommentMapping::Empty, |(notes, projection)| {
+            CommentMapping::Projected(notes, projection.finish(self.doc.len(), after.len()))
+        });
         let before = std::mem::replace(&mut self.doc, after.clone());
         self.remaining = 0;
         self.page.clear();

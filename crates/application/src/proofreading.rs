@@ -7,7 +7,7 @@ use std::{collections::HashMap, ops::Range, sync::Arc};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Finding {
     Spelling,
-    Repeated { remove_from: usize },
+    Repeated { first: usize, remove_from: usize },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -21,13 +21,14 @@ impl Issue {
     /// Never hide a new issue just because it occupies an old position.
     pub fn follow(&mut self, edit: Splice) -> bool {
         let start = match self.finding {
-            Finding::Repeated { remove_from } => remove_from.saturating_sub(self.range.len()),
+            Finding::Repeated { first, .. } => first,
             Finding::Spelling => self.range.start,
         };
         if edit.untouched(start..self.range.end).is_none() {
             return false;
         }
-        if let Finding::Repeated { remove_from } = &mut self.finding {
+        if let Finding::Repeated { first, remove_from } = &mut self.finding {
+            *first = edit.map(*first);
             *remove_from = edit.map(*remove_from);
         }
         self.range = edit.map(self.range.start)..edit.map(self.range.end);
@@ -37,7 +38,7 @@ impl Issue {
     /// Highlight just the duplicate but remove its preceding blank with it.
     pub fn edit_range(&self) -> Range<usize> {
         match self.finding {
-            Finding::Repeated { remove_from } => remove_from..self.range.end,
+            Finding::Repeated { remove_from, .. } => remove_from..self.range.end,
             Finding::Spelling => self.range.clone(),
         }
     }
@@ -82,15 +83,14 @@ fn protected(token: &str) -> bool {
         || bare.chars().count() > CONTEXT / 2
 }
 
-fn same_word(a: &str, b: &str) -> bool {
-    if a.len() != b.len() {
-        return false;
+fn same_word(previous: &str, spelling: &str) -> bool {
+    if previous.is_ascii() && spelling.is_ascii() {
+        return previous.eq_ignore_ascii_case(spelling);
     }
-    a.eq_ignore_ascii_case(b)
-        || (!a.is_ascii()
-            && a.chars()
-                .flat_map(char::to_lowercase)
-                .eq(b.chars().flat_map(char::to_lowercase)))
+    normalized(previous)
+        .chars()
+        .flat_map(char::to_lowercase)
+        .eq(spelling.chars().flat_map(char::to_lowercase))
 }
 
 fn is_word(word: &str) -> bool {
@@ -268,10 +268,14 @@ impl Proofreader {
                         let is_single = matches!(bare, "a" | "e" | "o" | "u" | "y");
                         if range.contains(&pos) && (is_single || is_word(&spelling)) {
                             let repeated = previous.filter(|(last, prev_end)| {
-                                pos > *prev_end && pos - *prev_end <= 8 && same_word(last, bare)
+                                pos > *prev_end
+                                    && pos - *prev_end <= 8
+                                    && same_word(last, &spelling)
                             });
-                            let finding = if let Some((_, remove_from)) = repeated {
-                                Some(Finding::Repeated { remove_from })
+                            let finding = if let Some((last, remove_from)) = repeated {
+                                // The two spellings may use different numbers of scalars.
+                                let first = remove_from - last.chars().count();
+                                Some(Finding::Repeated { first, remove_from })
                             } else if is_single {
                                 None
                             } else {

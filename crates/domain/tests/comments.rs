@@ -110,6 +110,19 @@ fn a_streamed_batch_maps_overlapping_and_deleted_passages_like_sequential_replac
 }
 
 #[test]
+fn a_batch_prepared_before_a_note_was_added_cannot_detach_it() {
+    let mut d = annotated("mar isla mar", 4..8);
+    let mut pass = Replacements::new(
+        d.body().clone(),
+        Arc::new(Query::compile("mar", SearchOptions::default()).unwrap()),
+    );
+    assert!(!d.apply_replacement(pass.replace_all("sol").unwrap()));
+    assert_eq!(d.body().text(), "mar isla mar");
+    assert_eq!(fragment(&d).as_deref(), Some("isla"));
+    assert!(!d.has_undo());
+}
+
+#[test]
 fn offsets_survive_replacements_beyond_the_visible_match_window() {
     let source = format!("{}🌙 Luz{}", "mar ".repeat(1000), " mar".repeat(1400));
     let mut d = annotated(&source, 4000..4005);

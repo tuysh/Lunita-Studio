@@ -227,11 +227,12 @@ fn a_single_omission_tracks_its_location_not_the_word_or_other_chapters() {
 
 #[test]
 fn sentence_case_accents_and_single_letter_words_do_not_hide_duplicates() {
-    let text =
-        Document::from("El el sol. Iba a a casa. ¿Árbol árbol? Y y yo... No, no. Sí si. O u.");
+    let text = Document::from(
+        "El el sol. Iba a a casa. ¿Árbol árbol? Y y yo... No, no. Sí si. O u. Café cafe\u{301}. Cafe\u{301} café.",
+    );
     assert_eq!(
         words(&story().proofreader(&ES), &text),
-        ["el", "a", "árbol", "y"]
+        ["el", "a", "árbol", "y", "cafe\u{301}", "café"]
     );
 }
 
