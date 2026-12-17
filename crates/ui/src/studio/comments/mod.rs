@@ -4,13 +4,13 @@ mod view;
 use super::{Mode, Studio};
 use crate::{theme, widgets::*};
 use gpui_kit::{
-    AnyElement, App, Entity, FontWeight, KeyDownEvent, Role, TestSupportExt as _, WeakEntity,
-    Window,
+    AnyElement, App, Entity, Focusable, FontWeight, KeyDownEvent, Role, Subscription,
+    TestSupportExt as _, UniformListScrollHandle, WeakEntity, Window,
     component::{
         ActiveTheme, Selectable, Sizable, WindowExt,
         button::{Button, ButtonVariants},
         h_flex,
-        input::{Textarea, TextareaState},
+        input::{Enter, Input, InputEvent, InputState, Textarea, TextareaState},
         v_flex,
     },
     div,
@@ -46,6 +46,10 @@ struct Margin {
     book: Entity<Workspace>,
     scene: Id,
     passage: Option<Passage>,
+    caret: Option<Range<usize>>,
+    filter: Entity<InputState>,
+    scroll: UniformListScrollHandle,
+    _search: Subscription,
     input: Entity<TextareaState>,
     screen: Screen,
     project: bool,
@@ -65,6 +69,9 @@ impl Studio {
         let scene = book.selected();
         let range = editor.position().range();
         let trash = book.project().in_trash(scene);
+        let caret =
+            (self.plan.mode == Mode::Write && editor.id == scene && book.current().is_some())
+                .then(|| range.clone());
         let passage = book
             .current()
             .filter(|d| {
@@ -89,18 +96,32 @@ impl Studio {
             Screen::List
         };
         let owner = cx.weak_entity();
-        let panel = cx.new(|cx| Margin {
-            owner,
-            book: self.book.clone(),
-            scene,
-            passage,
-            input: Margin::input("", w, cx),
-            screen,
-            project: trash,
-            resolved: false,
-            error: None,
-            direct,
-            shortcut: self.tip(super::NewComment),
+        let panel = cx.new(|cx: &mut Context<Margin>| {
+            let filter = cx.new(|cx| {
+                InputState::new(w, cx).placeholder("Buscar en comentarios, citas y títulos…")
+            });
+            let listener = cx.subscribe(&filter, |s, _, event, cx| {
+                if matches!(event, InputEvent::Change) {
+                    s.reset_list(cx);
+                }
+            });
+            Margin {
+                owner,
+                book: self.book.clone(),
+                scene,
+                caret,
+                filter,
+                scroll: UniformListScrollHandle::new(),
+                _search: listener,
+                passage,
+                input: Margin::input("", w, cx),
+                screen,
+                project: trash,
+                resolved: false,
+                error: None,
+                direct,
+                shortcut: self.tip(super::NewComment),
+            }
         });
         let focus = panel.read(cx).input.clone();
         w.open_dialog(cx, move |d, w, cx| {
@@ -258,7 +279,23 @@ impl Margin {
         });
     }
 
-    fn entries(&self, p: &Project) -> (Vec<Key>, [usize; 2]) {
+    fn reset_list(&mut self, cx: &mut Context<Self>) {
+        self.scroll = UniformListScrollHandle::new();
+        cx.notify();
+    }
+    fn at_cursor(&self, id: Id, note: &Comment) -> bool {
+        id == self.scene
+            && self.caret.as_ref().is_some_and(|cursor| {
+                note.range().is_some_and(|r| {
+                    if cursor.is_empty() {
+                        r.contains(&cursor.start)
+                    } else {
+                        r.start < cursor.end && r.end > cursor.start
+                    }
+                })
+            })
+    }
+    fn entries(&self, p: &Project, filter: &str) -> (Vec<Key>, [usize; 2]) {
         let ids = if self.project {
             let mut ids = p.subtree(Id::MANUSCRIPT);
             ids.extend(p.subtree(Id::RESEARCH));
@@ -273,16 +310,29 @@ impl Margin {
         for id in ids {
             if let Some(notes) = p.comments(id) {
                 let start = rows.len();
+                let in_title = filter.is_empty()
+                    || p.node(id)
+                        .is_some_and(|n| search_key(&n.title).contains(filter));
                 for n in notes.all() {
+                    if !in_title
+                        && !search_key(n.note()).contains(filter)
+                        && !search_key(n.excerpt()).contains(filter)
+                    {
+                        continue;
+                    }
                     counts[usize::from(n.resolved())] += 1;
                     if n.resolved() == self.resolved {
                         rows.push(Key(id, n.id()));
                     }
                 }
                 rows[start..].sort_by_key(|k| {
-                    k.note(p)
-                        .and_then(Comment::range)
-                        .map_or(usize::MAX, |r| r.start)
+                    let note = k.note(p);
+                    let here = !self.project && note.is_some_and(|n| self.at_cursor(id, n));
+                    (
+                        !here,
+                        note.and_then(Comment::range)
+                            .map_or(usize::MAX, |r| r.start),
+                    )
                 });
             }
         }

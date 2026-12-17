@@ -1,4 +1,4 @@
-use lunita_application::{Failure, Library, Output, Workspace};
+use lunita_application::{Failure, Library, Output, PurgeCounts, Workspace};
 use lunita_domain::{Document, Id, Kind, Location, Mark, Selection};
 use lunita_storage::LocalLibrary;
 use rusqlite::Connection;
@@ -512,7 +512,14 @@ fn trash_survives_reopening_and_emptying_commits_or_rolls_back_as_a_unit() {
     assert_eq!(file.body.text(), "Borrador");
     let mut book =
         Workspace::new(file.project, scene, file.body).with_snapshot_counts(file.snapshot_counts);
-    assert_eq!(book.purge_counts(Id::TRASH), (3, 3));
+    assert_eq!(
+        book.purge_counts(Id::TRASH),
+        PurgeCounts {
+            items: 3,
+            snapshots: 3,
+            ..Default::default()
+        }
+    );
     assert!(!book.is_dirty());
     book.empty_trash().unwrap();
     let mut invalid = book.pending();
@@ -572,7 +579,14 @@ fn legacy_trash_prose_is_protected_and_can_be_recovered_with_its_original_histor
         Workspace::new(file.project, root, file.body).with_snapshot_counts(file.snapshot_counts);
     assert!(book.has_trash_document());
     assert!(!book.is_dirty());
-    assert_eq!(book.purge_counts(root), (1, 0));
+    assert_eq!(
+        book.purge_counts(root),
+        PurgeCounts {
+            items: 1,
+            snapshots: 0,
+            ..Default::default()
+        }
+    );
     book.empty_trash().unwrap();
     let empty = book.begin_save().unwrap();
     file.repository.save(&empty).unwrap();

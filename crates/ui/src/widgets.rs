@@ -11,6 +11,23 @@ use gpui_kit::{
     rems,
 };
 
+/// For title, command and comment filters only. Preserve ñ and never
+/// use this relaxed comparison to edit a writer's manuscript.
+pub fn search_key(raw: &str) -> String {
+    lunita_domain::normalized(raw)
+        .chars()
+        .flat_map(char::to_lowercase)
+        .map(|c| match c {
+            'á' | 'à' => 'a',
+            'é' | 'è' => 'e',
+            'í' | 'ì' => 'i',
+            'ó' | 'ò' => 'o',
+            'ú' | 'ü' | 'ù' => 'u',
+            _ => c,
+        })
+        .collect()
+}
+
 pub fn icon(name: &str) -> Icon {
     let path = format!("icons/{name}.svg");
     #[cfg(test)]

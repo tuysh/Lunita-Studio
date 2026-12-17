@@ -12,6 +12,14 @@ use crate::{Capture, Failure, Header, Result, WriteBatch};
 
 const CACHE_LIMIT: usize = 8 * 1024 * 1024;
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PurgeCounts {
+    pub items: usize,
+    pub snapshots: usize,
+    pub comments: usize,
+    pub links: usize,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Load {
     pub id: Id,
@@ -611,9 +619,9 @@ impl Workspace {
 
     /// Counts include nested folders and not-yet-committed snapshots, but
     /// never the protected root. No document bodies need to be loaded.
-    pub fn purge_counts(&self, id: Id) -> (usize, usize) {
+    pub fn purge_counts(&self, id: Id) -> PurgeCounts {
         if !self.project.in_trash(id) {
-            return (0, 0);
+            return PurgeCounts::default();
         }
         let ids = self.project.subtree(id);
         let items = &ids[usize::from(id == Id::TRASH)..];
@@ -621,15 +629,24 @@ impl Workspace {
             .iter()
             .map(|&key| self.snapshot_count(key))
             .sum::<usize>();
+        let keys: BTreeSet<_> = items.iter().copied().collect();
         if !self.captures.is_empty() {
-            let keys: BTreeSet<_> = items.iter().copied().collect();
             versions += self
                 .captures
                 .iter()
                 .filter(|(_, c)| keys.contains(&c.item))
                 .count();
         }
-        (items.len(), versions)
+        PurgeCounts {
+            items: items.len(),
+            snapshots: versions,
+            comments: items
+                .iter()
+                .filter_map(|id| self.project.comments(*id))
+                .map(|c| c.all().len())
+                .sum(),
+            links: self.project.affected_links(&keys),
+        }
     }
 
     pub fn has_trash_document(&self) -> bool {

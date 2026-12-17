@@ -1,4 +1,4 @@
-use lunita_application::{Failure, SaveState, Workspace};
+use lunita_application::{Failure, PurgeCounts, SaveState, Workspace};
 use lunita_domain::{Document, Id, Kind, Location, Project, Selection};
 
 fn story() -> (Workspace, Id, Id) {
@@ -217,9 +217,23 @@ fn empty_trash_skips_noops_and_drops_pending_and_late_state_in_one_revision() {
     w.relocate(part, Location::end(Id::TRASH)).unwrap();
     w.relocate(other, Location::end(Id::TRASH)).unwrap();
     let stale = w.select(other).unwrap().unwrap();
-    assert_eq!(w.purge_counts(Id::MANUSCRIPT), (0, 0));
-    assert_eq!(w.purge_counts(part), (2, 6));
-    assert_eq!(w.purge_counts(Id::TRASH), (3, 6));
+    assert_eq!(w.purge_counts(Id::MANUSCRIPT), PurgeCounts::default());
+    assert_eq!(
+        w.purge_counts(part),
+        PurgeCounts {
+            items: 2,
+            snapshots: 6,
+            ..Default::default()
+        }
+    );
+    assert_eq!(
+        w.purge_counts(Id::TRASH),
+        PurgeCounts {
+            items: 3,
+            snapshots: 6,
+            ..Default::default()
+        }
+    );
     let revision = w.revision();
     let load = w.empty_trash().unwrap().unwrap();
     assert_eq!(w.revision(), revision + 1);
@@ -232,7 +246,7 @@ fn empty_trash_skips_noops_and_drops_pending_and_late_state_in_one_revision() {
     w.finish_save(saving.revision, Ok(()));
     assert_eq!(w.snapshot_count(scene), 0);
     assert_eq!(w.snapshot_count(Id::TRASH), 2);
-    assert_eq!(w.purge_counts(Id::TRASH), (0, 0));
+    assert_eq!(w.purge_counts(Id::TRASH), PurgeCounts::default());
     let next = w.begin_save().unwrap();
     assert_eq!(next.removed, [scene, other, part]);
     assert_eq!(next.captures.len(), 1);

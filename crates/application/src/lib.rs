@@ -9,7 +9,7 @@ mod ports;
 mod workspace;
 
 pub use ports::*;
-pub use workspace::{Load, SaveState, Workspace};
+pub use workspace::{Load, PurgeCounts, SaveState, Workspace};
 
 mod edition;
 pub use edition::{Edition, Section};

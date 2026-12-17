@@ -151,3 +151,72 @@ fn the_project_list_can_visit_an_unloaded_scene_and_trash_is_excluded(cx: &mut T
     assert_eq!(b.body.text(), "Faro del norte.");
     assert!(b.project.comments(b.active).is_none());
 }
+
+#[gpui_kit::test]
+fn cursor_note_precedes_earlier_passages_and_search_finds_the_quote(cx: &mut TestAppContext) {
+    use gpui_kit::test::TestQueryExt;
+    use lunita_domain::{Id, Kind};
+    let story = Manuscript::with_setup(cx, "Primera.", 1., |lib, _| {
+        let mut b = lib
+            .create(&lib.default_dir().join("Luz.lun"), "Luz")
+            .unwrap();
+        let mut w = lunita_application::Workspace::new(b.project, b.active, b.body);
+        let scene = w.add(Id::MANUSCRIPT, Kind::Text, "Regreso").unwrap();
+        w.edit(scene, |d| d.insert("Un día de verano.", false));
+        for (range, text) in [
+            (0..2, "Otra entrada"),
+            (3..6, "Revisar la fecha"),
+            (7..9, "Enlace"),
+            (0..6, "Falta un lugar"),
+            (10..16, "Cambiar la estación"),
+        ] {
+            w.comment(scene, range, text).unwrap();
+        }
+        w.select(b.active).unwrap();
+        b.repository.save(&w.pending()).unwrap();
+        b.path
+    });
+    story.act(cx, |w, cx| w.press("ctrl-p", cx));
+    story.act(cx, |w, cx| w.input("regreso", cx));
+    story.act(cx, |w, cx| w.press("enter", cx));
+    story.act(cx, |_, _| {});
+    story.act(cx, |w, cx| {
+        w.press("ctrl-end", cx);
+        w.press("left", cx);
+        w.press("left", cx);
+        w.press("ctrl-shift-m", cx);
+    });
+    story.act(cx, |w, cx| {
+        assert_eq!(
+            w.find(("comment", 0usize)).label(),
+            Some("Regreso · Cambiar la estación")
+        );
+        let field = w.find_by_label("Buscar comentarios");
+        w.within("dialog")
+            .click(field.path().last().unwrap().clone(), cx);
+        w.input("DIA", cx);
+    });
+    story.act(cx, |w, cx| {
+        assert!(w.find(("comment", 1usize)).visible());
+        assert!(w.try_find(("comment", 2usize)).is_none());
+        w.press("ctrl-a", cx);
+        w.input("fecha", cx);
+    });
+    story.act(cx, |w, cx| w.press("enter", cx));
+    story.act(cx, |w, cx| {
+        assert!(
+            w.find("selection-stats")
+                .label()
+                .unwrap()
+                .contains("3 caracteres")
+        );
+        w.input("fin", cx);
+        w.press("ctrl-shift-w", cx);
+    });
+    cx.run_until_parked();
+    let b = story
+        .library
+        .open(&story.library.default_dir().join("Luz.lun"))
+        .unwrap();
+    assert_eq!(b.body.text(), "Un fin de verano.");
+}

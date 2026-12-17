@@ -131,8 +131,8 @@ impl Studio {
 
     pub(super) fn confirm_purge(&self, id: Id, w: &mut Window, cx: &mut Context<Self>) {
         let b = self.book.read(cx);
-        let (count, versions) = b.purge_counts(id);
-        if count == 0 {
+        let counts = b.purge_counts(id);
+        if counts.items == 0 {
             return;
         }
         let book = self.book.clone();
@@ -145,20 +145,26 @@ impl Studio {
                 "Eliminar",
             )
         };
-        let history = match versions {
-            0 => String::new(),
-            1 => " y 1 instantánea".to_owned(),
-            _ => format!(" y {} instantáneas", number(versions)),
-        };
-        let verb = if count == 1 && versions == 0 {
+        let mut parts = vec![super::trash::items(counts.items)];
+        for (n, one, many) in [
+            (counts.snapshots, "instantánea", "instantáneas"),
+            (counts.comments, "comentario", "comentarios"),
+            (counts.links, "vínculo del Atlas", "vínculos del Atlas"),
+        ] {
+            if n > 0 {
+                parts.push(format!("{} {}", number(n), if n == 1 { one } else { many }));
+            }
+        }
+        let verb = if counts.items == 1 && parts.len() == 1 {
             "Se eliminará"
         } else {
             "Se eliminarán"
         };
-        let warning = format!(
-            "{verb} definitivamente {}{history}. Esta acción no se puede deshacer.",
-            super::trash::items(count)
-        );
+        let mut detail = parts.pop().unwrap();
+        if !parts.is_empty() {
+            detail = format!("{} y {detail}", parts.join(", "));
+        }
+        let warning = format!("{verb} definitivamente {detail}. Esta acción no se puede deshacer.");
         let handle = cx.weak_entity();
         w.open_dialog(cx, move |dialog, w, cx| {
             let handle = handle.clone();

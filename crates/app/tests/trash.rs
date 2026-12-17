@@ -51,6 +51,8 @@ impl Story {
             .get();
         let mut book = Workspace::new(opened.project, scene, opened.body);
         book.snapshot(scene, "Una noche").unwrap();
+        let key = book.comment(scene, 0..2, "Revisar").unwrap();
+        book.resolve_comment(scene, key, true).unwrap();
         opened.repository.save(&book.pending()).unwrap();
         drop(opened.repository);
         if legacy {
@@ -210,7 +212,7 @@ fn empty_trash_counts_nested_items_and_only_removes_them_after_confirmation(
         w.click("empty-trash", cx);
     });
     story.act(cx, |w, cx| {
-        assert_eq!(w.find("purge-warning").label(), Some("Se eliminarán definitivamente 6 elementos y 1 instantánea. Esta acción no se puede deshacer."));
+        assert_eq!(w.find("purge-warning").label(), Some("Se eliminarán definitivamente 6 elementos, 1 instantánea, 1 comentario y 14 vínculos del Atlas. Esta acción no se puede deshacer."));
         w.press("enter", cx);
         w.press("escape", cx);
     });
@@ -263,7 +265,7 @@ fn one_item_can_be_purged_by_itself_at_double_scale(cx: &mut TestAppContext) {
             w.find("purge-warning")
                 .label()
                 .unwrap()
-                .contains("1 elemento y 1 instantánea")
+                .contains("1 elemento, 1 instantánea, 1 comentario y 5 vínculos del Atlas")
         );
         for control in ["cancel-purge", "confirm-purge"] {
             let node = w.find(control);

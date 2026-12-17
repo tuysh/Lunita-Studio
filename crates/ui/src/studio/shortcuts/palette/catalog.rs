@@ -2,23 +2,9 @@
 use super::super::{ENTRIES, Entry, Studio, key, text};
 use super::{Choice, Go, PaletteKind};
 use crate::studio::Mode;
+use crate::widgets::search_key as fold;
 use gpui_kit::App;
-use lunita_domain::{Id, normalized};
-
-fn fold(raw: &str) -> String {
-    normalized(raw)
-        .chars()
-        .flat_map(char::to_lowercase)
-        .map(|c| match c {
-            'á' | 'à' => 'a',
-            'é' | 'è' => 'e',
-            'í' | 'ì' => 'i',
-            'ó' | 'ò' => 'o',
-            'ú' | 'ü' | 'ù' => 'u',
-            _ => c,
-        })
-        .collect()
-}
+use lunita_domain::Id;
 
 struct Item {
     choice: Choice,

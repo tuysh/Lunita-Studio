@@ -93,6 +93,20 @@ impl Project {
         self.profiles()
             .filter(|(id, _)| self.root(*id) == Some(Id::RESEARCH))
     }
+    /// Count each edge once, even when a profile and one of its scenes
+    /// both belong to the subtree being permanently removed.
+    pub fn affected_links(&self, removed: &BTreeSet<Id>) -> usize {
+        let mut total = 0;
+        for id in removed {
+            if let Some(profiles) = self.atlas.by_scene.get(id) {
+                total += profiles.len();
+            }
+            if let Some(profile) = self.profile(*id) {
+                total += profile.scenes().difference(removed).count();
+            }
+        }
+        total
+    }
     pub fn profiles_for(&self, scene: Id) -> impl Iterator<Item = Id> + '_ {
         self.atlas
             .by_scene
@@ -211,6 +225,9 @@ mod tests {
         assert!(p.link_scene(person, scene, true).unwrap());
         assert!(!p.link_scene(person, scene, true).unwrap());
         let before = p.profile(person).unwrap().clone();
+        for ids in [vec![scene], vec![person], vec![scene, person]] {
+            assert_eq!(p.affected_links(&ids.into_iter().collect()), 1);
+        }
         p.rename(person, "Vera Solís").unwrap();
         p.relocate(scene, Location::end(Id::TRASH)).unwrap();
         assert!(p.profiles_for(scene).next().is_none());

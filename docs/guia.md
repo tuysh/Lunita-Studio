@@ -62,7 +62,7 @@ Selecciona *La casa azul* en el árbol **Proyecto** y pulsa **Supr**. También p
 
 ![Vista previa de la escena La casa azul en modo de solo lectura](img/papelera-lectura.png)
 
-**Eliminar…** actúa sobre el elemento abierto. **Vaciar papelera…** afecta a todos los elementos de la papelera de esa historia. Ambas acciones piden confirmación e indican cuántos elementos e instantáneas se perderán. Pulsa **Cancelar** o **Esc** para conservarlos. El borrado definitivo no se puede deshacer.
+**Eliminar…** actúa sobre el elemento abierto. **Vaciar papelera…** afecta a todos los elementos de la papelera de esa historia. Ambas acciones piden confirmación e indican cuántos elementos, instantáneas, comentarios y vínculos del Atlas se perderán. Pulsa **Cancelar** o **Esc** para conservarlos. El borrado definitivo no se puede deshacer.
 
 Si una versión anterior te dejó escribir en la propia carpeta **Papelera**, verás **Texto anterior de Papelera**. Ese contenido se conserva incluso después de vaciarla. **Recuperar en Investigación** lo mueve a un documento editable con su formato, sinopsis, notas e instantáneas.
 
@@ -147,6 +147,8 @@ Lunita ignora las coincidencias de longitud cero. Si el patrón es inválido o e
 4. **Resolver** retira la marca sin borrar la nota. En **Resueltos** puedes volver a abrirla. La papelera de la fila pide confirmación y elimina solo ese comentario.
 
 ![Comentarios pendientes y sus citas en El faro dormido](img/comentarios.png)
+
+En **Documento** se muestran primero las notas bajo el cursor. A partir de cinco comentarios, o al elegir **Proyecto**, puedes filtrar por texto de la nota, cita original o título. Escribe *estacion* para encontrar *estación* y pulsa **Intro** para ir al primer resultado.
 
 Cada nota conserva una cita breve del texto seleccionado. Al escribir antes del fragmento, la marca se desplaza con él. Si lo borras o restauras otra versión del texto, la nota puede quedar **Sin vínculo**. Puedes deshacer el cambio de texto, o seleccionar un fragmento nuevo en el mismo documento, volver a **Comentarios** y pulsar **Vincular a la selección**.
 

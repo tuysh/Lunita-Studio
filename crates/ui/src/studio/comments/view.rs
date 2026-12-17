@@ -24,6 +24,7 @@ impl Margin {
         let title = p.node(key.0).unwrap().title.clone();
         let t = cx.theme();
         let detached = note.range().is_none();
+        let current = self.at_cursor(key.0, note);
         let target = owner.clone();
         let body = brief(note.note());
         let text = v_flex()
@@ -47,6 +48,14 @@ impl Margin {
                             .text_color(theme::comment(cx))
                             .child(title),
                     )
+                    .when(current, |row| {
+                        row.child(
+                            div()
+                                .flex_none()
+                                .text_color(theme::comment(cx))
+                                .child("· En el cursor"),
+                        )
+                    })
                     .when(detached, |row| {
                         row.child(
                             div()
@@ -106,7 +115,7 @@ impl Margin {
         h_flex()
             .gap_1()
             .w_full()
-            .h(rems(5.5))
+            .h(rems(if small { 4.6 } else { 5.5 }))
             .pl_3()
             .pr_2()
             .border_b_1()
@@ -134,7 +143,9 @@ impl Margin {
 
     fn list(&self, w: &Window, cx: &Context<Self>) -> AnyElement {
         let p = self.book.read(cx).project();
-        let (rows, counts) = self.entries(p);
+        let filter = search_key(self.filter.read(cx).value().trim());
+        let (rows, counts) = self.entries(p, &filter);
+        let search = self.project || counts.iter().sum::<usize>() > 4 || !filter.is_empty();
         let small = w.viewport_size().width / w.rem_size() < 40.;
         let available = w.viewport_size().height / w.rem_size();
         let t = cx.theme();
@@ -151,7 +162,7 @@ impl Margin {
                         .selected(!self.project)
                         .on_click(cx.listener(|s, _, _, cx| {
                             s.project = false;
-                            cx.notify();
+                            s.reset_list(cx);
                         })),
                 )
             })
@@ -163,7 +174,7 @@ impl Margin {
                     .selected(self.project)
                     .on_click(cx.listener(|s, _, _, cx| {
                         s.project = true;
-                        cx.notify();
+                        s.reset_list(cx);
                     })),
             )
             .when(compact && self.passage.is_some(), |row| {
@@ -184,7 +195,7 @@ impl Margin {
                     .selected(!self.resolved)
                     .on_click(cx.listener(|s, _, _, cx| {
                         s.resolved = false;
-                        cx.notify();
+                        s.reset_list(cx);
                     })),
             )
             .child(
@@ -195,7 +206,7 @@ impl Margin {
                     .selected(self.resolved)
                     .on_click(cx.listener(|s, _, _, cx| {
                         s.resolved = true;
-                        cx.notify();
+                        s.reset_list(cx);
                     })),
             );
         let head = h_flex()
@@ -209,8 +220,11 @@ impl Margin {
             .iter()
             .any(|k| k.note(p).is_some_and(|n| n.range().is_none()));
         let empty = rows.is_empty();
+        let first = rows.first().copied();
         let content = if empty {
-            let text = if self.resolved {
+            let text = if !filter.is_empty() {
+                "Sin coincidencias"
+            } else if self.resolved {
                 "Sin comentarios resueltos"
             } else {
                 "Sin comentarios pendientes"
@@ -238,9 +252,17 @@ impl Margin {
                 )
                 .into_any_element()
         } else {
-            let height = (available - if small { 17. } else { 14. })
-                .clamp(5.6, 25.3)
-                .min(rows.len() as f32 * 5.5 + 0.15);
+            let row = if small { 4.6 } else { 5.5 };
+            let overhead = if compact {
+                8.
+            } else if small {
+                16.
+            } else {
+                12.
+            };
+            let height = (available - overhead - if search { 2.75 } else { 0. })
+                .clamp(row + 0.12, 25.3)
+                .min(rows.len() as f32 * row + 0.15);
             let owner = cx.entity();
             div()
                 .w_full()
@@ -258,6 +280,7 @@ impl Margin {
                                 .collect::<Vec<_>>()
                         })
                     })
+                    .track_scroll(&self.scroll)
                     .size_full(),
                 )
                 .into_any_element()
@@ -276,8 +299,26 @@ impl Margin {
             .w_full()
             .when(compact, |v| v.gap_1())
             .child(head)
+            .when(search, |col| {
+                col.child(
+                    div()
+                        .capture_action(cx.listener(move |s, _: &Enter, w, cx| {
+                            if s.filter.focus_handle(cx).is_focused(w) {
+                                cx.stop_propagation();
+                                if let Some(key) = first {
+                                    s.visit(key, w, cx);
+                                }
+                            }
+                        }))
+                        .child(
+                            Input::new(&self.filter)
+                                .aria_label("Buscar comentarios")
+                                .when(compact, |f| f.small()),
+                        ),
+                )
+            })
             .child(content)
-            .when(!compact || empty, |v| {
+            .when(!compact || (empty && !search), |v| {
                 v.child(
                     h_flex()
                         .w_full()
