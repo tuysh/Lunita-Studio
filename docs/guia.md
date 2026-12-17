@@ -126,6 +126,8 @@ Pulsa **Ctrl+Mayús+E** o elige **Compilar manuscrito** en el menú de la histor
 | Compartir un solo archivo que se abre en el navegador | **HTML** |
 | Seguir trabajando en otro editor | **Markdown** o **TXT** |
 
+![Ventana de compilación con el índice de La última marea, recuentos y selección de EPUB](img/compilar.png)
+
 La autoría es opcional. Si usas títulos de trabajo como «Aquí descubren la pista», desmarca **Incluir títulos de escena**. Los títulos de las partes permanecen. En EPUB, los nombres ocultos se sustituyen por secciones numeradas también en el índice. Las sinopsis, las notas privadas, Investigación y Papelera quedan fuera.
 
 Elige un nombre nuevo y pulsa **Crear**. Lunita guarda los cambios pendientes antes de compilar y conserva cualquier archivo que ya esté en la ruta elegida. Los ajustes de compilación se recuerdan mientras esa historia esté abierta.

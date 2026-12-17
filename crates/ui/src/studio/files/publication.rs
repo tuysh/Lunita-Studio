@@ -263,7 +263,7 @@ pub(super) fn show(
             .child(Checkbox::new("scene-titles").label("Incluir títulos de escena").checked(titles)
                 .on_change(move |v,w,cx| { check.update(cx,|c,_| c.scene_titles = *v); w.refresh(); }))
             .child(path_field("Guardar en", &target,false,&dir,&error,short))
-            .child(div().text_size(tiny()).text_color(muted).truncate().child(format!("Carpeta · {}",dir.display())))
+            .child(div().text_size(tiny()).text_color(muted).truncate().child(format!("Carpeta · {}",dir.file_name().unwrap_or(dir.as_os_str()).to_string_lossy())))
             .when(!dual && !short,|v|v.child(div().text_sm().child(format!("{} · {}",preview.title,word_label(preview.total)))));
         let name = target.clone();
         let byline = author.clone();
@@ -282,9 +282,15 @@ pub(super) fn show(
                     .child("Solo se incluye el manuscrito marcado para compilar. Las notas y la investigación son privadas.")))
                 .when(count==0, |v|v.child(div().text_sm().text_color(t.danger).child("Marca al menos una escena para compilar.")))
                 .when_some(error.read(cx).clone(), |v,msg|v.child(div().text_sm().text_color(t.danger).child(msg))))
-            .footer(DialogFooter::new()
-                .child(DialogClose::new().trigger(|b|b.outline().label("Cancelar")))
-                .child(DialogAction::new().child(Button::new("compile-book").primary().disabled(count==0).label(format!("Crear {}",selected.1)))))
+            .footer(h_flex().w_full().justify_end().child(
+                DialogFooter::new().flex_none().items_center().h(rems(2.))
+                    .child(div().flex_none().w(rems(6.)).h_full().child(
+                        DialogClose::new().trigger(|b| b.outline().w_full().label("Cancelar"))))
+                    .child(div().flex_none().w(rems(if narrow {8.5} else {10.})).h_full().child(
+                        DialogAction::new().child(Button::new("compile-book")
+                            .primary().w_full().disabled(count == 0)
+                            .label(format!("Crear {}",selected.1))))))
+            )
             .on_ok(move |_,w,cx| {
                 if count == 0 {return false}
                 let result = (|| -> Result<()> {
