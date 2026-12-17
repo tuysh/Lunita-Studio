@@ -57,10 +57,15 @@ En Inicio elige **Importar manuscrito**. Selecciona el original e indica un dest
 
 | Origen | Se convierte | Límites actuales |
 | --- | --- | --- |
+| DOCX de Word y LibreOffice | Texto visible, títulos jerárquicos, énfasis, subrayado, tachado, resaltado, tabuladores, saltos y texto de tablas | Las tablas pasan a párrafos. No se trasladan objetos, maquetación, numeración automática, comentarios, encabezados de página ni notas al pie. Se importa la versión con las inserciones aceptadas y los borrados descartados. |
 | TXT en UTF-8 | Un documento de texto. Normaliza saltos de línea. | Sin formato |
 | RTF | Texto, estilos básicos y caracteres Unicode | Sin tipografías ni maquetación originales. Los campos y recursos incrustados se omiten o se representan mediante un marcador. |
 | OpenWriting, `.lun` con firma `LUNA` | Estructura, texto, sinopsis, notas, etiquetas, metas e instantáneas | Versiones de base 1 y 2, con registros en formato 1. Los adjuntos permanecen en el original. Los estados se aproximan a los cuatro de Lunita. |
 | Scrivener 2 o 3, `.scrivx` | Orden, estructura, texto RTF, sinopsis, notas, metas en palabras, etiquetas y estados aproximados | Importación parcial y experimental. Sin imágenes, PDF, instantáneas, comentarios ni ajustes de compilación. Probada con datos sintéticos. |
+
+Para **DOCX** se leen `word/document.xml` y, si está disponible, `word/styles.xml` en UTF-8. Lunita reconoce títulos de nivel 1 a 9, incluidos estilos basados en esos niveles. Un título con subtítulos subordinados forma una carpeta. Los demás se convierten en escenas. Si hay una portada de texto con estilos *Título* y *Subtítulo*, el primero da nombre a la historia y el segundo queda en las notas de Manuscrito. Sin títulos se crea una escena. Los enlaces se importan como texto visible.
+
+El [lector de DOCX](../crates/storage/src/docx.rs) admite archivos de hasta 512 MiB, 16 384 entradas, 64 MiB de XML de documento, 4 MiB de estilos y 20 000 encabezados. Rechaza XML con DTD y archivos protegidos por contraseña. Lee las partes en memoria sin extraer el archivo al disco ni abrir recursos externos. El aviso final informa de los objetos y referencias encontrados en los párrafos. Revisa el resultado con el original a mano.
 
 Para Scrivener selecciona el archivo `.scrivx` dentro del proyecto descomprimido. Hace falta la carpeta `Files` contigua. También puedes pegar la ruta de una carpeta `.scriv` con un solo `.scrivx`. Guarda el nuevo archivo fuera de ella. El lector admite las variantes de XML 1.0 con identificadores numéricos y 2.0 con UUID. Si falta el RTF de un elemento, se considera vacío. Comprueba que el original esté disponible por completo en el disco.
 

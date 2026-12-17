@@ -1,11 +1,12 @@
 //! File commands use a typed path as well as the desktop portal. Keep the
 //! current window editable while the application port prepares another book.
+mod publication;
 use super::{Studio, forms::Field};
 use crate::widgets::*;
 use gpui_kit::{
     AnyElement, App, Entity, FontWeight, PathPromptOptions, Role, TestSupportExt as _, Window,
     component::{
-        ActiveTheme, Disableable, Selectable, Sizable, WindowExt,
+        ActiveTheme, Disableable, Sizable, WindowExt,
         button::{Button, ButtonVariants},
         dialog::{DialogAction, DialogClose, DialogFooter},
         h_flex,
@@ -18,7 +19,7 @@ use gpui_kit::{
     rems,
 };
 use lunita_application::Opened;
-use lunita_application::{Failure, Output, Result, SaveState};
+use lunita_application::{Edition, Failure, Output, Result, SaveState};
 use std::{
     path::{Path, PathBuf},
     rc::Rc,
@@ -49,7 +50,7 @@ impl Operation {
             ),
             Self::Import => (
                 "Importar manuscrito",
-                "Usa un archivo TXT, RTF, de OpenWriting o el .scrivx de Scrivener 2 o 3. Se crea una copia con texto y formato básico. Los adjuntos quedan en el original.",
+                "Elige DOCX, TXT, RTF, OpenWriting o el .scrivx de Scrivener 2 o 3. Se importan texto y formato básico en una historia nueva. Los adjuntos quedan en el original.",
                 "Importar",
             ),
             Self::Compile => (
@@ -64,7 +65,7 @@ pub(crate) struct Request {
     pub(crate) path: PathBuf,
     pub(crate) operation: Operation,
     source: Option<PathBuf>,
-    format: Output,
+    edition: Edition,
     story: Option<(String, lunita_domain::Template)>,
 }
 impl Request {
@@ -73,7 +74,7 @@ impl Request {
             path,
             operation: Operation::New,
             source: None,
-            format: Output::Plain,
+            edition: Edition::new(Output::Plain),
             story: Some((title, template)),
         }
     }
@@ -82,7 +83,7 @@ impl Request {
             operation: Operation::Open,
             path,
             source: None,
-            format: Output::Plain,
+            edition: Edition::new(Output::Plain),
             story: None,
         }
     }
@@ -107,12 +108,15 @@ pub(super) struct Files {
     pub(super) active: bool,
     queued: Option<Request>,
     ready: Option<Box<Opened>>,
+    edition: Option<Edition>,
 }
 fn extension(format: Output) -> &'static str {
     match format {
         Output::Markdown => "md",
         Output::Html => "html",
         Output::Plain => "txt",
+        Output::Docx => "docx",
+        Output::Epub => "epub",
     }
 }
 fn resolve(dir: &Path, value: &str) -> Result<PathBuf> {
@@ -267,7 +271,7 @@ fn path_dialog(
         Operation::Open => String::new(),
         Operation::Import => "Importado.lun".into(),
         Operation::Copy => format!("{title} - copia.lun"),
-        Operation::Compile => format!("{title}.html"),
+        Operation::Compile => unreachable!("publishing owns its form"),
     };
     let clean = initial.replace(['/', '\n', '\r'], "-");
     let target = cx.new(|cx| {
@@ -276,9 +280,8 @@ fn path_dialog(
             .default_value(clean)
     });
     let source = (operation == Operation::Import)
-        .then(|| cx.new(|cx| InputState::new(w, cx).placeholder("TXT, RTF, .lun o .scrivx")));
+        .then(|| cx.new(|cx| InputState::new(w, cx).placeholder("DOCX, TXT, RTF, .lun o .scrivx")));
     let focus = source.clone().unwrap_or_else(|| target.clone());
-    let format = cx.new(|_| Output::Html);
     let error = cx.new(|_| None::<String>);
     let submit = Rc::new(submit);
     w.open_dialog(cx, move |d, w, cx| {
@@ -287,7 +290,6 @@ fn path_dialog(
         let folder = dir.clone();
         let issue = error.clone();
         let send = Rc::clone(&submit);
-        let chosen = *format.read(cx);
         let compact = w.viewport_size().height / w.rem_size() < 25.;
         let helper = if compact && operation == Operation::Import {
             "Se creará una copia sin adjuntos."
@@ -309,33 +311,6 @@ fn path_dialog(
                     .when(!compact, |col| col.child(hint()))
                     .when_some(source.as_ref(), |col, s| {
                         col.child(path_field("Original", s, true, &dir, &error, compact))
-                    })
-                    .when(operation == Operation::Compile, |col| {
-                        let mut row = h_flex().gap_2();
-                        for (kind, label) in [
-                            (Output::Html, "HTML"),
-                            (Output::Markdown, "Markdown"),
-                            (Output::Plain, "Texto"),
-                        ] {
-                            let format = format.clone();
-                            let state = target.clone();
-                            row = row.child(
-                                Button::new(label)
-                                    .ghost()
-                                    .label(label)
-                                    .selected(chosen == kind)
-                                    .on_click(move |_, w, cx| {
-                                        format.update(cx, |fmt, _| *fmt = kind);
-                                        state.update(cx, |input, cx| {
-                                            let mut path = PathBuf::from(input.value().as_ref());
-                                            path.set_extension(extension(kind));
-                                            input.set_value(path.display().to_string(), w, cx);
-                                        });
-                                        w.refresh();
-                                    }),
-                            );
-                        }
-                        col.child(row)
                     })
                     .child(path_field(
                         if operation == Operation::Open {
@@ -374,14 +349,7 @@ fn path_dialog(
                 let mut run = || -> Result<()> {
                     let mut path = resolve(&folder, &state.read(cx).value())?;
                     if operation != Operation::Open {
-                        path = add_extension(
-                            path,
-                            if operation == Operation::Compile {
-                                extension(chosen)
-                            } else {
-                                "lun"
-                            },
-                        );
+                        path = add_extension(path, "lun");
                     }
                     let source = original
                         .as_ref()
@@ -392,7 +360,7 @@ fn path_dialog(
                             operation,
                             path,
                             source,
-                            format: chosen,
+                            edition: Edition::new(Output::Plain),
                             story: None,
                         },
                         w,
@@ -422,6 +390,11 @@ impl Studio {
         let owner = cx.weak_entity();
         let dir = self.library.default_dir();
         let title = self.book.read(cx).project().title().to_owned();
+        if operation == Operation::Compile {
+            let preview = publication::Preview::new(self.book.read(cx).project());
+            publication::show(owner, preview, self.files.edition.clone(), dir, w, cx);
+            return;
+        }
         dialog(operation, dir, title, w, cx, move |req, w, cx| {
             owner
                 .update(cx, |s, cx| s.submit(req, w, cx))
@@ -436,6 +409,9 @@ impl Studio {
             return Ok(());
         }
         self.notice = None;
+        if request.operation == Operation::Compile {
+            self.files.edition = Some(request.edition.clone());
+        }
         self.files.active = true;
         self.files.queued = Some(request);
         self.advance_files(false, w, cx);
@@ -492,7 +468,7 @@ impl Studio {
                     .await
                     .map(|()| None),
                 Operation::Compile => io
-                    .run(move |repo| repo.export(&req.path, req.format))
+                    .run(move |repo| repo.publish(&req.path, &req.edition))
                     .await
                     .map(|()| None),
                 _ => {
@@ -747,6 +723,20 @@ pub(super) fn import_report(
     cx: &mut App,
 ) {
     use gpui_kit::component::notification::Notification;
+    if report.origin == lunita_application::ImportOrigin::Docx {
+        let message = format!(
+            "Secciones con texto · {}\nObjetos y referencias en el original · {}\nComprueba el orden y el formato antes de compartir.",
+            number(report.nonempty),
+            number(report.external_resources)
+        );
+        let notice = if report.external_resources > 0 {
+            Notification::warning(message).autohide(false)
+        } else {
+            Notification::success(message)
+        };
+        w.push_notification(notice.title("Importación de Word"), cx);
+        return;
+    }
     let mut message = format!(
         "Documentos con texto · {}\nDocumentos vacíos · {}\nRecursos en el original · {}",
         number(report.nonempty),

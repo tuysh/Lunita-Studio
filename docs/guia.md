@@ -115,6 +115,23 @@ El número junto al reloj indica las instantáneas guardadas de la escena actual
 
 ![El cambio 2 de 4 destaca «Dos» y «Tres» en la escena de 256 palabras y su instantánea de 246](img/comparar.png)
 
+## Comparte tu manuscrito
+
+Pulsa **Ctrl+Mayús+E** o elige **Compilar manuscrito** en el menú de la historia. En una ventana amplia verás a la izquierda las secciones incluidas, en orden, y el total de palabras del texto. La casilla de cada documento en el Inspector decide si se incluye su propio contenido. Puedes excluir la introducción de una parte y conservar sus escenas.
+
+| Destino | Elige |
+| --- | --- |
+| Enviar a una persona que edita en Word o LibreOffice | **DOCX** conserva los niveles de título y los estilos de texto. |
+| Leer en un libro electrónico | **EPUB** adapta el texto al lector e incluye un índice navegable. |
+| Compartir un solo archivo que se abre en el navegador | **HTML** |
+| Seguir trabajando en otro editor | **Markdown** o **TXT** |
+
+La autoría es opcional. Si usas títulos de trabajo como «Aquí descubren la pista», desmarca **Incluir títulos de escena**. Los títulos de las partes permanecen. En EPUB, los nombres ocultos se sustituyen por secciones numeradas también en el índice. Las sinopsis, las notas privadas, Investigación y Papelera quedan fuera.
+
+Elige un nombre nuevo y pulsa **Crear**. Lunita guarda los cambios pendientes antes de compilar y conserva cualquier archivo que ya esté en la ruta elegida. Los ajustes de compilación se recuerdan mientras esa historia esté abierta.
+
+Para traer un manuscrito de Word, pulsa **Ctrl+Mayús+O**, elige el DOCX e indica dónde guardar el nuevo `.lun`. Lunita usa los niveles de título para separar el texto en partes y escenas. Comprueba la [lista de elementos que se convierten](formato-lun.md#importar-una-historia) antes de empezar a editar.
+
 ## Guarda una copia y vuelve mañana
 
 Desde el menú del proyecto elige **Guardar una copia** o pulsa **Ctrl+Mayús+S**. Usa un archivo nuevo, preferiblemente en otro disco. Las instantáneas viven dentro del mismo `.lun`, así que conviene mantener también esa copia independiente.

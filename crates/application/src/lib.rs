@@ -9,6 +9,8 @@ mod workspace;
 pub use ports::*;
 pub use workspace::{Load, SaveState, Workspace};
 
+mod edition;
+pub use edition::{Edition, Section};
 mod search;
 pub use search::search;
 

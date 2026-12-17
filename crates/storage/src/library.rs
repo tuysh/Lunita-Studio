@@ -233,7 +233,12 @@ impl Library for LocalLibrary {
         self.open(&path)
     }
     fn import(&self, source: &Path, destination: &Path) -> Result<Opened> {
-        let report = if super::scrivener::accepts(source) {
+        let report = if source
+            .extension()
+            .is_some_and(|s| s.eq_ignore_ascii_case("docx"))
+        {
+            Some(super::docx::import(source, destination)?)
+        } else if super::scrivener::accepts(source) {
             Some(super::scrivener::import(source, destination)?)
         } else {
             let batch = import::read(source)?;

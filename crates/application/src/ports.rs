@@ -172,6 +172,8 @@ pub enum Output {
     Plain,
     Markdown,
     Html,
+    Docx,
+    Epub,
 }
 
 #[derive(Debug, Clone)]
@@ -201,7 +203,10 @@ pub trait Repository: Send + 'static {
     fn copy(&self, destination: &Path, pending: &WriteBatch) -> Result<()>;
     fn versions(&self, id: Id) -> Result<Vec<Snapshot>>;
     fn version(&self, id: Id, version: u64) -> Result<Document>;
-    fn export(&self, destination: &Path, format: Output) -> Result<()>;
+    fn export(&self, destination: &Path, format: Output) -> Result<()> {
+        self.publish(destination, &crate::Edition::new(format))
+    }
+    fn publish(&self, destination: &Path, edition: &crate::Edition) -> Result<()>;
     fn search(&self, query: &str) -> Result<Vec<Hit>> {
         self.search_with(query, None)
     }
@@ -211,9 +216,17 @@ pub trait Repository: Send + 'static {
     fn search_query(&self, query: &Query, pending: Option<&WriteBatch>) -> Result<Vec<Hit>>;
 }
 
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum ImportOrigin {
+    #[default]
+    Scrivener,
+    Docx,
+}
+
 /// Ephemeral conversion result. It is never serialized into a manuscript.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct ImportReport {
+    pub origin: ImportOrigin,
     pub nonempty: usize,
     pub empty: usize,
     pub external_resources: usize,

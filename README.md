@@ -41,6 +41,7 @@ Elige **Nueva historia** y escribe un título. Decide dónde guardar el archivo 
 | Volver al aviso anterior | Mayús+F3 |
 | Ver sugerencias en el cursor | Mayús+F10 |
 | Buscar o reemplazar en la escena | Ctrl+F o Ctrl+H |
+| Importar un manuscrito o compilarlo | Ctrl+Mayús+O o Ctrl+Mayús+E |
 | Activar la escritura continua | F5 |
 | Dividir el editor o cambiar de panel | Ctrl+Alt+D o F8 |
 | Ver el Inspector o las instantáneas | F7 o F9 |
@@ -62,9 +63,9 @@ Pulsa **F3** para revisar una escena o el manuscrito entero. El panel muestra ca
 
 Lunita 1.2.0 abre los archivos `.lun` de las versiones 1.0.0, 1.1.0 y 1.1.1. Conserva una copia independiente de tus manuscritos. El guardado automático se activa al hacer una pausa de medio segundo, al cambiar de ventana o cada diez segundos si sigues escribiendo. **Guardar una copia** permite elegir otro archivo sin interrumpir la edición del original.
 
-**Importar manuscrito** crea un proyecto independiente a partir de TXT, RTF, OpenWriting o un proyecto descomprimido de Scrivener. La conversión desde Scrivener es parcial y experimental. Se ha probado con datos sintéticos. Lee los [formatos admitidos y los límites de conversión](docs/formato-lun.md) antes de importar. Los archivos adjuntos se quedan en el original.
+**Importar manuscrito** crea un proyecto independiente a partir de DOCX, TXT, RTF, OpenWriting o un proyecto descomprimido de Scrivener. La conversión desde Scrivener es parcial y experimental. Se ha probado con datos sintéticos. Lee los [formatos admitidos y los límites de conversión](docs/formato-lun.md) antes de importar. Los archivos adjuntos se quedan en el original.
 
-La compilación básica reúne las escenas marcadas en texto, Markdown o HTML. La maquetación de portadas y páginas y la personalización del PDF quedan para la última etapa del proyecto.
+**[Compilar manuscrito](docs/guia.md#comparte-tu-manuscrito)** genera un DOCX para Word y LibreOffice, un EPUB con índice navegable, HTML, Markdown o texto. Revisa el orden y el recuento de palabras, firma con tu nombre o seudónimo y elige si quieres compartir los títulos de tus escenas. La maquetación de portadas y páginas y la personalización del PDF quedan para la última etapa del proyecto.
 
 ## Consumo de recursos
 

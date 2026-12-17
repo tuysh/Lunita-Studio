@@ -1,6 +1,6 @@
 use super::{disk, output, wire};
 use lunita_application::{
-    Failure, Header, Hit, Opened, Output, Repository, Result, Snapshot, WriteBatch,
+    Edition, Failure, Header, Hit, Opened, Repository, Result, Snapshot, WriteBatch,
 };
 use lunita_domain::{Details, Document, Id, Node, Project, Query};
 use rusqlite::{Connection, OpenFlags, config::DbConfig, params};
@@ -476,8 +476,8 @@ impl Repository for FileStore {
             )
             .map_err(disk)?
     }
-    fn export(&self, path: &Path, format: Output) -> Result<()> {
-        output::compile(&self.db, path, format)
+    fn publish(&self, path: &Path, edition: &Edition) -> Result<()> {
+        output::compile(&self.db, path, edition)
     }
     fn search_query(&self, query: &Query, pending: Option<&WriteBatch>) -> Result<Vec<Hit>> {
         let (project, _) = read_tree(&self.db)?;

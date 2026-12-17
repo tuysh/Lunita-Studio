@@ -1,0 +1,223 @@
+use lunita_application::{Edition, Failure, ImportOrigin, Library, Output, Workspace};
+use lunita_domain::{Id, Kind, Location, Mark, Selection};
+use lunita_storage::LocalLibrary;
+use std::{
+    fs::{self, File},
+    io::{Read, Write},
+    path::Path,
+};
+use tempfile::TempDir;
+use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
+
+fn library() -> (TempDir, LocalLibrary) {
+    let dir = TempDir::new().unwrap();
+    let p = dir.path();
+    let lib = LocalLibrary::new(p.join("config"), p.join("data"), p.to_owned());
+    (dir, lib)
+}
+
+fn contents(path: &Path) -> String {
+    let mut zip = ZipArchive::new(File::open(path).unwrap()).unwrap();
+    let mut all = String::new();
+    for index in 0..zip.len() {
+        let mut part = zip.by_index(index).unwrap();
+        let name = part.name().unwrap().to_string();
+        let mut xml = String::new();
+        part.read_to_string(&mut xml).unwrap();
+        if name == "mimetype" {
+            assert_eq!(index, 0);
+            assert_eq!(xml, "application/epub+zip");
+            assert_eq!(part.compression(), CompressionMethod::Stored);
+        } else if name.ends_with(".xhtml") {
+            roxmltree::Document::parse(
+                xml.trim_start_matches("<?xml version=\"1.0\" encoding=\"UTF-8\"?>")
+                    .trim_start_matches("<!DOCTYPE html>"),
+            )
+            .unwrap();
+        } else if !name.ends_with(".css") {
+            roxmltree::Document::parse(&xml).unwrap_or_else(|e| panic!("{name}: {e}"));
+        }
+        all.push_str(&xml);
+    }
+    all
+}
+
+#[test]
+fn all_publishers_obey_the_preview_and_keep_working_titles_and_notes_private() {
+    let (dir, lib) = library();
+    let mut opened = lib
+        .create(&dir.path().join("book.lun"), "Las olas & el sol")
+        .unwrap();
+    let mut w = Workspace::new(opened.project, opened.active, opened.body);
+    w.rename(opened.active, "TITULO-PRIVADO").unwrap();
+    w.metadata(opened.active, |d| d.notes = "NOTAS-PRIVADAS".into())
+        .unwrap();
+    w.edit(opened.active, |d| {
+        d.insert("La víspera de la tormenta 🌙.", false)
+    });
+    let section = w
+        .add(Id::MANUSCRIPT, Kind::Folder, "Parte <segunda>")
+        .unwrap();
+    let other = w.add(section, Kind::Text, "TITULO-PRIVADO-2").unwrap();
+    w.edit(other, |d| d.insert("El puerto se vació.", false));
+    let ignore = w.add(section, Kind::Text, "EXCLUIR").unwrap();
+    w.edit(ignore, |d| d.insert("EXCLUIR", false));
+    w.metadata(ignore, |d| d.compile = false).unwrap();
+    let trash = w.add(section, Kind::Text, "PAPELERA").unwrap();
+    w.edit(trash, |d| d.insert("PAPELERA", false));
+    w.relocate(trash, Location::end(Id::TRASH)).unwrap();
+    let notes = w.add(Id::RESEARCH, Kind::Text, "INVESTIGACION").unwrap();
+    w.edit(notes, |d| d.insert("INVESTIGACION", false));
+    opened.repository.save(&w.pending()).unwrap();
+    for format in [
+        Output::Docx,
+        Output::Epub,
+        Output::Markdown,
+        Output::Plain,
+        Output::Html,
+    ] {
+        let path = dir.path().join(format!("book.{format:?}"));
+        let mut edition = Edition::new(format);
+        edition.author = "Inés & Luz".into();
+        edition.scene_titles = false;
+        opened.repository.publish(&path, &edition).unwrap();
+        let all = if matches!(format, Output::Docx | Output::Epub) {
+            contents(&path)
+        } else {
+            fs::read_to_string(&path).unwrap()
+        };
+        for private in [
+            "TITULO-PRIVADO",
+            "NOTAS-PRIVADAS",
+            "EXCLUIR",
+            "PAPELERA",
+            "INVESTIGACION",
+        ] {
+            assert!(!all.contains(private), "{format:?}: {private}");
+        }
+        for public in ["Inés", "La víspera", "🌙", "El puerto", "segunda"] {
+            assert!(all.contains(public), "{format:?}: {public}");
+        }
+        assert!(matches!(
+            opened.repository.publish(&path, &edition),
+            Err(Failure::Exists)
+        ));
+    }
+}
+
+#[test]
+fn word_round_trip_preserves_nested_sections_and_inline_style() {
+    let (dir, lib) = library();
+    let mut opened = lib
+        .create(&dir.path().join("book.lun"), "Luz & sombra")
+        .unwrap();
+    let mut w = Workspace::new(opened.project, opened.active, opened.body);
+    let part = w.add(Id::MANUSCRIPT, Kind::Folder, "Primavera").unwrap();
+    let inner = w.add(part, Kind::Folder, "El mar").unwrap();
+    let a = w.add(inner, Kind::Text, "Mañana").unwrap();
+    let text = "🌙 Noche\t& <luz>.\n\n  ¿Llegó?  \n";
+    w.edit(a, |d| {
+        d.insert(text, false);
+        d.select(Selection { anchor: 2, head: 7 });
+        for mark in [
+            Mark::Bold,
+            Mark::Italic,
+            Mark::Strike,
+            Mark::Underline,
+            Mark::Highlight,
+        ] {
+            d.toggle(mark);
+        }
+    });
+    opened.repository.save(&w.pending()).unwrap();
+    let path = dir.path().join("intercambio.docx");
+    let mut edition = Edition::new(Output::Docx);
+    edition.author = "Inés Ruiz".into();
+    opened.repository.publish(&path, &edition).unwrap();
+    let imported = lib.import(&path, &dir.path().join("vuelta.lun")).unwrap();
+    let p = &imported.project;
+    assert_eq!(p.title(), "Luz & sombra");
+    assert_eq!(p.node(Id::MANUSCRIPT).unwrap().details.notes, "Inés Ruiz");
+    let find = |title: &str| p.nodes().find(|n| n.title == title).unwrap();
+    let scene = find("Mañana");
+    assert_eq!(scene.parent, Some(find("El mar").id));
+    assert_eq!(find("El mar").parent, Some(find("Primavera").id));
+    let body = imported.repository.load(scene.id).unwrap();
+    assert_eq!(body.text(), text);
+    assert_eq!(body.style_at(3).bits(), 31);
+    assert_eq!(body.style_at(7).bits(), 0);
+    assert_eq!(imported.import_report.unwrap().origin, ImportOrigin::Docx);
+}
+
+fn word(path: &Path, body: &str) {
+    let mut zip = ZipWriter::new(File::create(path).unwrap());
+    let ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    zip.start_file("word/styles.xml", SimpleFileOptions::default())
+        .unwrap();
+    write!(
+        zip,
+        r#"<w:styles xmlns:w="{ns}">
+      <w:style w:styleId="Parte"><w:pPr><w:outlineLvl w:val="0"/></w:pPr></w:style>
+      <w:style w:styleId="Cap"><w:name w:val="Título 2"/></w:style>
+      <w:style w:styleId="Strong"><w:rPr><w:b/></w:rPr></w:style>
+      <w:style w:styleId="Fuerte"><w:basedOn w:val="Strong"/><w:rPr><w:i/></w:rPr></w:style>
+    </w:styles>"#
+    )
+    .unwrap();
+    zip.start_file("word/document.xml", SimpleFileOptions::default())
+        .unwrap();
+    write!(
+        zip,
+        r#"<w:document xmlns:w="{ns}"><w:body>{body}</w:body></w:document>"#
+    )
+    .unwrap();
+    zip.finish().unwrap();
+}
+
+#[test]
+fn import_keeps_final_text_and_inherited_styles_without_following_links() {
+    let (dir, lib) = library();
+    let path = dir.path().join("Una noche.DOCX");
+    word(
+        &path,
+        r#"
+    <w:p><w:pPr><w:pStyle w:val="Parte"/></w:pPr><w:r><w:t>Invierno</w:t></w:r></w:p>
+    <w:p><w:pPr><w:pStyle w:val="Cap"/></w:pPr><w:r><w:t>El lago</w:t></w:r></w:p>
+    <w:p>
+    <w:r><w:rPr><w:rStyle w:val="Fuerte"/></w:rPr><w:t>Él </w:t></w:r>
+    <w:del><w:r><w:delText>nunca </w:delText></w:r></w:del>
+    <w:ins><w:r><w:rPr><w:rStyle w:val="Fuerte"/><w:b w:val="0"/></w:rPr><w:t>volvió</w:t></w:r></w:ins>
+    <w:r><w:br/><w:instrText>HYPERLINK "https://example.invalid"</w:instrText></w:r>
+    <w:hyperlink><w:r><w:t>al lago.</w:t></w:r></w:hyperlink>
+    <w:r><w:drawing/></w:r></w:p>
+    <w:tbl><w:tr><w:tc><w:p><w:r><w:t>Fin.</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
+    "#,
+    );
+    let before = fs::read(&path).unwrap();
+    let copy = dir.path().join("nueva.lun");
+    let book = lib.import(&path, &copy).unwrap();
+    assert_eq!(book.project.title(), "Una noche");
+    assert_eq!(book.project.node(book.active).unwrap().title, "El lago");
+    assert_eq!(book.body.text(), "Él volvió\nal lago.\nFin.");
+    assert!(book.body.style_at(1).has(Mark::Bold));
+    assert!(!book.body.style_at(4).has(Mark::Bold));
+    assert!(book.body.style_at(4).has(Mark::Italic));
+    assert_eq!(book.import_report.unwrap().external_resources, 1);
+    assert_eq!(fs::read(&path).unwrap(), before);
+    assert!(matches!(lib.import(&path, &copy), Err(Failure::Exists)));
+}
+
+#[test]
+fn invalid_docx_never_creates_a_partial_project() {
+    let (dir, lib) = library();
+    let path = dir.path().join("malo.docx");
+    let dest = dir.path().join("nuevo.lun");
+    for body in ["<w:p>", "<w:p/>", "<w:r><w:drawing/></w:r>"] {
+        word(&path, body);
+        assert!(lib.import(&path, &dest).is_err());
+        assert!(!dest.exists());
+    }
+    fs::write(&path, "archivo truncado").unwrap();
+    assert!(lib.import(&path, &dest).is_err());
+    assert!(!dest.exists());
+}

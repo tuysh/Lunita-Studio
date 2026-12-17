@@ -80,7 +80,7 @@ En modo dividido los paneles usan el mismo documento y mantienen selecciones ind
 - Una nueva operación de edición empieza por una prueba de dominio. Si afecta a varios documentos, las reglas de coordinación pertenecen a `Workspace`.
 - Un nuevo almacén implementa los puertos de aplicación. Los detalles de SQLite, XML y RTF quedan en el adaptador.
 - Las vistas usan los mismos identificadores del árbol. Evita guardar índices visuales como identidad o cargar todos los cuerpos al construir otra vista.
-- La futura maquetación de libros irá al final de la hoja de ruta. Hoy el compilador produce texto, Markdown o HTML. El diseño de portadas y páginas y la personalización del PDF quedan pendientes.
+- [Edition](../crates/application/src/edition.rs) selecciona la prosa y los encabezados del manuscrito. La vista previa y los cinco formatos recorren el mismo esquema. [El adaptador de salida](../crates/storage/src/output.rs) lee una escena cada vez, escribe el archivo temporal y publica el destino tras cerrar el contenedor. El diseño de portadas y páginas y la personalización del PDF quedan pendientes.
 
 ## Verificación
 

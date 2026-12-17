@@ -1,98 +1,229 @@
-//! Stream one scene at a time so compiling never fills the editing cache.
+//! Every format streams the same selection of scenes into a new temporary
+//! file. Publish only after the last ZIP entry and the file are durable.
+mod docx;
+mod epub;
+
 use super::{disk, sqlite};
-use lunita_application::{Output, Result};
-use lunita_domain::{Document, Id, Kind, Mark};
+use lunita_application::{Edition, Failure, Output, Result, Section};
+use lunita_domain::{Document, Mark, Style};
 use rusqlite::Connection;
 use std::{
-    io::{BufWriter, Write},
+    borrow::Cow,
+    fs::File,
+    io::{self, BufWriter, Write},
     path::Path,
 };
+use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
-fn escape(s: &str) -> String {
-    s.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
+type Archive<'f> = ZipWriter<BufWriter<&'f mut File>>;
+
+fn entry(zip: &mut Archive<'_>, name: &str, content: &str) -> Result<()> {
+    let method = if name == "mimetype" {
+        CompressionMethod::Stored
+    } else {
+        CompressionMethod::Deflated
+    };
+    zip.start_file(
+        name,
+        SimpleFileOptions::default().compression_method(method),
+    )
+    .map_err(disk)?;
+    zip.write_all(content.as_bytes()).map_err(disk)
 }
 
-fn rich(body: &Document, format: Output) -> String {
-    if format == Output::Plain {
-        return body.text();
+const XML: &str = r#"<?xml version="1.0" encoding="UTF-8"?>"#;
+
+fn escape(s: &str) -> Cow<'_, str> {
+    let mut out = String::new();
+    let mut start = 0;
+    for (i, c) in s.char_indices() {
+        let escaped = match c {
+            '<' => "&lt;",
+            '>' => "&gt;",
+            '&' => "&amp;",
+            '\t' | '\n' | '\r' => continue,
+            '\0'..='\u{1f}' | '\u{fffe}' | '\u{ffff}' => "�",
+            _ => continue,
+        };
+        out.push_str(&s[start..i]);
+        out.push_str(escaped);
+        start = i + c.len_utf8();
     }
-    let mut result = String::new();
-    for run in body.runs(0..body.len()) {
-        let mut value = body.slice(run.range());
-        if format == Output::Html {
-            value = escape(&value);
-        } else {
-            value = value
-                .replace('\\', "\\\\")
-                .replace('*', "\\*")
-                .replace('_', "\\_")
-                .replace('<', "&lt;")
-                .replace('>', "&gt;");
-        }
-        for (mark, name, md) in [
-            (Mark::Bold, "strong", "**"),
-            (Mark::Italic, "em", "*"),
-            (Mark::Strike, "s", "~~"),
-            (Mark::Underline, "u", ""),
-            (Mark::Highlight, "mark", ""),
-        ] {
-            if run.style().has(mark) {
-                value = if format == Output::Html || md.is_empty() {
-                    format!("<{name}>{value}</{name}>")
-                } else {
-                    format!("{md}{value}{md}")
-                };
+    if start == 0 {
+        return Cow::Borrowed(s);
+    }
+    out.push_str(&s[start..]);
+    Cow::Owned(out)
+}
+
+// Preserve paragraph and empty-line boundaries even when the style spans
+// several paragraphs or a new run starts immediately after a line break.
+enum Fragment<'a> {
+    Break,
+    Text(&'a str, Style),
+}
+
+fn fragments(
+    doc: &Document,
+    mut emit: impl FnMut(Fragment<'_>) -> io::Result<()>,
+) -> io::Result<()> {
+    for run in doc.runs(0..doc.len()) {
+        let value = doc.slice(run.range());
+        for (index, text) in value.split('\n').enumerate() {
+            if index != 0 {
+                emit(Fragment::Break)?;
+            }
+            if !text.is_empty() {
+                emit(Fragment::Text(text, run.style()))?;
             }
         }
-        result.push_str(&value);
     }
-    result
+    Ok(())
 }
 
-pub(crate) fn compile(db: &Connection, path: &Path, format: Output) -> Result<()> {
+fn rich(text: &str, style: Style, format: Output) -> String {
+    let mut value = escape(text).into_owned();
+    if format == Output::Markdown {
+        value = value
+            .replace('\\', "\\\\")
+            .replace('*', "\\*")
+            .replace('_', "\\_")
+            .replace('[', "\\[")
+            .replace(']', "\\]")
+            .replace('~', "\\~");
+    }
+    for (mark, name, md) in [
+        (Mark::Bold, "strong", "**"),
+        (Mark::Italic, "em", "*"),
+        (Mark::Strike, "s", "~~"),
+        (Mark::Underline, "u", ""),
+        (Mark::Highlight, "mark", ""),
+    ] {
+        if style.has(mark) {
+            value = if format == Output::Markdown && !md.is_empty() {
+                format!("{md}{value}{md}")
+            } else {
+                format!("<{name}>{value}</{name}>")
+            };
+        }
+    }
+    value
+}
+
+struct Book<'a> {
+    db: &'a Connection,
+    title: &'a str,
+    author: &'a str,
+    sections: Vec<Section<'a>>,
+}
+
+impl Book<'_> {
+    fn text(&self, out: &mut impl Write, format: Output) -> Result<()> {
+        let (title, author) = (self.title, self.author);
+        match format {
+            Output::Plain => writeln!(out, "{title}\n"),
+            Output::Markdown => writeln!(out, "# {}\n", rich(title, Style::default(), format)),
+            Output::Html => writeln!(out, r#"<!doctype html><html lang="es"><head><meta charset="utf-8"><title>{0}</title><style>body{{max-width:66ch;margin:4em auto;padding:0 1em;font:19px/1.65 serif}}article{{white-space:pre-wrap}}h1,h2,.author{{text-align:center}}</style></head><body><h1>{0}</h1>"#, escape(title)),
+            _ => unreachable!(),
+        }.map_err(disk)?;
+        if !author.is_empty() {
+            match format {
+                Output::Html => writeln!(out, r#"<p class="author">{}</p>"#, escape(author)),
+                Output::Markdown => writeln!(out, "{}\n", rich(author, Style::default(), format)),
+                _ => writeln!(out, "{author}\n"),
+            }
+            .map_err(disk)?;
+        }
+        for s in &self.sections {
+            if let Some(heading) = s.heading {
+                let level = (s.depth + 1).min(6);
+                match format {
+                    Output::Plain => writeln!(out, "{heading}\n"),
+                    Output::Markdown => writeln!(
+                        out,
+                        "{} {}\n",
+                        "#".repeat(level),
+                        rich(heading, Style::default(), format)
+                    ),
+                    _ => writeln!(out, "<h{level}>{}</h{level}>", escape(heading)),
+                }
+                .map_err(disk)?;
+            } else if s.separator {
+                writeln!(
+                    out,
+                    "{}",
+                    if format == Output::Html {
+                        "<hr>"
+                    } else {
+                        "* * *\n"
+                    }
+                )
+                .map_err(disk)?;
+            }
+            let doc = sqlite::read_body(self.db, s.node.id)?;
+            if doc.is_empty() {
+                continue;
+            }
+            if format == Output::Plain {
+                for chunk in doc.chunks() {
+                    out.write_all(chunk.as_bytes()).map_err(disk)?;
+                }
+                writeln!(out, "\n").map_err(disk)?;
+            } else {
+                if format == Output::Html {
+                    write!(out, "<article>").map_err(disk)?;
+                }
+                fragments(&doc, |fragment| match fragment {
+                    Fragment::Break => writeln!(out),
+                    Fragment::Text(text, style) => write!(out, "{}", rich(text, style, format)),
+                })
+                .map_err(disk)?;
+                writeln!(
+                    out,
+                    "{}",
+                    if format == Output::Html {
+                        "</article>"
+                    } else {
+                        "\n"
+                    }
+                )
+                .map_err(disk)?;
+            }
+        }
+        if format == Output::Html {
+            writeln!(out, "</body></html>").map_err(disk)?;
+        }
+        Ok(())
+    }
+}
+
+pub(crate) fn compile(db: &Connection, path: &Path, edition: &Edition) -> Result<()> {
     let (project, _) = sqlite::read_tree(db)?;
+    let book = Book {
+        db,
+        title: project.title(),
+        author: edition.author.trim(),
+        sections: edition.sections(&project),
+    };
+    if book.sections.is_empty() {
+        return Err(Failure::Message(
+            "Marca al menos una escena para compilar.".into(),
+        ));
+    }
     let mut temp = sqlite::temporary(path)?;
     {
         let mut out = BufWriter::new(temp.as_file_mut());
-        let title = project.title();
-        match format {
-            Output::Plain=>writeln!(out,"{title}\n"),
-            Output::Markdown=>writeln!(out,"# {}\n",escape(title)),
-            Output::Html=>writeln!(out,"<!doctype html><html lang=\"es\"><meta charset=\"utf-8\"><title>{0}</title><style>body{{max-width:66ch;margin:4em auto;padding:0 1em;font:19px/1.65 serif}}article{{white-space:pre-wrap}}h1,h2{{text-align:center}}</style><h1>{0}</h1>",escape(title)),
-        }.map_err(disk)?;
-        for id in project.subtree(Id::MANUSCRIPT) {
-            let n = project.node(id).unwrap();
-            if !n.details.compile {
-                continue;
-            }
-            let doc = sqlite::read_body(db, id)?;
-            if id == Id::MANUSCRIPT && doc.is_empty() {
-                continue;
-            }
-            let title = &n.title;
-            if id != Id::MANUSCRIPT {
-                let level = if n.kind == Kind::Folder { 2 } else { 3 };
-                match format {
-                    Output::Plain => writeln!(out, "{title}\n"),
-                    Output::Markdown => writeln!(out, "{} {}\n", "#".repeat(level), escape(title)),
-                    Output::Html => writeln!(out, "<h{level}>{}</h{level}>", escape(title)),
-                }
-                .map_err(disk)?;
-            }
-            if !doc.is_empty() {
-                let text = rich(&doc, format);
-                if format == Output::Html {
-                    writeln!(out, "<article>{text}</article>")
+        match edition.format {
+            Output::Docx | Output::Epub => {
+                let mut zip = ZipWriter::new(out);
+                if edition.format == Output::Docx {
+                    docx::write(&book, &mut zip)?;
                 } else {
-                    writeln!(out, "{text}\n")
+                    epub::write(&book, &mut zip)?;
                 }
-                .map_err(disk)?;
+                out = zip.finish().map_err(disk)?;
             }
-        }
-        if format == Output::Html {
-            writeln!(out, "</html>").map_err(disk)?;
+            format => book.text(&mut out, format)?,
         }
         out.flush().map_err(disk)?;
     }

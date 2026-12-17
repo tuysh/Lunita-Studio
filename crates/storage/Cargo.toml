@@ -18,3 +18,6 @@ encoding_rs = "0.8.44"
 serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
+zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+jiff = { version = "0.2.46", default-features = false, features = ["std"] }
+uuid = { version = "1", features = ["v4"] }

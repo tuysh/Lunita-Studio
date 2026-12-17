@@ -1,4 +1,5 @@
 //! Adapters for the portable .lun file and per-user preferences.
+mod docx;
 mod import;
 mod library;
 mod output;
