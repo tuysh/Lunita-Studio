@@ -207,6 +207,27 @@ impl Studio {
         }
     }
 
+    fn review_omit(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        let Some(Review {
+            stage: Stage::Suggest(a),
+            dictionary: None,
+            ..
+        }) = &self.review
+        else {
+            return;
+        };
+        let end = a.issue.range.end;
+        if self.editor.read(cx).position().range() == a.issue.range
+            && self
+                .editor
+                .update(cx, |e, cx| e.ignore_once(a.target, &a.issue, cx))
+        {
+            self.editor
+                .update(cx, |e, cx| e.select(Selection::caret(end), w, cx));
+            self.seek_review(end, true, false, w, cx);
+        }
+    }
+
     fn review_word(&mut self, remember: bool, w: &mut Window, cx: &mut Context<Self>) {
         let Some(Review {
             stage: Stage::Suggest(advice),
@@ -228,6 +249,8 @@ impl Studio {
         let previous = advice.target;
         self.word(&word, remember, w, cx);
         if self.editor.read(cx).spelling_target(cx) != Some(previous) {
+            self.editor
+                .update(cx, |e, cx| e.select(Selection::caret(from), w, cx));
             self.seek_review(from, true, false, w, cx);
         }
     }
@@ -581,6 +604,15 @@ impl Studio {
                 )
             })
             .when(!a.options.is_empty(), |v| v.child(options))
+            .when(!spelling, |v| {
+                v.child(
+                    Button::new("omit-issue")
+                        .outline()
+                        .label("Conservar repetición")
+                        .tooltip("Omitir solo esta repetición durante la sesión")
+                        .on_click(cx.listener(|s, _, w, cx| s.review_omit(w, cx))),
+                )
+            })
             .when(spelling, |v| {
                 v.child(
                     v_flex()
@@ -595,11 +627,27 @@ impl Studio {
                                 .on_click(cx.listener(|s, _, w, cx| s.review_word(true, w, cx))),
                         )
                         .child(
-                            Button::new("ignore-word")
-                                .ghost()
-                                .small()
-                                .label("Ignorar en esta sesión")
-                                .on_click(cx.listener(|s, _, w, cx| s.review_word(false, w, cx))),
+                            h_flex()
+                                .flex_none()
+                                .justify_between()
+                                .child(
+                                    Button::new("omit-issue")
+                                        .ghost()
+                                        .small()
+                                        .label("Omitir")
+                                        .tooltip("Omitir esta aparición durante la sesión")
+                                        .on_click(cx.listener(|s, _, w, cx| s.review_omit(w, cx))),
+                                )
+                                .child(
+                                    Button::new("ignore-word")
+                                        .ghost()
+                                        .small()
+                                        .label("Ignorar todas")
+                                        .tooltip("Ignorar esta palabra durante la sesión")
+                                        .on_click(
+                                            cx.listener(|s, _, w, cx| s.review_word(false, w, cx)),
+                                        ),
+                                ),
                         ),
                 )
             })
@@ -659,7 +707,7 @@ impl Studio {
         let words = book.project().vocabulary().words();
         let pages = words.len().div_ceil(WORDS_PER_PAGE);
         let page = requested.min(pages.saturating_sub(1));
-        let ignored = book.ignored().words().len();
+        let ignored = book.ignored_count();
         let mut list=v_flex().flex_none().gap_3()
             .child(h_flex().flex_none().gap_1()
                 .child(tool("back-to-review","chevron-left","Volver a la revisión")
@@ -671,7 +719,7 @@ impl Studio {
             .child(Button::new("dictionary-add").outline().icon(icon("plus")).label("Añadir palabra")
                 .on_click(cx.listener(|s,_,w,cx|s.add_dictionary_word(w,cx))))
             .when(ignored>0,|v|v.child(Button::new("clear-ignored").small().ghost()
-                .label(format!("Revisar ignoradas · {}",number(ignored)))
+                .label(format!("Revisar omisiones · {}",number(ignored)))
                 .on_click(cx.listener(|s,_,w,cx|{
                     s.book.update(cx, |b,_|b.reset_ignored());
                     s.review_step(true,w,cx);

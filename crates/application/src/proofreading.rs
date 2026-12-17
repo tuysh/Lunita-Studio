@@ -1,7 +1,7 @@
 //! Proofreading operates on an immutable snapshot of one scene. Ranges are
 //! scalar offsets in the original text, even for decomposed accents.
 use crate::{SharedSpeller, Workspace};
-use lunita_domain::{Document, Vocabulary, normalized};
+use lunita_domain::{Document, Id, Splice, Vocabulary, normalized};
 use std::{collections::HashMap, ops::Range, sync::Arc};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -17,6 +17,23 @@ pub struct Issue {
 }
 
 impl Issue {
+    /// A duplicate depends on both words and the whitespace in between.
+    /// Never hide a new issue just because it occupies an old position.
+    pub fn follow(&mut self, edit: Splice) -> bool {
+        let start = match self.finding {
+            Finding::Repeated { remove_from } => remove_from.saturating_sub(self.range.len()),
+            Finding::Spelling => self.range.start,
+        };
+        if edit.untouched(start..self.range.end).is_none() {
+            return false;
+        }
+        if let Finding::Repeated { remove_from } = &mut self.finding {
+            *remove_from = edit.map(*remove_from);
+        }
+        self.range = edit.map(self.range.start)..edit.map(self.range.end);
+        true
+    }
+
     /// Highlight just the duplicate but remove its preceding blank with it.
     pub fn edit_range(&self) -> Range<usize> {
         match self.finding {
@@ -31,11 +48,16 @@ pub struct Proofreader {
     language: SharedSpeller,
     vocabulary: Vocabulary,
     ignored: Vocabulary,
+    dismissed: Option<Arc<Vec<Issue>>>,
 }
 
 impl Workspace {
     pub fn proofreader(&self, language: &SharedSpeller) -> Proofreader {
+        self.proofreader_for(self.selected(), language)
+    }
+    pub fn proofreader_for(&self, id: Id, language: &SharedSpeller) -> Proofreader {
         Proofreader {
+            dismissed: self.dismissed(id),
             language: Arc::clone(language),
             vocabulary: self.project().vocabulary().clone(),
             ignored: self.ignored().clone(),
@@ -58,6 +80,17 @@ fn protected(token: &str) -> bool {
         || token.chars().any(char::is_numeric)
         || bare.contains(['.', '\'', '’', ':'])
         || bare.chars().count() > CONTEXT / 2
+}
+
+fn same_word(a: &str, b: &str) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    a.eq_ignore_ascii_case(b)
+        || (!a.is_ascii()
+            && a.chars()
+                .flat_map(char::to_lowercase)
+                .eq(b.chars().flat_map(char::to_lowercase)))
 }
 
 fn is_word(word: &str) -> bool {
@@ -221,12 +254,15 @@ impl Proofreader {
                     let end = pos + bare.chars().count();
                     if !bare.is_empty() {
                         let spelling = normalized(bare);
-                        if range.contains(&pos) && is_word(&spelling) {
+                        let is_single = matches!(bare, "a" | "e" | "o" | "u" | "y");
+                        if range.contains(&pos) && (is_single || is_word(&spelling)) {
                             let repeated = previous.filter(|(last, prev_end)| {
-                                pos > *prev_end && pos - *prev_end <= 8 && *last == bare
+                                pos > *prev_end && pos - *prev_end <= 8 && same_word(last, bare)
                             });
                             let finding = if let Some((_, remove_from)) = repeated {
                                 Some(Finding::Repeated { remove_from })
+                            } else if is_single {
+                                None
                             } else {
                                 let accepted = if let Some(value) = cache.get(spelling.as_ref()) {
                                     *value
@@ -241,10 +277,16 @@ impl Proofreader {
                                 (!accepted).then_some(Finding::Spelling)
                             };
                             if let Some(finding) = finding {
-                                out.push(Issue {
+                                let issue = Issue {
                                     range: pos..end,
                                     finding,
-                                });
+                                };
+                                if !self.dismissed.as_ref().is_some_and(|items| {
+                                    let i = items.partition_point(|m| m.range.start < pos);
+                                    items.get(i) == Some(&issue)
+                                }) {
+                                    out.push(issue);
+                                }
                             }
                         }
                         previous = Some((bare, end));

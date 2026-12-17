@@ -5,6 +5,7 @@ use lunita_domain::{
 use std::{
     cell::OnceCell,
     collections::{BTreeMap, BTreeSet},
+    sync::Arc,
 };
 
 use crate::{Capture, Failure, Header, Result, WriteBatch};
@@ -47,6 +48,7 @@ pub struct Workspace {
     sections: OnceCell<BTreeMap<Id, SectionTotals>>,
     scene_numbers: OnceCell<BTreeMap<Id, usize>>,
     ignored: Vocabulary,
+    dismissed: BTreeMap<Id, Arc<Vec<crate::Issue>>>,
     vocabulary_revision: u64,
     spelling_revision: u64,
     tree_revision: u64,
@@ -83,6 +85,7 @@ impl Workspace {
             sections: OnceCell::new(),
             scene_numbers: OnceCell::new(),
             ignored: Vocabulary::default(),
+            dismissed: BTreeMap::new(),
             vocabulary_revision: 0,
             spelling_revision: 0,
             tree_revision: 0,
@@ -140,7 +143,44 @@ impl Workspace {
         self.spelling_revision += u64::from(changed);
         Ok(changed)
     }
+    pub fn ignored_count(&self) -> usize {
+        self.ignored.words().len() + self.dismissed.values().map(|v| v.len()).sum::<usize>()
+    }
+
+    pub(crate) fn dismissed(&self, id: Id) -> Option<Arc<Vec<crate::Issue>>> {
+        self.dismissed.get(&id).cloned()
+    }
+
+    /// Silence only this occurrence for the rest of the session. The editor
+    /// supplies the revision for which the finding was produced.
+    pub fn ignore_once(&mut self, id: Id, revision: u64, issue: &crate::Issue) -> bool {
+        if self.project.in_trash(id)
+            || issue.range.is_empty()
+            || self
+                .draft(id)
+                .is_none_or(|d| d.revision() != revision || issue.range.end > d.body().len())
+        {
+            return false;
+        }
+        let items = Arc::make_mut(self.dismissed.entry(id).or_default());
+        let index = items.partition_point(|i| i.range.start < issue.range.start);
+        if let Some(old) = items
+            .get_mut(index)
+            .filter(|i| i.range.start == issue.range.start)
+        {
+            if old == issue {
+                return false;
+            }
+            *old = issue.clone();
+        } else {
+            items.insert(index, issue.clone());
+        }
+        self.spelling_revision += 1;
+        true
+    }
+
     pub fn reset_ignored(&mut self) {
+        self.dismissed.clear();
         self.ignored = Vocabulary::default();
         self.spelling_revision += 1;
     }
@@ -309,6 +349,16 @@ impl Workspace {
         if draft.revision() == before {
             return false;
         }
+        if let Some(ignored) = self.dismissed.get_mut(&id) {
+            if draft.revision() != before + 1 {
+                self.dismissed.remove(&id);
+            } else if let Some(edit) = draft.last_splice() {
+                Arc::make_mut(ignored).retain_mut(|issue| issue.follow(edit));
+                if ignored.is_empty() {
+                    self.dismissed.remove(&id);
+                }
+            }
+        }
         if draft.body().words() != words {
             self.sections.take();
         }
@@ -406,6 +456,7 @@ impl Workspace {
             self.dirty.remove(&id);
             self.bodies.remove(&id);
             self.snapshot_counts.remove(&id);
+            self.dismissed.remove(&id);
             self.removed.insert(id, self.revision);
         }
         if self.project.node(self.selected).is_none() {

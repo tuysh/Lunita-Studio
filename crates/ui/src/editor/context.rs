@@ -174,8 +174,21 @@ fn corrections(editor: &Entity<Editor>, mut menu: PopupMenu, advice: Advice) -> 
                 }),
         );
     }
+    let owner = editor.downgrade();
+    let once = Arc::clone(&advice);
+    let label = if advice.issue.finding == Finding::Spelling {
+        "Omitir esta aparición"
+    } else {
+        "Conservar repetición"
+    };
+    menu = menu
+        .separator()
+        .item(PopupMenuItem::new(label).on_click(move |_, _, cx| {
+            _ = owner.update(cx, |e, cx| {
+                e.ignore_once(once.target, &once.issue, cx);
+            });
+        }));
     if advice.issue.finding == Finding::Spelling {
-        menu = menu.separator();
         for (label, remember) in [
             ("Ignorar en esta sesión", false),
             ("Añadir al diccionario de la historia", true),

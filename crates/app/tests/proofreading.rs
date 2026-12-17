@@ -114,3 +114,68 @@ fn keyboard_menu_suggests_an_accent_without_expanding_a_selection(cx: &mut TestA
     });
     story.check_saved(cx, "🌙 Un árbol.");
 }
+
+#[gpui_kit::test]
+fn intentional_repetition_is_retained_only_where_requested(cx: &mut TestAppContext) {
+    let story = Manuscript::open(cx, "Muy muy lejos. El el cielo.", 1.);
+    story.act(cx, |w, cx| {
+        w.press("ctrl-home", cx);
+        w.press("f3", cx);
+    });
+    story.act(cx, |w, cx| {
+        assert_eq!(w.find("issue-word").label(), Some("Palabra repetida · muy"));
+        w.click("omit-issue", cx);
+    });
+    story.act(cx, |w, cx| {
+        assert_eq!(w.find("issue-word").label(), Some("Palabra repetida · el"));
+        w.press("enter", cx);
+    });
+    story.act(cx, |w, cx| {
+        assert!(w.find("review-done").visible());
+        w.click("review-dictionary", cx);
+    });
+    story.act(cx, |w, cx| w.click("clear-ignored", cx));
+    story.act(cx, |w, cx| {
+        assert_eq!(w.find("issue-word").label(), Some("Palabra repetida · muy"));
+        w.press("escape", cx);
+    });
+    story.check_saved(cx, "Muy muy lejos. El cielo.");
+}
+
+#[gpui_kit::test]
+fn reviewing_is_available_at_double_scale(cx: &mut TestAppContext) {
+    let story = Manuscript::open(cx, "El pajaro.", 2.);
+    story.act(cx, |w, cx| w.press("f3", cx));
+    story.act(cx, |w, cx| {
+        assert!(w.find("close-review").visible());
+        assert!(w.find("issue-word").visible());
+        let header = w.find("close-review").bounds();
+        assert!(header.right() <= w.viewport_size().width);
+        assert!(header.bottom() <= w.viewport_size().height);
+        w.press("enter", cx);
+    });
+    story.act(cx, |w, cx| {
+        assert!(w.find("review-done").visible());
+        w.press("escape", cx);
+    });
+    story.act(cx, |w, _| assert!(w.try_find("proofreading").is_none()));
+    story.check_saved(cx, "El pájaro.");
+}
+
+#[gpui_kit::test]
+fn review_never_bypasses_a_locked_split_or_changes_views_behind_the_writer(
+    cx: &mut TestAppContext,
+) {
+    let story = Manuscript::open(cx, "El arbol.", 1.);
+    story.act(cx, |w, cx| {
+        w.press("ctrl-alt-d", cx);
+        w.render_frame(cx);
+        w.within("second-pane").click("lock", cx);
+        w.press("f3", cx);
+    });
+    story.act(cx, |w, _| {
+        assert!(w.try_find("proofreading").is_none());
+        assert_eq!(w.find("review-spelling").disabled(), Some(true));
+    });
+    story.check_saved(cx, "El arbol.");
+}

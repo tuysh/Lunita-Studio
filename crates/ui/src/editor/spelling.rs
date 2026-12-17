@@ -2,7 +2,7 @@
 //! stored as document styling or copied into the clipboard.
 use super::{Editor, Frame, Page, continuous::Spread};
 use gpui_kit::{App, AppContext, Context, Task, Window};
-use lunita_application::{Finding, Issue};
+use lunita_application::Issue;
 use lunita_domain::{Id, Splice};
 use std::{ops::Range, time::Duration};
 
@@ -36,16 +36,7 @@ impl Live {
             }
             target.revision += 1;
             if let Some(splice) = change {
-                issues.retain_mut(|issue| {
-                    let Some(mapped) = splice.untouched(issue.edit_range()) else {
-                        return false;
-                    };
-                    if let Finding::Repeated { remove_from } = &mut issue.finding {
-                        *remove_from = mapped.start;
-                    }
-                    issue.range = splice.map(issue.range.start)..mapped.end;
-                    true
-                });
+                issues.retain_mut(|issue| issue.follow(splice));
             }
         }
     }
@@ -121,7 +112,7 @@ impl Editor {
             cx.background_executor()
                 .timer(Duration::from_millis(220))
                 .await;
-            let Ok(Some((reader, inputs))) = this.read_with(cx, |editor, cx| {
+            let Ok(Some(inputs)) = this.read_with(cx, |editor, cx| {
                 if editor.live.wanted != areas || editor.marked.is_some() {
                     return None;
                 }
@@ -129,10 +120,14 @@ impl Editor {
                 let inputs = areas
                     .iter()
                     .filter_map(|area| {
-                        Some((area.clone(), book.draft(area.target.id)?.body().clone()))
+                        Some((
+                            area.clone(),
+                            book.draft(area.target.id)?.body().clone(),
+                            book.proofreader_for(area.target.id, &editor.speller),
+                        ))
                     })
                     .collect::<Vec<_>>();
-                Some((book.proofreader(&editor.speller), inputs))
+                Some(inputs)
             }) else {
                 return;
             };
@@ -140,7 +135,7 @@ impl Editor {
                 .background_spawn(async move {
                     inputs
                         .into_iter()
-                        .map(|(area, doc)| {
+                        .map(|(area, doc, reader)| {
                             let issues = reader.issues(&doc, area.range);
                             (area.target, issues)
                         })
@@ -227,6 +222,25 @@ impl Editor {
         {
             self.typed_end = Some(self.position().head);
         }
+    }
+
+    pub(crate) fn ignore_once(
+        &mut self,
+        target: Target,
+        issue: &Issue,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if self.spelling_target(cx) != Some(target) {
+            return false;
+        }
+        let changed = self.book.update(cx, |book, _| {
+            book.ignore_once(target.id, target.revision, issue)
+        });
+        if changed {
+            cx.emit(super::Event::Selection);
+            cx.notify();
+        }
+        changed
     }
 
     pub(crate) fn correct(

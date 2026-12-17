@@ -166,3 +166,71 @@ fn the_names_of_the_story_are_suggestions_only_for_this_project() {
             .any(|s| s == "Atherlyon")
     );
 }
+
+#[test]
+fn a_single_omission_tracks_its_location_not_the_word_or_other_chapters() {
+    let mut session = story();
+    let id = session.selected();
+    session.edit(id, |d| d.insert("El mar mar. El mar mar.", false));
+    let before = session.draft(id).unwrap();
+    let revision = before.revision();
+    let doc = before.body().clone();
+    let reader = session.proofreader(&ES);
+    let first = reader.seek(&doc, 0, true, || false).unwrap();
+    let serial = session.revision();
+    assert!(session.ignore_once(id, revision, &first));
+    assert!(!session.ignore_once(id, revision, &first));
+    assert_eq!(session.revision(), serial);
+    assert_eq!(session.ignored_count(), 1);
+    assert_eq!(reader.issues(&doc, 0..doc.len()).len(), 2);
+    let reduced = session.proofreader(&ES);
+    let only = reduced.issues(&doc, 0..doc.len());
+    assert_eq!(only.len(), 1);
+    assert_eq!(only[0].range, 19..22);
+    assert_eq!(
+        reduced.seek(&doc, doc.len(), true, || false),
+        Some(only[0].clone())
+    );
+    let second = session.add(Id::MANUSCRIPT, Kind::Text, "Otra").unwrap();
+    assert_eq!(
+        session
+            .proofreader_for(second, &ES)
+            .issues(&doc, 0..doc.len())
+            .len(),
+        2
+    );
+    session.edit(id, |d| {
+        d.select(lunita_domain::Selection::caret(0));
+        d.insert("Hola. ", false);
+    });
+    assert!(!session.ignore_once(id, revision, &first));
+    assert_eq!(session.ignored_count(), 1);
+    let updated = session.draft(id).unwrap().body();
+    assert_eq!(
+        session.proofreader(&ES).issues(updated, 0..updated.len())[0].range,
+        25..28
+    );
+    session.edit(id, |d| {
+        d.correct(9..12, "mar", "sol");
+    });
+    assert_eq!(session.ignored_count(), 0);
+    session.edit(id, |d| d.undo());
+    let updated = session.draft(id).unwrap().body();
+    assert_eq!(
+        session
+            .proofreader(&ES)
+            .issues(updated, 0..updated.len())
+            .len(),
+        2
+    );
+}
+
+#[test]
+fn sentence_case_accents_and_single_letter_words_do_not_hide_duplicates() {
+    let text =
+        Document::from("El el sol. Iba a a casa. ¿Árbol árbol? Y y yo... No, no. Sí si. O u.");
+    assert_eq!(
+        words(&story().proofreader(&ES), &text),
+        ["el", "a", "árbol", "y"]
+    );
+}
