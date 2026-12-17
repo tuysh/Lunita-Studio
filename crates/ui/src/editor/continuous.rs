@@ -17,7 +17,7 @@ pub(super) struct Sequence {
 pub(crate) struct Landing {
     pub id: Id,
     scroll: Option<Scroll>,
-    position: Option<usize>,
+    position: Option<Selection>,
     drag: bool,
 }
 
@@ -54,7 +54,7 @@ impl Sequence {
         Some(Landing {
             id: *id,
             scroll: Some(frame.scroll),
-            position: Some(frame.hit(point)),
+            position: Some(Selection::caret(frame.hit(point))),
             drag: true,
         })
     }
@@ -117,7 +117,7 @@ impl Editor {
         cx.emit(Event::Cross(Landing {
             id,
             scroll: frame.map(|(_, f)| f.scroll),
-            position: Some(if forward { 0 } else { usize::MAX }),
+            position: Some(Selection::caret(if forward { 0 } else { usize::MAX })),
             drag: false,
         }));
         true
@@ -128,6 +128,32 @@ impl Editor {
             return false;
         };
         cx.emit(Event::Cross(hit));
+        true
+    }
+
+    pub(super) fn context_neighbor(
+        &mut self,
+        point: Point<Pixels>,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some((id, frame)) = self
+            .sequence
+            .as_ref()
+            .and_then(|seq| seq.visible.iter().find(|(_, f)| f.covers(point.y)))
+        else {
+            return false;
+        };
+        let Some(doc) = self.book.read(cx).draft(*id).map(|d| d.body()) else {
+            return false;
+        };
+        let (selection, word) = self.context_selection(*id, doc, frame, point, cx);
+        self.pointer_word = Some(word);
+        cx.emit(Event::Cross(Landing {
+            id: *id,
+            scroll: Some(frame.scroll),
+            position: Some(selection),
+            drag: false,
+        }));
         true
     }
 
@@ -152,7 +178,7 @@ impl Editor {
         }
         self.scroll = at.scroll.unwrap_or_default();
         if let Some(pos) = at.position {
-            self.selection = Some(Selection::caret(pos));
+            self.selection = Some(pos);
             self.adopt_selection(cx);
             self.scroll.reveal = !at.drag;
         }

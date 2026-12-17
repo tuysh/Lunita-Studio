@@ -53,6 +53,7 @@ pub(crate) struct Editor {
     pub(crate) speller: lunita_application::SharedSpeller,
     live: Live,
     typed_end: Option<usize>,
+    pointer_word: Option<bool>,
     pub(crate) recent_fix: Option<(String, String)>,
     frame: Option<Frame>,
     sequence: Option<Sequence>,
@@ -92,6 +93,7 @@ impl Editor {
             speller,
             live: Live::default(),
             typed_end: None,
+            pointer_word: None,
             recent_fix: None,
             focus: cx.focus_handle().tab_stop(true),
             frame: None,
@@ -149,7 +151,9 @@ impl Editor {
         self.typed_end = None;
         self.recent_fix = None;
         if self.id != id {
-            self.live = Live::default();
+            if self.sequence.is_none() {
+                self.live = Live::default();
+            }
             self.bookmarks
                 .insert(self.id, (self.scroll, self.selection));
             self.id = id;

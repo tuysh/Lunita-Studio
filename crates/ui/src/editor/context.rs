@@ -1,13 +1,13 @@
 //! One native menu for the word under the pointer or the caret (Shift+F10).
-use super::{Command, Editor, Event, Target};
+use super::{Command, Editor, Event, Frame, Target};
 use crate::widgets::{fit_menu, icon};
 use gpui_kit::{
-    App, Entity, MouseDownEvent, WeakEntity, Window,
+    App, Entity, MouseDownEvent, Pixels, Point, WeakEntity, Window,
     component::menu::{PopupMenu, PopupMenuItem},
     prelude::*,
 };
 use lunita_application::{Finding, Issue, Proofreader};
-use lunita_domain::{Document, Selection};
+use lunita_domain::{Document, Id, Selection};
 use std::sync::Arc;
 
 #[derive(Clone)]
@@ -62,6 +62,36 @@ impl Advice {
 }
 
 impl Editor {
+    pub(super) fn context_selection(
+        &self,
+        id: Id,
+        doc: &Document,
+        frame: &Frame,
+        point: Point<Pixels>,
+        cx: &App,
+    ) -> (Selection, bool) {
+        let at = frame.hit(point);
+        let in_glyph = |index| {
+            doc.char_at(index).is_some_and(char::is_alphabetic)
+                && frame
+                    .rectangles(doc, index..index + 1)
+                    .iter()
+                    .any(|r| r.contains(&point))
+        };
+        let word = in_glyph(at) || (at > 0 && in_glyph(at - 1));
+        let selection = if word
+            && self.prefs.spelling
+            && let Some(issue) = self.issue_at(id, at, cx)
+        {
+            Selection {
+                anchor: issue.range.start,
+                head: issue.range.end,
+            }
+        } else {
+            Selection::caret(at)
+        };
+        (selection, word)
+    }
     pub(super) fn context_down(
         &mut self,
         event: &MouseDownEvent,
@@ -75,29 +105,25 @@ impl Editor {
             return;
         }
         self.focus.focus(w, cx);
+        if self.context_neighbor(event.position, cx) {
+            return;
+        }
         let Some(frame) = self.frame.as_ref() else {
             return;
         };
-        if !frame.covers(event.position.y) {
-            return;
-        }
         let at = frame.hit(event.position);
-        if !selected.is_empty() && selected.range().contains(&at) {
-            return;
-        }
-        let hit = self.issue_at(at, cx).filter(|issue| {
-            frame
-                .rectangles(&doc, issue.range.clone())
+        if !selected.is_empty()
+            && selected.range().contains(&at)
+            && frame
+                .rectangles(&doc, selected.range())
                 .iter()
                 .any(|r| r.contains(&event.position))
-        });
-        let selection = hit.map_or_else(
-            || Selection::caret(at),
-            |issue| Selection {
-                anchor: issue.range.start,
-                head: issue.range.end,
-            },
-        );
+        {
+            self.pointer_word = Some(true);
+            return;
+        }
+        let (selection, word) = self.context_selection(self.id, &doc, frame, event.position, cx);
+        self.pointer_word = Some(word);
         self.select(selection, w, cx);
         self.scroll.reveal = false;
     }
@@ -111,36 +137,59 @@ impl Editor {
         let Some(entity) = owner.upgrade() else {
             return menu;
         };
+        // GPUI builds the menu after the pointer event and any scene switch.
+        // A keyboard request has no pointer and uses the caret instead.
+        let word = entity
+            .update(cx, |e, _| e.pointer_word.take())
+            .unwrap_or(true);
         let editor = entity.read(cx);
         let menu = fit_menu(menu, w).action_context(editor.focus.clone());
-        let Some(target) = editor.spelling_target(cx).filter(|_| editor.prefs.spelling) else {
-            return commands(&entity, menu, cx);
-        };
-        let at = editor.position().range().start;
-        let Some(issue) = editor
-            .issue_at(at, cx)
-            .filter(|m| editor.position().is_empty() || editor.position().range() == m.range)
-            .cloned()
+        let Some(target) = editor
+            .spelling_target(cx)
+            .filter(|_| word && editor.prefs.spelling)
         else {
             return commands(&entity, menu, cx);
         };
+        let selection = editor.position();
+        let range = selection.range();
+        let at = range.start;
         let Some((doc, _)) = editor.snapshot(cx) else {
             return commands(&entity, menu, cx);
         };
-        let reader = editor.book.read(cx).proofreader(&editor.speller);
+        if range.len() > 128
+            || !(doc.char_at(at).is_some_and(char::is_alphabetic)
+                || (at > 0 && doc.char_at(at - 1).is_some_and(char::is_alphabetic)))
+        {
+            return commands(&entity, menu, cx);
+        }
+        let reader = editor
+            .book
+            .read(cx)
+            .proofreader_for(target.id, &editor.speller);
         let weak = owner.clone();
+        // Recheck the word even during the live scan's debounce. An old
+        // underline alone must never authorize a replacement.
         cx.spawn_in(w, async move |menu, cx| {
             let advice = cx
-                .background_spawn(async move { Advice::prepare(&doc, &reader, issue) })
+                .background_spawn(async move {
+                    let issue = reader.at(&doc, at)?;
+                    if !selection.is_empty() && range != issue.range {
+                        return None;
+                    }
+                    Some(Advice::prepare(&doc, &reader, issue))
+                })
                 .await;
             _ = menu.update_in(cx, |menu, w, cx| {
                 let Some(editor) = weak.upgrade() else {
                     return;
                 };
                 menu.rebuild(w, cx, |menu, _, cx| {
-                    if editor.read(cx).spelling_target(cx) != Some(target) {
+                    let Some(advice) = advice.filter(|_| {
+                        editor.read(cx).spelling_target(cx) == Some(target)
+                            && editor.read(cx).position() == selection
+                    }) else {
                         return commands(&editor, menu, cx);
-                    }
+                    };
                     let menu = corrections(&editor, menu, target, advice).separator();
                     commands(&editor, menu, cx)
                 });

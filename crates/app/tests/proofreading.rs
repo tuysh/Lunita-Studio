@@ -270,3 +270,35 @@ fn review_crosses_unloaded_scenes_and_undo_returns_to_the_right_one(cx: &mut Tes
     assert!(!story.library.preferences().unwrap().inspector);
     assert!(!story.library.preferences().unwrap().spelling);
 }
+
+#[gpui_kit::test]
+fn a_fast_keyboard_menu_rechecks_even_before_the_first_underline(cx: &mut TestAppContext) {
+    let story = Manuscript::open(cx, "El ", 1.);
+    story.act(cx, |w, cx| {
+        w.input("arbol", cx);
+        w.press("shift-f10", cx);
+    });
+    story.act(cx, |w, cx| {
+        let item = w.find_by_label("árbol");
+        w.within("popup-menu")
+            .click(item.path().last().unwrap().clone(), cx);
+    });
+    story.check_saved(cx, "El árbol");
+}
+
+#[gpui_kit::test]
+fn cancelling_a_scan_cannot_move_a_new_caret_or_capture_further_input(cx: &mut TestAppContext) {
+    let source = format!("{}arbol.", "Una carta. ".repeat(25_000));
+    let story = Manuscript::open(cx, &source, 1.);
+    story.act(cx, |w, cx| {
+        w.press("ctrl-home", cx);
+        w.press("f3", cx);
+        w.press("escape", cx);
+        w.input("Vera. ", cx);
+    });
+    story.act(cx, |w, cx| {
+        assert!(w.try_find("proofreading").is_none());
+        w.input("🌙 ", cx);
+    });
+    story.check_saved(cx, &format!("Vera. 🌙 {source}"));
+}

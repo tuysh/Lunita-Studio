@@ -66,8 +66,8 @@ impl Editor {
         self.target_for(self.id, cx)
     }
 
-    pub(crate) fn issue_at(&self, at: usize, cx: &App) -> Option<&Issue> {
-        let target = self.spelling_target(cx)?;
+    pub(super) fn issue_at(&self, id: Id, at: usize, cx: &App) -> Option<&Issue> {
+        let target = self.target_for(id, cx)?;
         let (_, issues) = self.live.marks.iter().find(|(key, _)| *key == target)?;
         issues
             .iter()
