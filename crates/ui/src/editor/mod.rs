@@ -1,4 +1,6 @@
 //! Manuscript input, independent viewport state and native text service bridge.
+/// Preferred measure of the shared reading column in body font units.
+pub(crate) const COLUMN_EM: f32 = 37.;
 mod clipboard;
 mod context;
 pub(crate) use context::Advice;
@@ -66,7 +68,6 @@ pub(crate) struct Editor {
     selecting: bool,
     thumb_grab: Option<Pixels>,
     desired_x: Option<Pixels>,
-    caption: String,
     title: String,
     heading_revision: u64,
 }
@@ -107,7 +108,6 @@ impl Editor {
             selecting: false,
             thumb_grab: None,
             desired_x: None,
-            caption: String::new(),
             title: String::new(),
             heading_revision: 0,
         };
@@ -128,24 +128,6 @@ impl Editor {
             return;
         };
         self.title = n.title.clone();
-        let caption = if n.is_folder() {
-            "CARPETA".to_owned()
-        } else if project.root(self.id) == Some(Id::RESEARCH) {
-            "INVESTIGACIÓN".to_owned()
-        } else if project.root(self.id) == Some(Id::TRASH) {
-            "PAPELERA".to_owned()
-        } else if n.title.starts_with("Capítulo ") || n.title.starts_with("Escena ") {
-            "MANUSCRITO".to_owned()
-        } else if let Some(ordinal) = book.scene_number(self.id) {
-            format!("ESCENA {}", crate::widgets::scene_number(ordinal))
-        } else {
-            "MANUSCRITO".to_owned()
-        };
-        self.caption = caption
-            .chars()
-            .map(|c| c.to_string())
-            .collect::<Vec<_>>()
-            .join("\u{2009}");
     }
 
     pub fn show(&mut self, id: Id, cx: &mut Context<Self>) {
@@ -657,7 +639,7 @@ impl Editor {
 
 impl Render for Editor {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        // Reordering or renaming in the other pane can change this caption.
+        // Reflect renames made from the other pane.
         let book = self.book.read(cx);
         if self.heading_revision != book.tree_revision()
             || book
@@ -695,7 +677,6 @@ impl Render for Editor {
                 doc,
                 selected,
                 marked: self.marked.clone(),
-                caption: self.caption.clone(),
                 title: self.title.clone(),
                 prefs: self.prefs.clone(),
                 scroll: self.scroll,

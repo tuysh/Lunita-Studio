@@ -295,7 +295,6 @@ impl Sequence {
                     doc: draft.body().clone(),
                     selected: Selection::default(),
                     marked: None,
-                    caption: String::new(),
                     title: node.title.clone(),
                     prefs: page.prefs.clone(),
                     scroll: Scroll {

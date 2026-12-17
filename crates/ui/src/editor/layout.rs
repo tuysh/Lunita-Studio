@@ -3,9 +3,8 @@
 //! enough for arrow-key travel, even on the first frame after a large paste.
 use crate::theme;
 use gpui_kit::{
-    App, Bounds, Font, FontWeight, Hsla, Pixels, Point, ShapedLine, StrikethroughStyle, TextAlign,
-    TextRun, UnderlineStyle, Window, WrappedLine, component::ActiveTheme, fill, font, point, px,
-    size,
+    App, Bounds, Font, Hsla, Pixels, Point, StrikethroughStyle, TextAlign, TextRun, UnderlineStyle,
+    Window, WrappedLine, component::ActiveTheme, fill, font, point, px, size,
 };
 use lunita_application::Preferences;
 use lunita_domain::{Document, Mark, Selection};
@@ -26,7 +25,6 @@ pub(super) struct Page {
     pub doc: Document,
     pub selected: Selection,
     pub marked: Option<Range<usize>>,
-    pub caption: String,
     pub title: String,
     pub prefs: Preferences,
     pub scroll: Scroll,
@@ -278,70 +276,47 @@ impl Fragment {
     }
 }
 
-#[derive(Clone, Copy, PartialEq)]
-enum HeadingStyle {
-    Full,
-    Division,
-    Compact,
-    Title,
-    None,
-}
-
+/// One left edge for the title, body and footer, even with both docks open.
 struct Heading {
-    style: HeadingStyle,
-    caption: ShapedLine,
     title: WrappedLine,
-    ornament: ShapedLine,
+    inset: Pixels,
     line: Pixels,
     height: Pixels,
+    divider: bool,
 }
 
 impl Heading {
-    fn new(
-        page: &Page,
-        m: &Metrics,
-        room: f32,
-        continuous: bool,
-        window: &Window,
-        cx: &App,
-    ) -> Self {
-        let ts = window.text_system();
-        let accent = cx.theme().primary;
-        let mut face = font(theme::UI);
-        face.weight = FontWeight::SEMIBOLD;
-        let caption = ts.shape_line(
-            page.caption.clone().into(),
-            m.rem * 0.69,
-            &[run(page.caption.len(), face, accent)],
-            None,
-        );
-        let mut title_font = font(theme::PROSE);
-        title_font.weight = FontWeight::SEMIBOLD;
-        // The comparison view owns a persistent heading outside the scrolling page.
-        let (style, title_size, rows, padding) = if page.caption.is_empty() && page.title.is_empty()
-        {
-            (HeadingStyle::None, m.rem, 1, 0.)
+    fn new(page: &Page, m: &Metrics, room: f32, continuous: bool, window: &Window) -> Self {
+        // Comparison panes supply their own heading. On a short page leave
+        // room to see the caret and at least a few lines of the manuscript.
+        let (title_size, rows, top, bottom) = if page.title.is_empty() || room < 6.5 {
+            return Self {
+                title: WrappedLine::default(),
+                inset: Pixels::ZERO,
+                line: Pixels::ZERO,
+                height: Pixels::ZERO,
+                divider: false,
+            };
         } else if continuous {
-            (HeadingStyle::Division, m.rem * 1.42, 2, 4.5)
-        } else if room >= 18. {
+            (m.rem * 1.48, 2, 2.4, 0.88)
+        } else if room >= 22. && m.width / m.rem >= 27. {
             (
-                HeadingStyle::Full,
-                (m.font_size * 1.96).clamp(m.rem * 1.6, m.rem * 2.65),
+                (m.font_size * 2.22).clamp(m.rem * 1.88, m.rem * 3.),
                 3,
-                7.65,
+                3.65,
+                1.85,
             )
         } else if room >= 12. {
-            (HeadingStyle::Compact, m.rem * 1.65, 2, 3.45)
-        } else if room >= 6.5 {
-            (HeadingStyle::Title, m.rem * 1.32, 1, 1.4)
+            (m.rem * 1.88, 2, 1.55, 1.12)
         } else {
-            (HeadingStyle::None, m.rem, 1, 0.)
+            (m.rem * 1.36, 1, 0.58, 0.6)
         };
-        let title = ts
+        let title = window
+            .text_system()
             .shape_text(
                 page.title.clone().into(),
                 title_size,
-                &[run(page.title.len(), title_font, m.fg)],
+                &[run(page.title.len(), font(theme::PROSE), m.fg)],
                 Some(m.width),
                 Some(rows),
             )
@@ -349,84 +324,31 @@ impl Heading {
             .and_then(|mut lines| lines.pop())
             .unwrap_or_default();
         let line = title_size * 1.24;
-        let ornament = ts.shape_line(
-            "✦".into(),
-            m.rem * 0.92,
-            &[run("✦".len(), font("DejaVu Sans"), accent)],
-            None,
-        );
-        let height = if style == HeadingStyle::None {
-            Pixels::ZERO
-        } else {
-            m.rem * padding + title.size(line).height
-        };
+        let height = m.rem * (top + bottom) + title.size(line).height;
         Self {
-            style,
-            caption,
             title,
-            ornament,
             line,
             height,
+            inset: m.rem * top,
+            divider: continuous,
         }
     }
     fn paint(&self, y: Pixels, m: &Metrics, window: &mut Window, cx: &mut App) {
-        let rem = m.rem;
-        let x = m.left + m.width * 0.5;
-        let full = self.style == HeadingStyle::Full;
-        if self.style == HeadingStyle::None {
+        if self.height == Pixels::ZERO {
             return;
         }
-        let division = self.style == HeadingStyle::Division;
-        if !division && self.style != HeadingStyle::Title {
-            let _ = self.caption.paint(
-                point(
-                    x - self.caption.width * 0.5,
-                    y + rem * if full { 2.35 } else { 0.78 },
-                ),
-                rem * 1.15,
-                TextAlign::Left,
-                None,
-                window,
-                cx,
-            );
+        if self.divider {
+            window.paint_quad(fill(
+                Bounds::new(point(m.left, y + m.rem * 1.14), size(m.width, px(1.))),
+                cx.theme().border,
+            ));
         }
-        let origin = point(
-            m.left,
-            y + rem
-                * match self.style {
-                    HeadingStyle::Full => 3.82,
-                    HeadingStyle::Compact => 2.1,
-                    HeadingStyle::Division => 2.92,
-                    _ => 0.62,
-                },
-        );
+        let origin = point(m.left, y + self.inset);
         let _ = self.title.paint(
             origin,
             self.line,
-            TextAlign::Center,
-            Some(Bounds::new(origin, size(m.width, self.line))),
-            window,
-            cx,
-        );
-        if !full && !division {
-            return;
-        }
-        let mid = if division {
-            y + rem * 1.68
-        } else {
-            y + self.height - rem * 1.94
-        };
-        for start in [-3.7, 1.0] {
-            window.paint_quad(fill(
-                Bounds::new(point(x + rem * start, mid), size(rem * 2.7, px(1.))),
-                cx.theme().primary.opacity(0.3),
-            ));
-        }
-        let _ = self.ornament.paint(
-            point(x - self.ornament.width * 0.5, mid - rem * 0.56),
-            rem * 1.12,
             TextAlign::Left,
-            None,
+            Some(Bounds::new(origin, size(m.width, self.line))),
             window,
             cx,
         );
@@ -475,7 +397,7 @@ impl Frame {
         let single = placement == Placement::Single;
         let rem = w.rem_size();
         let font_size = rem * (page.prefs.font_size as f32 / 16.);
-        let width = (font_size * 33.8)
+        let width = (font_size * super::COLUMN_EM)
             .min(
                 bounds.size.width
                     - rem
@@ -496,7 +418,7 @@ impl Frame {
             fg: cx.theme().foreground,
             marker: theme::marker(cx),
         };
-        let heading = Heading::new(page, &m, bounds.size.height / rem, !single, w, cx);
+        let heading = Heading::new(page, &m, bounds.size.height / rem, !single, w);
         let mut blocks = VecDeque::new();
         let scroll = page.scroll;
         let head = page.selected.head;
@@ -511,7 +433,7 @@ impl Frame {
         }
         if scroll.seek {
             let y = first.position(&page.doc, anchor, &m).y;
-            let progress = if page.caption.is_empty() && page.title.is_empty() {
+            let progress = if page.title.is_empty() {
                 // Comparisons align the changed passage on both sides, even
                 // if the paragraph is far down the page in only one version.
                 0.35

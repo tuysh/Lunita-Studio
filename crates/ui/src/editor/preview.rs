@@ -50,7 +50,6 @@ impl Render for Preview {
             doc: self.body.clone(),
             selected: Selection::caret(0),
             marked: None,
-            caption: String::new(),
             title: String::new(),
             prefs: self.prefs.clone(),
             scroll: self.scroll,
