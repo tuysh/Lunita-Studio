@@ -10,6 +10,8 @@ pub use document::{
 };
 pub use draft::{Draft, Selection, Splice};
 
+mod progress;
+pub use progress::{Day, Progress};
 mod atlas;
 pub use atlas::{Category, Profile};
 mod vocabulary;

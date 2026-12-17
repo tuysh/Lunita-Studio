@@ -20,3 +20,6 @@ mod review;
 pub use review::{ReviewScope, ReviewSection};
 mod proofreading;
 pub use proofreading::{Finding, Issue, Proofreader};
+
+mod sprint;
+pub use sprint::{Phase, Sprint, SprintReport};

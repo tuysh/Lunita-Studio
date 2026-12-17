@@ -16,6 +16,7 @@ lunita-storage = { path = "crates/storage" }
 lunita-ui = { path = "crates/ui" }
 lunita-proofreading = { path = "crates/proofreading" }
 gpui-kit = "=1.0.0"
+jiff = { version="0.2.46", default-features=false, features=["std"] }
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

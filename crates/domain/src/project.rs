@@ -175,6 +175,7 @@ pub struct Project {
     manuscript_words: usize,
     vocabulary: crate::Vocabulary,
     pub(crate) atlas: crate::atlas::Atlas,
+    progress: crate::Progress,
 }
 
 const MAX_DEPTH: usize = 64;
@@ -250,9 +251,16 @@ impl Project {
             manuscript_words: 0,
             vocabulary: crate::Vocabulary::default(),
             atlas: crate::atlas::Atlas::default(),
+            progress: crate::Progress::default(),
         };
         project.recount();
         Ok(project)
+    }
+    pub fn progress(&self) -> &crate::Progress {
+        &self.progress
+    }
+    pub fn progress_mut(&mut self) -> &mut crate::Progress {
+        &mut self.progress
     }
     pub fn vocabulary(&self) -> &crate::Vocabulary {
         &self.vocabulary

@@ -71,6 +71,8 @@ pub(crate) fn initial(
         removed: vec![],
         recovered_trash: None,
         vocabulary: None,
+        days: p.progress().days().collect(),
+        daily_goal: (p.progress().goal() != 0).then(|| p.progress().goal()),
         profiles: p
             .profiles()
             .map(|(id, profile)| (id, Some(profile.clone())))

@@ -169,6 +169,9 @@ pub struct WriteBatch {
     pub vocabulary: Option<lunita_domain::Vocabulary>,
     /// Only changed research profiles. None detaches the profile, keeping the document.
     pub profiles: Vec<(Id, Option<lunita_domain::Profile>)>,
+    /// Absolute values make retries and save-as independent of the last commit.
+    pub daily_goal: Option<u32>,
+    pub days: Vec<(lunita_domain::Day, i64)>,
     pub captures: Vec<Capture>,
 }
 

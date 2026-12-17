@@ -1,4 +1,5 @@
 mod atlas;
+mod progress;
 use super::{disk, output, wire};
 use lunita_application::{
     Edition, Failure, Header, Hit, Opened, Repository, Result, Snapshot, WriteBatch,
@@ -197,6 +198,7 @@ pub(crate) fn open(path: &Path, archive: PathBuf) -> Result<Opened> {
         }
     }
     atlas::load(&db, &mut project)?;
+    progress::load(&db, project.progress_mut())?;
     let body = read_body(&db, active)?;
     // The covering index by_item lets SQLite count without reading version bodies.
     let snapshot_counts = db
@@ -387,6 +389,7 @@ fn write(db: &mut Connection, batch: &WriteBatch) -> Result<()> {
         write_node(&tx, node)?;
     }
     atlas::save(&tx, &batch.profiles)?;
+    progress::save(&tx, batch)?;
     if let Some(id) = batch.recovered_trash {
         // A recovered document may itself have been discarded and purged
         // before autosave. In that case its versions must follow it, too.

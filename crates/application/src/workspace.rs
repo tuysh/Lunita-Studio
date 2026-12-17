@@ -50,6 +50,9 @@ pub struct Workspace {
     scene_numbers: OnceCell<BTreeMap<Id, usize>>,
     ignored: Vocabulary,
     dismissed: BTreeMap<Id, Arc<Vec<crate::Issue>>>,
+    daily_goal_revision: u64,
+    day_revisions: BTreeMap<lunita_domain::Day, u64>,
+    session_net: i64,
     profiles: BTreeMap<Id, u64>,
     vocabulary_revision: u64,
     spelling_revision: u64,
@@ -89,6 +92,9 @@ impl Workspace {
             scene_numbers: OnceCell::new(),
             ignored: Vocabulary::default(),
             dismissed: BTreeMap::new(),
+            daily_goal_revision: 0,
+            day_revisions: BTreeMap::new(),
+            session_net: 0,
             profiles: BTreeMap::new(),
             vocabulary_revision: 0,
             spelling_revision: 0,
@@ -348,8 +354,28 @@ impl Workspace {
         }
         Ok(())
     }
+    pub fn daily_goal(&mut self, words: u32) {
+        if self.project.progress().goal() != words {
+            self.project.progress_mut().set_goal(words);
+            self.touch(&[]);
+            self.daily_goal_revision = self.revision;
+        }
+    }
+    /// Independent of midnight and of moves into or out of the manuscript.
+    pub fn session_net(&self) -> i64 {
+        self.session_net
+    }
+
     /// Selection-only changes never schedule a write or a full recount.
     pub fn edit(&mut self, id: Id, f: impl FnOnce(&mut Draft)) -> bool {
+        self.edit_on(id, || jiff::Zoned::now().date(), f)
+    }
+    pub fn edit_on(
+        &mut self,
+        id: Id,
+        day: impl FnOnce() -> lunita_domain::Day,
+        f: impl FnOnce(&mut Draft),
+    ) -> bool {
         if self.project.in_trash(id) {
             return false;
         }
@@ -373,7 +399,8 @@ impl Workspace {
                 }
             }
         }
-        if draft.body().words() != words {
+        let new_words = draft.body().words();
+        if new_words != words {
             self.sections.take();
         }
         self.project
@@ -381,6 +408,13 @@ impl Workspace {
             .expect("only project members are cached");
         self.touch(&[id]);
         self.bodies.insert(id, self.revision);
+        if new_words != words && self.project.root(id) == Some(Id::MANUSCRIPT) {
+            let delta = (new_words as i64).saturating_sub(words as i64);
+            let today = day();
+            self.session_net = self.session_net.saturating_add(delta);
+            self.project.progress_mut().record(today, delta);
+            self.day_revisions.insert(today, self.revision);
+        }
         true
     }
     pub fn metadata(&mut self, id: Id, f: impl FnOnce(&mut Details)) -> Result<()> {
@@ -618,6 +652,13 @@ impl Workspace {
     pub fn pending(&self) -> WriteBatch {
         WriteBatch {
             header: Header::new(&self.project, self.selected),
+            daily_goal: (self.daily_goal_revision > self.durable)
+                .then(|| self.project.progress().goal()),
+            days: self
+                .day_revisions
+                .keys()
+                .map(|&day| (day, self.project.progress().net(day)))
+                .collect(),
             profiles: self
                 .profiles
                 .keys()
@@ -661,6 +702,7 @@ impl Workspace {
         self.durable = revision;
         self.dirty.retain(|_, rev| *rev > revision);
         self.profiles.retain(|_, rev| *rev > revision);
+        self.day_revisions.retain(|_, rev| *rev > revision);
         self.bodies.retain(|_, rev| *rev > revision);
         self.removed.retain(|_, rev| *rev > revision);
         if self.recovered_trash.is_some_and(|(rev, _)| rev <= revision) {
