@@ -1,0 +1,3 @@
+# Keep the original machine-readable RLA-ES data byte-identical to upstream.
+crates/proofreading/assets/es.dic -text -diff linguist-vendored
+crates/proofreading/assets/es.aff -text -diff linguist-vendored

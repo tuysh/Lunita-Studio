@@ -12,6 +12,7 @@ workspace = true
 [dependencies]
 lunita-application.workspace = true
 lunita-storage.workspace = true
+lunita-proofreading.workspace = true
 lunita-ui.workspace = true
 gpui-kit.workspace = true
 

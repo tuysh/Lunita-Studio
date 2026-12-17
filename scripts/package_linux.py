@@ -61,6 +61,14 @@ def notices(meta, path):
     for font in ("inter", "source-serif"):
         texts[(ART / font / "OFL.txt").read_text().strip()] = [font]
     texts[(ART / "LICENSE-LUCIDE").read_text().strip()] = ["Lucide"]
+    spanish = ROOT / "crates/proofreading/assets"
+    inventory.append("RLA-ES 2.9 · es.aff y es.dic · MPL-2.0 (opción MPL-1.1 o posterior)\n"
+                     "Santiago Bosio y colaboradores\n"
+                     "https://github.com/sbosio/rla-es/tree/v2.9\n"
+                     "https://github.com/sbosio/rla-es/releases/download/v2.9/es.oxt\n"
+                     "Los identificadores internos de siete afijos se adaptan en memoria.\n"
+                     "La licencia MPL 2.0 figura también con Spellbook.\n"
+                     + (spanish / "README.txt").read_text(encoding="utf-8").strip())
     with path.open("w", encoding="utf-8") as doc:
         print("Lunita Studio · Componentes externos", file=doc)
         print("Las fuentes de cada dependencia están en la versión enlazada en crates.io.", file=doc)

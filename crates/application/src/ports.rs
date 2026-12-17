@@ -184,6 +184,16 @@ pub struct Hit {
     pub highlight: Option<std::ops::Range<usize>>,
 }
 
+/// Offline language adapter. Only the conservative, bounded automatic
+/// replacements are consulted on the typing path. Other methods run off UI.
+pub trait Speller: Send + Sync + 'static {
+    fn accepts(&self, word: &str) -> bool;
+    fn suggestions(&self, word: &str) -> Vec<String>;
+    fn automatic(&self, word: &str) -> Option<String>;
+}
+
+pub type SharedSpeller = Arc<dyn Speller>;
+
 /// A single open project. Implementations run on a dedicated serial worker.
 pub trait Repository: Send + 'static {
     fn load(&self, id: Id) -> Result<Document>;
