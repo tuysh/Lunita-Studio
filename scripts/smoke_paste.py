@@ -10,7 +10,7 @@ import subprocess as sp
 import tempfile
 import time
 
-from measure_linux import Display, INK, fixture, locate, manuscript, percentiles, verify
+from measure_linux import Display, INK, fixture, locate, manuscript, percentiles, verify, window_process
 
 
 @contextmanager
@@ -34,7 +34,7 @@ def editor(display, binary, path, reopening=False):
             display.key("Home")
             display.wait((400, 271, 160, 39), has_text)
         time.sleep(.4)
-        yield
+        yield window_process(display, app)
         display.key("q")
         if app.wait(timeout=15):
             raise RuntimeError("Lunita did not exit cleanly")

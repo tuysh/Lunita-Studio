@@ -48,7 +48,7 @@ def show(path):
 
     print(f"## {path.name}\n")
     resources, pastes, timings, home, warm, planning = [], [], [], [], [], []
-    saving = []
+    saving, reviews = [], []
     for case, trials in groups.items():
         value = reduce(trials)
         if case == "home":
@@ -56,6 +56,11 @@ def show(path):
                          value("home.pss"), value("transitions.0.editor.rss"),
                          value("transitions.4.editor.rss"), value("transitions.4.home.rss"),
                          value("idle_percent_one_core") if "idle_percent_one_core" in trials[0] else "—"])
+            continue
+        if case.startswith("review-"):
+            reviews.append([case, len(trials), value("words"), value("first_suggestion_ms"),
+                            value("cpu_ms"), value("before.rss"), value("after.rss"),
+                            value("after.peak")])
             continue
         resources.append([
             case, len(trials), value("first_text_ms"), value("settled.rss"), value("settled.pss"),
@@ -85,6 +90,8 @@ def show(path):
                             value("after_roundtrips.0.rss") if switches else "—",
                             value("after_roundtrips.1.rss") if switches else "—",
                             value("typing_percent_one_core") if "typing_percent_one_core" in trials[0] else "—"])
+    table(["Caso", "Procesos", "Palabras", "Sugerencia (ms)", "CPU (ms)", "RSS inicial (MiB)",
+           "RSS sugerencia (MiB)", "Pico (MiB)"], reviews)
     table(["Caso", "Procesos", "Primer texto (ms)", "RSS (MiB)", "PSS (MiB)", "CPU en reposo (%)"], resources)
     table(["Caso", "Visible (ms)", "Verificado (ms)", "Δ pico antes de guardar (MiB)",
            "Δ RSS al guardar (MiB)", "Pico total (MiB)"], pastes)
