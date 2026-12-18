@@ -29,7 +29,8 @@ La segunda captura y la repetición con el ejecutable del [cambio 5609c0e](https
 
 - Se recorrieron las cuatro vistas con el ratón y el teclado. Se plegó el índice, se abrió el [Inspector](docs/img/inspector.png), se ocultó la barra desde Preferencias y se volvió a escribir.
 - Se verificaron el formato de un pasaje, el menú [Aa](docs/img/formato.png), un comentario anclado, la revisión con F3, la [comparación de instantáneas](docs/img/comparar.png) y la salida con Esc.
-- Se revisaron las ventanas de 1 440 × 928, la [bienvenida](docs/img/inicio.png), [Nueva historia](docs/img/nueva-historia.png) y [ocho proyectos recientes](docs/img/recientes.png). A 700 × 460 y 200 % de escala se comprobó el inicio del formulario en una sola columna, con desplazamiento vertical.
+- Se revisaron las ventanas de 1 440 × 928, la [bienvenida](docs/img/inicio.png), [Nueva historia](docs/img/nueva-historia.png) y [ocho proyectos recientes](docs/img/recientes.png). Con el AppImage a 700 × 460 y 200 % de escala se creó y guardó *La víspera de Inés*. Se recorrieron el índice, el Inspector, las cuatro vistas y Concentración. El formulario se desplaza en una sola columna. Los paneles se superponen a la página cuando el ancho disponible es insuficiente.
+- En el AppImage de prueba se seleccionó «Tres destellos» y se añadió un comentario desde la barra flotante. Tras visitar las cuatro vistas, dividir el editor y volver a abrir la historia, se comprobó que la cita y sus posiciones se conservaban en el proyecto y en la copia automática.
 - Se verificó minimizar, restaurar, maximizar y cerrar con cambios pendientes. La prueba de Wayland cubrió pegado, guardado y deshacer. Las capturas de referencia se tomaron en X11.
 
 ## Alcance pendiente

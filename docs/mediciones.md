@@ -177,7 +177,7 @@ xvfb-run -a -s '-screen 0 1440x900x24' python3 scripts/smoke_paste.py "$app"
 
 ## Qué mide cada prueba
 
-La prueba de integración ejecuta un proceso nuevo de Lunita por caso y repetición, con su propio proyecto y configuración temporales. Requiere Xvfb, xauth, xdotool, xclip, libX11, libXtst, Python 3.10 o superior y Vulkan. En Linux sin GPU, Mesa proporciona lavapipe.
+La prueba de integración ejecuta un proceso nuevo de Lunita por caso y repetición, con su propio proyecto y configuración temporales. Requiere Xvfb, xauth, xdotool, xclip, libX11, libXtst, Python 3.10 o superior y Vulkan. La prueba gráfica de paquetes y el caso `x11-transfer` necesitan también `python3-xlib`. En Linux sin GPU, Mesa proporciona lavapipe.
 
 Usa siempre una pantalla virtual privada. La prueba introduce pulsaciones y modifica su portapapeles.
 
@@ -398,12 +398,26 @@ El [registro de 321a8cb](performance/studio-321a8cb.jsonl) contiene 42 procesos 
 
 El caso `autosave` introduce 60 letras a cinco pulsaciones por segundo sobre una escena de 50 000 palabras. Antes de la pausa de medio segundo se lee el archivo en modo de solo lectura y se exige que el cuerpo contenga una revisión intermedia completa. A continuación se espera la persistencia exacta de las 60 letras. No hay guardado manual. Si alguna espera entre teclas alcanza 500 ms, el ensayo falla. La columna de tiempo final incluye la verificación de SQLite.
 
-## Pegado en Wayland
+## Integridad del pegado en 1.2.0
+
+En X11 se enviaron seis pulsaciones justo después de **Ctrl+V** y otras 36 después de cerrar y reabrir la historia. La [prueba de escritura tras pegar](../scripts/smoke_paste.py) comprobó las 42 letras, su posición en el texto y la integridad de SQLite en los tres casos. Se usaron 500 000 y 2 000 000 de palabras en párrafos de doce y 2 000 000 en un único párrafo.
+
+El [ensayo de transferencia incremental](../scripts/slow_clipboard.py) añadió una demora de 48 ms antes del segundo bloque. Una letra escrita durante la espera quedó después del texto pegado. Al cortar el envío tras el primer bloque, el editor conservó la selección. Se verificaron el texto guardado y la recuperación del original con **Ctrl+Z** en ambos casos.
+
+```sh
+app=dist/v1.2.0/Lunita-Studio-1.2.0-x86_64.AppImage
+export APPIMAGE_EXTRACT_AND_RUN=1 LUNITA_PRIVATE_XVFB=1
+xvfb-run -a -s '-screen 0 1440x900x24' python3 scripts/smoke_paste.py "$app"
+xvfb-run -a -s '-screen 0 1440x900x24' python3 scripts/measure_linux.py "$app" \
+  --runs 2 --idle 0 --cases x11-transfer
+```
+
+### Pegado en Wayland
 
 La prueba de Wayland utiliza un compositor Cage con salida virtual, `wtype` y `wl-clipboard`. Cada ejecución crea un directorio de usuario, una configuración y un socket de Wayland temporales. Se retira `DISPLAY` del proceso de Lunita para exigir el protocolo Wayland nativo. Hace falta un controlador Vulkan funcional.
 
 ```sh
-python3 scripts/smoke_wayland.py dist/v1.0.0/Lunita-Studio-1.0.0-x86_64.AppImage
+python3 scripts/smoke_wayland.py dist/v1.2.0/Lunita-Studio-1.2.0-x86_64.AppImage
 ```
 
 Se probó en Debian 13 con wlroots 0.18 y Mesa lavapipe. El AppImage abrió la historia de ejemplo y recibió desde el portapapeles externo un fragmento con 50 000 palabras, tildes, eñes, emojis compuestos y saltos de línea. Se compararon los 500 000 bytes UTF-8 del fragmento y el texto previo tras el autoguardado. Después de deshacer se cerró el editor antes de la siguiente pausa de autoguardado. El archivo resultante coincidió con el original en todo el cuerpo de la escena. El objetivo aquí es la integridad de los datos. Las cifras de latencia y memoria de las tablas proceden de X11.
