@@ -193,15 +193,20 @@ def has_text(pixels):
 
 
 def verify(path, expected, item=4):
-    deadline = NOW()+7
-    db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    # The writer may hold an exclusive lock during fsync. SQLite's default
+    # five-second busy timeout would abort before our seven-second deadline.
+    timeout = 7
+    deadline = NOW() + timeout
+    db = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=timeout)
     try:
-        while NOW()<deadline:
+        while True:
             row = db.execute("SELECT text FROM bodies WHERE id=?", (item,)).fetchone()
             if row and row[0] == expected:
                 return
+            if NOW() >= deadline:
+                actual = f"{len(row[0])} chars" if row else "no row"
+                raise AssertionError(f"Persistence mismatch. Expected {len(expected)} chars, got {actual}")
             time.sleep(.01)
-        raise AssertionError(f"Persistence mismatch. Expected {len(expected)} chars, got {len(row[0])}")
     finally:
         db.close()
 
