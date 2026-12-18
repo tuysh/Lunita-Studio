@@ -182,7 +182,7 @@ impl Fragment {
                 .unwrap_or_default()
         };
         let height = if range.is_empty() && next.is_some() {
-            m.line * 0.58
+            m.line * 0.7
         } else {
             shaped.size(m.line).height
         };
@@ -786,6 +786,42 @@ impl Frame {
             .find(|b| b.contains(at))
             .map(|b| b.position(doc, at, &self.metrics))
     }
+    /// Look for a nearby blank paragraph using only the blocks already on
+    /// screen. Prefer the one above the excerpt when distances are equal.
+    pub(super) fn selection_gap(
+        &self,
+        top: Pixels,
+        bottom: Pixels,
+        height: Pixels,
+    ) -> Option<Pixels> {
+        let m = &self.metrics;
+        let extra = (m.line - m.font_size).max(Pixels::ZERO);
+        let mut best = None;
+        let mut limit = m.line * 1.6;
+        for block in &self.blocks {
+            if !block.range.is_empty() || block.height + extra < height {
+                continue;
+            }
+            let distance = if block.end() <= top + px(0.5) {
+                top - block.end()
+            } else if block.y >= bottom - px(0.5) {
+                block.y - bottom
+            } else {
+                continue;
+            };
+            let y = block.y + (block.height - height) * 0.5;
+            if distance < limit
+                && y > self.bounds.top()
+                && y + height < self.bounds.bottom()
+                && (y + height <= top || y >= bottom)
+            {
+                limit = distance;
+                best = Some(y);
+            }
+        }
+        best
+    }
+
     pub fn line_height(&self) -> Pixels {
         self.metrics.line
     }

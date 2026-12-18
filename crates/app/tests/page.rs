@@ -123,3 +123,31 @@ fn view_bar_switches_modes_and_leaves_the_page_clear_in_focus_mode(cx: &mut Test
     let saved = story.library.preferences().unwrap();
     assert!(!saved.view_bar && !saved.binder);
 }
+
+#[gpui_kit::test]
+fn escape_hides_formatting_without_losing_the_selected_passage(cx: &mut TestAppContext) {
+    let story = Manuscript::open(cx, "Lejos de casa.", 1.);
+    story.act(cx, |w, cx| {
+        w.press("ctrl-home", cx);
+        for _ in 0..5 {
+            w.press("shift-right", cx);
+        }
+    });
+    story.act(cx, |w, cx| {
+        assert!(w.find("selection-tools").visible());
+        w.press("escape", cx);
+    });
+    story.act(cx, |w, cx| {
+        assert!(w.try_find("selection-tools").is_none());
+        assert!(
+            w.find("selection-stats")
+                .label()
+                .unwrap()
+                .contains("5 caracteres")
+        );
+        w.input("Cerca", cx);
+        w.press("shift-left", cx);
+    });
+    story.act(cx, |w, _| assert!(w.find("selection-tools").visible()));
+    story.check_saved(cx, "Cerca de casa.");
+}

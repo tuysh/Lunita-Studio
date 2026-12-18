@@ -646,7 +646,10 @@ impl Render for Studio {
                     s.trash_back(w, cx);
                 } else if s.plan.mode == Mode::Atlas {
                     s.mode(Mode::Write, w, cx);
-                } else {
+                } else if !s
+                    .editor
+                    .update(cx, |editor, cx| editor.dismiss_tools(w, cx))
+                {
                     cx.propagate();
                 }
             }))

@@ -52,6 +52,7 @@ pub(super) fn prepaint(
     if page.read_only
         || page.selected.is_empty()
         || e.selecting
+        || e.tools_dismissed
         || page.marked.is_some()
         || !e.focus.is_focused(w)
     {
@@ -78,7 +79,8 @@ pub(super) fn prepaint(
         .rounded_lg()
         .shadow_md()
         .bg(paper)
-        .p_1()
+        .px_1()
+        .py_0p5()
         .on_mouse_down(MouseButton::Left, |_, w, cx| {
             w.prevent_default();
             cx.stop_propagation();
@@ -95,7 +97,7 @@ pub(super) fn prepaint(
             Button::new(gpui_kit::SharedString::from(format!("selection-{symbol}")))
                 .custom(color)
                 .tab_stop(false)
-                .size(rems(1.88))
+                .size(rems(1.77))
                 .p_0()
                 .aria_selected(active)
                 .accessibility_label(title)
@@ -113,7 +115,7 @@ pub(super) fn prepaint(
             Button::new("comment-selection")
                 .custom(base)
                 .tab_stop(false)
-                .size(rems(1.88))
+                .size(rems(1.77))
                 .p_0()
                 .accessibility_label("Comentar selección")
                 .tooltip("Comentar selección")
@@ -122,11 +124,11 @@ pub(super) fn prepaint(
         )
         .into_any_element();
     let size = row.layout_as_root(AvailableSpace::min_size(), w, cx);
-    row.prepaint_at(
-        position(frame.bounds, first, last, size, w.rem_size() * 0.38)?,
-        w,
-        cx,
-    );
+    let mut anchor = position(frame.bounds, first, last, size, w.rem_size() * 0.38)?;
+    if let Some(y) = frame.selection_gap(first.top(), last.bottom(), size.height) {
+        anchor.y = y;
+    }
+    row.prepaint_at(anchor, w, cx);
     Some(row)
 }
 

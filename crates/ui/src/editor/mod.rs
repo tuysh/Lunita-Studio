@@ -75,6 +75,7 @@ pub(crate) struct Editor {
     bookmarks: BTreeMap<Id, (Scroll, Option<Selection>)>,
     marked: Option<Range<usize>>,
     selecting: bool,
+    tools_dismissed: bool,
     thumb_grab: Option<Pixels>,
     desired_x: Option<Pixels>,
     title: String,
@@ -115,6 +116,7 @@ impl Editor {
             locked: false,
             marked: None,
             selecting: false,
+            tools_dismissed: false,
             thumb_grab: None,
             desired_x: None,
             title: String::new(),
@@ -140,6 +142,7 @@ impl Editor {
     }
 
     pub fn show(&mut self, id: Id, cx: &mut Context<Self>) {
+        self.tools_dismissed = false;
         self.typed_end = None;
         self.recent_fix = None;
         if self.id != id {
@@ -272,7 +275,21 @@ impl Editor {
         cx.notify();
     }
 
+    pub(crate) fn dismiss_tools(&mut self, window: &Window, cx: &mut Context<Self>) -> bool {
+        if self.tools_dismissed
+            || self.position().is_empty()
+            || self.read_only(cx)
+            || !self.focus.is_focused(window)
+        {
+            return false;
+        }
+        self.tools_dismissed = true;
+        cx.notify();
+        true
+    }
+
     pub fn select(&mut self, s: Selection, window: &mut Window, cx: &mut Context<Self>) {
+        self.tools_dismissed = false;
         self.marked = None;
         self.recent_fix = None;
         self.typed_end = None;
