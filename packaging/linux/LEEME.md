@@ -17,15 +17,17 @@ Hace falta una sesión X11 o Wayland y un controlador gráfico compatible. Lunit
 ## Primera sesión
 
 - Para empezar, elige **Nueva historia**, **Abrir historia** o el ejemplo editable *La última marea* (Ctrl+E). También puedes abrir una historia desde la terminal con `lunita-studio "Mi historia.lun"`.
-- En **Vista** puedes elegir una escena, escritura continua (F5), editor dividido (Ctrl+Alt+D) o concentración (F11). Pulsa **Esc** para salir de concentración. F9 abre las instantáneas de la escena.
+- Usa la barra vertical para cambiar entre **Escribir**, **Fichas**, **Esquema** y **Atlas** (Ctrl+1 a Ctrl+4). Puedes ocultarla en **Preferencias → Barra de vistas**. Las flechas del índice o Ctrl+Mayús+B pliegan el árbol del proyecto.
+- En el menú superior **Escribir** puedes elegir una escena, escritura continua (F5), editor dividido (Ctrl+Mayús+D) o concentración (F11). El menú lleva el nombre de la vista actual. Pulsa **Esc** para salir de concentración. F7 muestra el Inspector y F9 abre las instantáneas de la escena.
+- Al seleccionar unas palabras puedes darles formato o comentar el pasaje. Esc oculta las herramientas sin soltar la selección. **Aa** permite ajustar la tipografía, el tamaño y el espaciado.
 - Pulsa **Ctrl+4** para ver el Atlas de personajes, lugares y tramas. El mapa de escenas permite editar los vínculos. **Ctrl+5** abre el progreso diario, el historial y el temporizador.
 - **Ctrl+P** busca títulos y carpetas en la historia. **Ctrl+Mayús+P** busca comandos, por ejemplo *diccionario* o *temporizador*.
 - Selecciona una frase y pulsa **Ctrl+Alt+M** para comentarla. Guarda con **Ctrl+Intro**. En **Ctrl+Mayús+M** puedes buscar comentarios, abrir sus pasajes y resolverlos. Para mantener su posición, edita los documentos anotados con Lunita 1.2.0 o posterior.
-- **Revisar** o **F3** abre Ortografía. Usa **Esta escena** para cambiar a **Todo el manuscrito**. Con las flechas arriba y abajo eliges una sugerencia y con **Intro** la aplicas. **Mayús+F3** vuelve al aviso anterior. **Esc** cierra el panel.
+- Abre **Aa → Revisar** o pulsa **F3** para revisar la ortografía. Usa **Esta escena** para cambiar a **Todo el manuscrito**. Con las flechas arriba y abajo eliges una sugerencia y con **Intro** la aplicas. **Mayús+F3** vuelve al aviso anterior. **Esc** cierra el panel.
 - Haz clic derecho en una palabra subrayada o pulsa **Mayús+F10**. Puedes corregirla, omitir una aparición o guardarla en el diccionario de esta historia. **Conservar repetición** permite mantener un énfasis intencionado durante la revisión.
 - En **Preferencias** puedes activar **Autocorregir al escribir**. Al pulsar espacio o Intro, Lunita corrige erratas frecuentes y ofrece **Deshacer** con **Ctrl+Z**. El texto pegado se conserva. La ortografía en español funciona sin conexión mediante Spellbook y RLA-ES. Las sugerencias requieren tu criterio, especialmente en palabras válidas con distintos sentidos.
 - **Papelera** conserva los elementos hasta que los restaures o elimines. Puedes leer y copiar el texto de una escena antes de restaurarla. **Vaciar papelera…** pide confirmación e incluye las instantáneas. Si escribiste en la propia carpeta con una versión anterior, elige **Recuperar en Investigación**.
-- **Preferencias** reúne el tema oscuro, la escala y la reducción de movimiento. Pulsa **F1** para ver y personalizar atajos, por ejemplo si el escritorio ya usa Ctrl+Alt+D.
+- **Preferencias** reúne el tema oscuro, la escala y la reducción de movimiento. Pulsa **F1** para consultar o cambiar atajos.
 - El logotipo de la luna o **Ctrl+Mayús+W** te devuelven a Inicio. Usa la **X de la ventana** o **Ctrl+Q** para salir. Lunita espera a guardar los cambios pendientes. Si el guardado falla, reinténtalo o elige **Guardar una copia** en otra ubicación.
 
 **Importar manuscrito** crea un proyecto nuevo a partir de DOCX, texto UTF-8, RTF, OpenWriting o Scrivener. Para Word se convierten el texto, los títulos y los estilos básicos. Los comentarios y el diseño de página se quedan en el original. Para Scrivener, elige el archivo `.scrivx` de la carpeta completa y guarda el `.lun` fuera de ella. Esta conversión es parcial y experimental. Revisa el resultado y conserva los originales con sus adjuntos.
@@ -38,4 +40,4 @@ Hace falta una sesión X11 o Wayland y un controlador gráfico compatible. Lunit
 
 Lunita guarda preferencias y accesos recientes en `$XDG_CONFIG_HOME/lunita-studio` y el ejemplo editable en `$XDG_DATA_HOME/lunita-studio`. Si las variables no están definidas se usan `~/.config` y `~/.local/share`. Tus historias se guardan en la carpeta que elijas.
 
-[Guía con capturas](https://github.com/tuysh/Lunita-Studio/blob/main/docs/guia.md) · [Repositorio](https://github.com/tuysh/Lunita-Studio)
+[Guía con capturas](https://github.com/tuysh/Lunita-Studio/blob/v1.2.0/docs/guia.md) · [Repositorio](https://github.com/tuysh/Lunita-Studio)

@@ -4,13 +4,23 @@ Abre **La última marea** desde Inicio o pulsa **Ctrl+E**. Si ya tienes proyecto
 
 [Traer mi historia de Scrivener](#si-vienes-de-scrivener) · [Revisar en español](#ortografía-y-autocorrección) · [Comentar](#comenta-un-fragmento) · [Exportar](#comparte-tu-manuscrito) · [Recuperar una copia](#recupera-una-historia-completa)
 
+## Encuentra tu espacio de escritura
+
+En la barra vertical izquierda puedes pasar de **Escribir** a **Fichas**, **Esquema** y **Atlas**. El cambio conserva la escena activa. Si prefieres trabajar sin esa barra, abre el engranaje de abajo y desmarca **Barra de vistas**. El engranaje pasa a la parte superior. El menú con el nombre de la vista y **Ctrl+1** a **Ctrl+4** siguen disponibles.
+
+La doble flecha junto al título de la historia o **Ctrl+Mayús+B** oculta el índice. **F7** muestra la sinopsis, las notas y la meta en el [Inspector](img/inspector.png). Si la ventana es muy estrecha, abre el panel que necesites y vuelve al manuscrito al terminar. Al actualizar, Lunita respeta la disposición y la tipografía que habías guardado.
+
+Selecciona unas palabras para ver las acciones de **negrita**, *cursiva*, subrayado y comentario. Pulsa **Esc** para seguir leyendo sin perder la selección. El menú **Aa** también permite tachar y resaltar texto, ajustar la letra y el interlineado o abrir la revisión ortográfica.
+
+![Formato, tamaño de letra, espaciado y revisión en el menú Aa](img/formato.png)
+
 ## Si vienes de Scrivener
 
 Puedes empezar con el ejemplo para probar los atajos y luego traer tu historia. Las funciones que más usarás están en estos lugares.
 
 | En Scrivener | En Lunita |
 | --- | --- |
-| Binder | **Proyecto**. Pulsa **F6** para pasar al árbol. |
+| Binder | Pulsa **F6** para pasar al árbol del proyecto o **Ctrl+Mayús+B** para mostrarlo. |
 | Draft y Research | **Manuscrito** e **Investigación**. Solo compilas el material elegido del manuscrito. |
 | Corkboard y Outliner | [**Fichas** y **Esquema**](#cambia-el-orden-de-dos-escenas) con **Ctrl+2** y **Ctrl+3**. Vuelve a escribir con **Ctrl+1**. |
 | Scrivenings | [**Escritura continua**](#lee-una-transición-y-escribe-sin-distracciones) con **F5**. |
@@ -37,7 +47,7 @@ La conversión es **parcial y experimental**. Conserva el original para consulta
 
 ## Cambia el orden de dos escenas
 
-1. Busca *El faro dormido* en el panel **Proyecto**. A la derecha, haz clic en **Sinopsis** o **Notas** para escribir en el **Inspector**. Si está oculto, pulsa F7.
+1. Busca *El faro dormido* en el árbol del proyecto. A la derecha, haz clic en **Sinopsis** o **Notas** para escribir en el **Inspector**. Si está oculto, pulsa F7.
 2. Pulsa **Ctrl+2** para abrir **Fichas**. Los encabezados separan las partes del libro. Lee la sinopsis de *La casa azul* y arrástrala a otra posición. También puedes seleccionar una escena y pulsar Ctrl+Mayús+↑ o Ctrl+Mayús+↓.
 3. Pulsa **Ctrl+3** para ver el resultado en el **Esquema**. Allí puedes comparar las palabras y las metas de varias escenas. Al volver con **Ctrl+1** encontrarás la escena que hayas elegido.
 4. Para deshacer el movimiento en el árbol, pulsa F6 y luego Ctrl+Z. Cuando el cursor está en el texto, Ctrl+Z deshace una edición de esa escena.
@@ -46,15 +56,15 @@ La conversión es **parcial y experimental**. Conserva el original para consulta
 
 ## Comprueba el peso de una parte
 
-En **Esquema**, pulsa la flecha de *Parte I · La isla*. Aunque pliegues la carpeta, seguirás viendo las **583 palabras** que suman sus cinco escenas en el ejemplo original. Las flechas izquierda y derecha del teclado pliegan y despliegan una carpeta seleccionada. El botón de doble flecha de la cabecera lo hace con todas. El árbol de Proyecto conserva su propia disposición.
+En **Esquema**, pulsa la flecha de *Parte I · La isla*. Aunque pliegues la carpeta, seguirás viendo las **583 palabras** que suman sus cinco escenas en el ejemplo original. Las flechas izquierda y derecha del teclado pliegan y despliegan una carpeta seleccionada. El botón de doble flecha de la cabecera lo hace con todas. El árbol del proyecto conserva su propia disposición.
 
 La columna **Palabras** incluye el texto de la carpeta y de sus descendientes. En **Meta**, un guion largo indica que falta un objetivo. **Suma** indica que el objetivo viene de las metas interiores. **Parcial** aparece si quedan escenas o texto de carpeta sin cubrir.
 
-Selecciona *Parte I · La isla*. Solo *El faro dormido* tiene una meta, de 450 palabras. Verás **583** en el total de la parte y **246 de 450 palabras** en el Inspector. La barra mide el avance de esa escena. Si quieres una meta para toda la parte, pulsa el lápiz y escribe la cantidad. Ese valor sustituye la suma. Ponlo a cero para volver a sumar las metas interiores. La meta del manuscrito se define por separado al pie del árbol.
+Selecciona *Parte I · La isla*. Solo *El faro dormido* tiene una meta, de 450 palabras. Verás **583** en el total de la parte y **246 de 450 palabras** en el Inspector. La barra mide el avance de esa escena. Si quieres una meta para toda la parte, pulsa el lápiz y escribe la cantidad. Ese valor sustituye la suma. Ponlo a cero para volver a sumar las metas interiores. La meta de todo el libro se define en el menú del proyecto, en **Meta del manuscrito**. Cuando está definida puedes cambiarla al pie del árbol.
 
 ![Esquema con sinopsis, palabras y metas por parte](img/esquema.png)
 
-Al desplegar más carpetas, el faro deja sitio a las filas del árbol. Vuelve a aparecer si hay espacio. Guarda fichas de personajes, ideas y referencias en **Investigación**.
+El índice aprovecha el espacio disponible para mostrar más escenas. Puedes plegar las partes que ya terminaste y guardar fichas de personajes, ideas y referencias en **Investigación**.
 
 ## Relaciona personajes, lugares y tramas
 
@@ -93,21 +103,21 @@ Si una versión anterior te dejó escribir en la propia carpeta **Papelera**, ve
 
 ## Lee una transición y escribe sin distracciones
 
-El menú **Vista** de la barra superior reúne las opciones de lectura y los paneles. En ventanas estrechas se identifica con el icono de una ventana dividida. La barra junto al texto permite navegar, dar formato y abrir **Revisar**.
+El menú superior muestra el nombre de la vista actual. Al abrir el ejemplo se llama **Escribir**. Allí puedes cambiar de vista, elegir cómo leer el manuscrito y pasar de una escena a otra.
 
-![Menú Vista con escritura continua, editor dividido, concentración y paneles](img/vista.png)
+![Menú Escribir con escritura continua, editor dividido y concentración](img/vista.png)
 
-Abre *El faro dormido* y pulsa **F5**. Desplázate hasta *La casa azul* para leer la transición. La estrella señala el cambio de escena. Al hacer clic en el texto de la siguiente, el Inspector pasa a mostrar sus notas. Cada escena conserva su propio historial.
+Abre *El faro dormido* y pulsa **F5**. Desplázate hasta *La casa azul* para leer la transición. Una línea y el título de la siguiente escena señalan la transición. Al hacer clic en el texto de la siguiente, el Inspector pasa a mostrar sus notas. Cada escena conserva su propio historial.
 
 ![Dos escenas consecutivas separadas por una estrella](img/continuo.png)
 
-Pulsa **F11** para ocultar los paneles y la barra de formato. Al escribir se desvanecen los controles sin mover el texto. Mueve el puntero o pulsa **Tab** para volver a verlos. Con **Salir · F11**, **Esc** o **F11** vuelves a la disposición anterior. Si prefieres mantener la línea de escritura cerca del centro, abre **Preferencias** y activa **Máquina de escribir**. En ese menú también puedes activar **Tema oscuro**, reducir el movimiento y ampliar la interfaz hasta el 200 %.
+Pulsa **F11** para ocultar los paneles y la barra de vistas. Al escribir se desvanecen los controles sin mover el texto. Mueve el puntero o pulsa **Tab** para volver a verlos. Con **Salir · F11**, **Esc** o **F11** vuelves a la disposición anterior. Si prefieres mantener la línea de escritura cerca del centro, abre **Preferencias** y activa **Máquina de escribir**. En ese menú también puedes activar **Tema oscuro**, reducir el movimiento y ampliar la interfaz hasta el 200 %.
 
 ![Escritura sin paneles en el tema oscuro de Lunita](img/concentracion.png)
 
 ## Consulta tu avance y escribe con temporizador
 
-Abre **Progreso de escritura** desde el menú del proyecto, el gráfico del pie del editor o **Ctrl+5**.
+Abre **Progreso de escritura** desde el menú del proyecto, el recuento de palabras del pie del editor o **Ctrl+5**. Pasa el puntero sobre el recuento para consultar los caracteres.
 
 - **Meta diaria** pertenece a esta historia. Pulsa el lápiz para indicar las palabras que quieres escribir al día. Con **0** la desactivas. La meta total del manuscrito se configura aparte.
 - **Hoy** muestra el cambio neto de palabras del manuscrito durante el día local. Cuenta pegados, borrados, deshacer, rehacer y restauraciones de texto. Una sesión de revisión puede terminar con un valor negativo. Reordenar el árbol, restaurar un elemento de la papelera, escribir en Investigación o cambiar los metadatos deja el recuento diario intacto.
@@ -120,13 +130,13 @@ La captura utiliza un historial de prueba. El reloj y el resumen de la última s
 
 ## Consulta una referencia mientras escribes
 
-Elige **Vista → Editor dividido** o pulsa **Ctrl+Mayús+D**. También se mantiene Ctrl+Alt+D cuando está libre. Algunos escritorios usan esa combinación para mostrar el escritorio. Puedes elegir otra con **F1**. Aparecerá la misma escena en dos paneles. Abre *Mapa de la isla* desde **Investigación** en uno de ellos. Su candado permite dejarlo en modo de lectura. Cambia de panel con **F8** o haciendo clic en el texto.
+Elige **Escribir → Editor dividido** o pulsa **Ctrl+Mayús+D**. También se mantiene Ctrl+Alt+D cuando está libre. Algunos escritorios usan esa combinación para mostrar el escritorio. Puedes elegir otra con **F1**. Aparecerá la misma escena en dos paneles. Abre *Mapa de la isla* desde **Investigación** en uno de ellos. Su candado permite dejarlo en modo de lectura. Cambia de panel con **F8** o haciendo clic en el texto.
 
 ![Dos paneles del editor en modo oscuro](img/division.png)
 
 La vista dividida y la escritura continua se alternan. Activar una cierra la otra. Si ambos paneles muestran la misma escena, comparten el texto y mantienen el cursor y el desplazamiento por separado. La cabecera activa está resaltada. El número de panel junto al recuento inferior coincide con el de la cabecera y, si hay espacio, aparece el nombre de la escena. Selecciona un fragmento para ver su extensión. Si apenas hay altura para los dos paneles apilados, el botón **T** de la cabecera activa reúne las opciones de formato.
 
-![Selección de 28 palabras en una escena de 246, con recuento en el pie de la ventana](img/seleccion.png)
+![Las palabras «Tres destellos» seleccionadas, con acciones de formato y recuento en el pie](img/seleccion.png)
 
 ## Ortografía y autocorrección
 
@@ -134,7 +144,7 @@ Prueba a pegar «Un pajaro voló sobre la la casa». El subrayado ondulado marca
 
 ![Revisión del manuscrito con el contexto de «pajaro», la sugerencia «pájaro» y los ajustes del corrector](img/ortografia.png)
 
-1. Pulsa **F3** o elige **Revisar**. El panel de Ortografía empieza en el cursor. Si quieres revisar el libro, abre **Esta escena** y elige **Todo el manuscrito**. Lunita sigue el orden del árbol, incluye el texto de las carpetas y deja fuera Investigación y Papelera.
+1. Pulsa **F3** o elige **Aa → Revisar**. El panel de Ortografía empieza en el cursor. Si quieres revisar el libro, abre **Esta escena** y elige **Todo el manuscrito**. Lunita sigue el orden del árbol, incluye el texto de las carpetas y deja fuera Investigación y Papelera.
 2. Elige una sugerencia con **↑** y **↓**. **Intro** la aplica y busca el siguiente aviso. Para avanzar sin cambiar el texto usa **→** o **F3**. Para regresar, **←** o **Mayús+F3**. **Esc** cierra el panel.
 3. Si acabas de aplicar un cambio, **Ctrl+Z** lo deshace desde el panel aunque ya estés en otra escena. **Ctrl+Mayús+Z** lo rehace.
 4. Si escribiste «muy muy lejos» a propósito, elige **Conservar repetición**. Para las palabras desconocidas, **Omitir** oculta solo esa aparición e **Ignorar todas** oculta la palabra durante la sesión. **Diccionario → Revisar omisiones** recupera esos avisos.
@@ -166,9 +176,9 @@ Lunita ignora las coincidencias de longitud cero. Si el patrón es inválido o e
 
 ## Comenta un fragmento
 
-1. Selecciona una frase y pulsa **Ctrl+Alt+M**. También puedes elegir **Comentar** en el pie del editor o **Comentar selección** con el botón derecho.
+1. Selecciona una frase y pulsa **Ctrl+Alt+M**. También puedes pulsar el bocadillo de la barra flotante o elegir **Comentar selección** con el botón derecho.
 2. Escribe una nota. **Intro** añade una línea y **Ctrl+Intro** guarda. Una marca verde agua indica los pasajes pendientes de revisión.
-3. Pulsa **Ctrl+Mayús+M** o abre **Comentarios** desde **Vista** o el Inspector. Alterna entre **Documento** y **Proyecto**. Haz clic en una nota para saltar al pasaje. El lápiz abre el comentario completo.
+3. Pulsa **Ctrl+Mayús+M** o abre **Comentarios** desde el menú de la vista actual o el Inspector. Alterna entre **Documento** y **Proyecto**. Haz clic en una nota para saltar al pasaje. El lápiz abre el comentario completo.
 4. **Resolver** retira la marca sin borrar la nota. En **Resueltos** puedes volver a abrirla. La papelera de la fila pide confirmación y elimina solo ese comentario.
 
 ![Comentarios pendientes y sus citas en El faro dormido](img/comentarios.png)
@@ -231,7 +241,7 @@ El icono junto a **En este equipo** copia la ruta de la carpeta. Los archivos se
 
 Desde el menú del proyecto elige **Guardar una copia** o pulsa **Ctrl+Mayús+S**. Usa un archivo nuevo, preferiblemente en otro disco. Las instantáneas viven dentro del mismo `.lun`, así que conviene mantener también esa copia independiente.
 
-El indicador **Guardado** confirma la última revisión. Si aparece **Cambios sin guardar**, deja abierta la ventana. Puedes **Reintentar** o **Guardar copia** en una ubicación disponible con un nombre nuevo. Si también falla la copia, verás el motivo bajo el aviso original. Una copia correcta incluye las ediciones pendientes en el momento de solicitarla. Seguirás trabajando en el original.
+La marca de verificación al pie del editor confirma el guardado. Pasa el puntero para ver el estado y la ruta del archivo. Si aparece **Cambios sin guardar**, deja abierta la ventana. Puedes **Reintentar** o **Guardar copia** en una ubicación disponible con un nombre nuevo. Si también falla la copia, verás el motivo bajo el aviso original. Una copia correcta incluye las ediciones pendientes en el momento de solicitarla. Seguirás trabajando en el original.
 
 Para volver a Inicio, pulsa la luna de la esquina superior izquierda o **Ctrl+Mayús+W**. **Recientes** muestra cuándo se modificó el archivo, siempre que la ubicación esté disponible. Pulsa una fila para abrir la historia. Para quitarla de la lista, pasa el puntero por la fila o usa **Tab** hasta enfocar la **×**. El archivo permanece en el disco.
 

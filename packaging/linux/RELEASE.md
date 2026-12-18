@@ -1,5 +1,12 @@
 **Lunita Studio 1.2.0** reúne planificación, escritura y revisión en un proyecto local `.lun`. Puedes probar todas las novedades con *La última marea* desde Inicio con **Ctrl+E**. El corrector funciona en español sin conexión.
 
+### Una página más despejada
+
+- La nueva [página de escritura](https://github.com/tuysh/Lunita-Studio/blob/v1.2.0/docs/img/escritura.png) alinea el título con el margen del texto. La barra vertical cambia entre **Escribir**, **Fichas**, **Esquema** y **Atlas**. Puedes ocultarla en **Preferencias → Barra de vistas** y seguir cambiando de vista desde el menú superior o con **Ctrl+1** a **Ctrl+4**.
+- Al [seleccionar una frase](https://github.com/tuysh/Lunita-Studio/blob/v1.2.0/docs/img/seleccion.png) aparecen negrita, cursiva, subrayado y comentario. **Esc** oculta la barra y mantiene la selección. **Aa** reúne las opciones de letra, espaciado, formato y revisión.
+- [Inicio](https://github.com/tuysh/Lunita-Studio/blob/v1.2.0/docs/img/inicio.png) da paso a [tus historias](https://github.com/tuysh/Lunita-Studio/blob/v1.2.0/docs/img/recientes.png) en cuanto tienes proyectos recientes. Puedes retomar un libro por su título, fecha y avance.
+- Si empiezas de cero, el Inspector se abre con **F7**. Al actualizar se respetan tus preferencias. El atajo principal para dividir el editor pasa a **Ctrl+Mayús+D**, porque algunos escritorios reservan Ctrl+Alt+D para ocultar las ventanas.
+
 ### Organiza y escribe
 
 - En el **Atlas** (**Ctrl+4**) conecta personajes, lugares y tramas con las escenas en que aparecen. El [mapa de escenas](https://github.com/tuysh/Lunita-Studio/blob/v1.2.0/docs/img/mapa-escenas.png) permite revisar esas relaciones y editarlas sin abrir cada capítulo.

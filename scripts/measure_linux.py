@@ -7,6 +7,7 @@ No measurements are taken from a real desktop or a user's manuscripts.
 import argparse
 import ctypes as c
 from contextlib import ExitStack
+from functools import cache
 import json
 import math
 import os
@@ -20,6 +21,24 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 NOW = time.perf_counter
 W, H = 1440, 900
+# First line under both the old centered heading and the new left-aligned
+# one. Include smaller text and a visible inspector on upgraded desktops.
+FIRST_LINE = (368, 209, 186, 97)
+
+
+@cache
+def legacy_page(binary):
+    # Run before the timer and once per executable, including AppImages.
+    with tempfile.TemporaryDirectory(prefix="lunita-version-") as tmp:
+        env = dict(os.environ, HOME=tmp, XDG_DATA_HOME=tmp, XDG_CONFIG_HOME=tmp)
+        version = sp.check_output([binary, "--version"], text=True, env=env, timeout=15)
+    return version.startswith(("Lunita Studio 1.0.", "Lunita Studio 1.1."))
+
+
+def typing_box(legacy):
+    # Sample the glyphs near the start of the first line. Avoid the
+    # second line and live proofing marks that arrive asynchronously.
+    return (395, 282, 550, 16) if legacy else (418, 236, 550, 18)
 
 
 def manuscript(count, width):
@@ -163,10 +182,14 @@ def locate(display, home=False):
     if home:
         return
     # First body glyphs, not chrome or a splash screen.
-    display.wait((400, 271, 160, 39), lambda a: max(a)>245 and a.translate(INK).count(1)>35)
+    display.wait(FIRST_LINE, has_text)
 
 
 INK = bytes(int(i < 160) for i in range(256))
+
+
+def has_text(pixels):
+    return max(pixels) > 245 and pixels.translate(INK).count(1) > 35
 
 
 def verify(path, expected, item=4):
@@ -350,7 +373,7 @@ def repeated_paste(display, path, pid, text):
                 last=proc_memory(pid), exact=True, undo=True)
 
 
-def travel(display, pid, count, box=(389, 272, 75, 39)):
+def travel(display, pid, count, box):
     # Wait for the unique document number in the text or the inspector.
     first = display.region(box)
     times = []
@@ -373,9 +396,10 @@ def logical_reads(pid):
     return int(fields["rchar"])
 
 
-def plan(display, path, pid, count, cards):
+def plan(display, path, pid, count, cards, legacy):
     display.key("2" if cards else "3")
-    display.wait((280, 72, 98, 30), lambda data: data.translate(INK).count(1) > 120)
+    heading = (280, 72, 98, 30) if legacy else (352, 76, 103, 36)
+    display.wait(heading, lambda data: data.translate(INK).count(1) > 120)
     time.sleep(.4)
     before = proc_memory(pid)
     start = logical_reads(pid)
@@ -385,8 +409,8 @@ def plan(display, path, pid, count, cards):
     # Leave planning on a different scene. Check the loaded prose itself.
     display.timed_key((1190, 158, 142, 36), "Next")
     display.key("1")
-    locate_body = (400, 271, 160, 39)
-    display.wait(locate_body, lambda a: max(a) > 245 and a.translate(INK).count(1) > 35)
+    display.wait(heading, lambda data: data.translate(INK).count(1) < 100)
+    display.wait(FIRST_LINE, has_text)
     time.sleep(.4)
     display.key("Home")
     display.key("x", False)
@@ -405,13 +429,14 @@ def idle_usage(pid, seconds):
     return dict(idle_seconds=seconds, idle_percent_one_core=round(percent, 3))
 
 
-def typing(display, path, pid, paced):
+def typing(display, path, pid, legacy, paced):
+    box = typing_box(legacy)
     samples = []
     before = cpu_seconds(pid)
     begin = NOW()
     for _ in range(36):
         key_start = NOW()
-        samples.append(display.timed_key((385, 269, 615, 42), "x", False))
+        samples.append(display.timed_key(box, "x", False))
         # Include the rest of the interval up to the next key, including
         # the final key. Never send catch-up bursts on a slower machine.
         time.sleep(max(0, key_start + .2 - NOW()) if paced else .018)
@@ -454,11 +479,12 @@ def uninterrupted_typing(display, path, pid):
                 typing_percent_one_core=round(100*used/elapsed, 3), exact=True)
 
 
-def welcome(display, pid, start, idle):
-    # Golden moon and dark sky in the Home illustration. The same region
-    # is a pale solid background and purple text in the sample project.
+def welcome(display, pid, start, idle, legacy):
+    # The first launch shows the moon. With a recent project, 1.2 instead
+    # paints the shelf heading and deliberately skips decoding the art.
     def moon():
-        display.wait((166, 105, 95, 37), lambda a: max(a) > 177 and min(a) < 90)
+        box = (166, 105, 95, 37) if legacy else (309, 211, 88, 115)
+        display.wait(box, lambda a: max(a) > 177 and min(a) < 90)
 
     moon()
     result = dict(first_art_ms=round((NOW() - start)*1000, 2))
@@ -469,13 +495,18 @@ def welcome(display, pid, start, idle):
     for _ in range(5):
         begin = NOW()
         display.key("e")
-        display.wait((400, 271, 160, 39), lambda a: max(a)>245 and a.translate(INK).count(1)>35)
+        body = (400, 271, 160, 39) if legacy else (622, 235, 84, 58)
+        display.wait(body, has_text)
         editor = round((NOW()-begin)*1000, 2)
         time.sleep(.55)
         memory = proc_memory(pid)
         begin = NOW()
         sp.run(["xdotool", "key", "ctrl+shift+w"], check=True)
-        moon()
+        if legacy:
+            moon()
+        else:
+            # "Tus historias" starts to the left of the prose column.
+            display.wait((359, 338, 54, 73), lambda a: a.translate(INK).count(1) > 100)
         returning = round((NOW()-begin)*1000, 2)
         time.sleep(.5)
         transitions.append(dict(open_ms=editor, editor=memory, return_ms=returning, home=proc_memory(pid)))
@@ -491,13 +522,15 @@ def run(binary, case, display, idle, cycle, without_spelling=False):
         path = folder/"Test.lun"
         fixture(path, count, inert_mib=64 if case.endswith("-blob") else 0,
                 long=case in ("typing", "typing-5hz", "autosave"), planning=planning)
-        if without_spelling or case in ("spelling", "editorial"):
+        legacy = legacy_page(binary)
+        if planning or without_spelling or case in ("spelling", "editorial"):
             config = folder / "lunita-studio"
             config.mkdir()
             prefs = dict(recent=[], dark=False, reduced_motion=case in ("spelling", "editorial"),
-                         font="serif", size=19, spacing=1.65, typewriter=False, spelling=not without_spelling,
-                         autocorrect=(case == "spelling"), backups=True, binder=True, inspector=True,
-                         left_width=16.5, right_width=17.5, scale=1.)
+                         font="serif", size=19 if legacy else 23, spacing=1.65 if legacy else 1.5,
+                         typewriter=False, spelling=not without_spelling, autocorrect=(case == "spelling"),
+                         backups=True, binder=True, inspector=legacy or planning,
+                         left_width=16.5 if legacy else 17., right_width=17.5, scale=1.)
             (config / "preferencias.json").write_text(json.dumps(prefs), encoding="utf-8")
         env = dict(os.environ, HOME=home, XDG_DATA_HOME=home, XDG_CONFIG_HOME=home)
         start = NOW()
@@ -513,7 +546,7 @@ def run(binary, case, display, idle, cycle, without_spelling=False):
             if pid != app.pid:
                 record["launcher"] = proc_memory(app.pid)
             if case == "home":
-                record.update(welcome(display, pid, start, idle))
+                record.update(welcome(display, pid, start, idle, legacy))
             else:
                 record["first_text_ms"] = round((located-start)*1000, 2)
                 time.sleep(.7)
@@ -528,7 +561,7 @@ def run(binary, case, display, idle, cycle, without_spelling=False):
                 else:
                     record.update(paste(display, path, pid, text, case.startswith("paste-crlf-")))
             elif planning:
-                record.update(plan(display, path, pid, count, case.startswith("cards-")))
+                record.update(plan(display, path, pid, count, case.startswith("cards-"), legacy))
             elif case == "x11-transfer":
                 from slow_clipboard import check
                 record.update(check(display, path, verify))
@@ -539,10 +572,13 @@ def run(binary, case, display, idle, cycle, without_spelling=False):
             elif case == "autosave":
                 record.update(uninterrupted_typing(display, path, pid))
             elif case in ("typing", "typing-5hz"):
-                record.update(typing(display, path, pid, paced=case == "typing-5hz"))
+                record.update(typing(display, path, pid, legacy, paced=case == "typing-5hz"))
             elif case.startswith("scenes-"):
                 record.update(idle_usage(pid, idle))
-                record.update(travel(display, pid, count))
+                # Only the story number changes here. Avoid the caret and
+                # asynchronous spelling marks on the rest of the line.
+                box = (394, 277, 44, 26) if legacy else (417, 231, 54, 30)
+                record.update(travel(display, pid, count, box))
             elif case != "home":
                 raise ValueError(f"Unknown case: {case}")
             display.key("q")

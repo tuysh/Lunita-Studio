@@ -10,7 +10,10 @@ import subprocess as sp
 import tempfile
 import time
 
-from measure_linux import Display, INK, fixture, locate, manuscript, percentiles, verify, window_process
+from measure_linux import (
+    FIRST_LINE, Display, fixture, has_text, legacy_page, locate, manuscript, percentiles,
+    typing_box, verify, window_process,
+)
 
 
 @contextmanager
@@ -23,16 +26,13 @@ def editor(display, binary, path, reopening=False):
         # A re-opened story can have its cursor at the very end of the text.
         locate(display, home=reopening)
         if reopening:
-            def has_text(pixels):
-                return max(pixels) > 245 and pixels.translate(INK).count(1) > 35
-
             # Wait for the project title first. The opening message can also
             # draw text in the middle of the otherwise empty viewport.
             sp.run(["xdotool", "search", "--sync", "--onlyvisible", "--name", "^Muestra"],
                    stdout=sp.DEVNULL, check=True, timeout=15)
             display.wait((388, 550, 465, 78), has_text, seconds=15)
             display.key("Home")
-            display.wait((400, 271, 160, 39), has_text)
+            display.wait(FIRST_LINE, has_text)
         time.sleep(.4)
         yield window_process(display, app)
         display.key("q")
@@ -48,6 +48,7 @@ def editor(display, binary, path, reopening=False):
 
 
 def trial(display, binary, path, count, width):
+    box = typing_box(legacy_page(binary))
     fixture(path, 1)
     text = manuscript(count, width)
     expected = text + "xxxxxxOriginal."
@@ -74,7 +75,7 @@ def trial(display, binary, path, count, width):
     with editor(display, binary, path, reopening=True):
         timings = []
         for _ in range(36):
-            timings.append(display.timed_key((385, 269, 615, 42), "x", False))
+            timings.append(display.timed_key(box, "x", False))
             time.sleep(.05)
         expected = "x" * 36 + expected
         # Close with edits still pending. This also checks the shutdown flush.
