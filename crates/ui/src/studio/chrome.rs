@@ -7,7 +7,7 @@ use super::{
 };
 use crate::{editor::Command, theme, widgets::*};
 use gpui_kit::{
-    Animation, AnimationExt as _, AnyElement, Div, Focusable, FontWeight, Role,
+    Animation, AnimationExt as _, AnyElement, Div, ElementId, Focusable, FontWeight, Hsla, Role,
     TestSupportExt as _, Window,
     component::{
         ActiveTheme, Disableable, Selectable, Sizable,
@@ -24,6 +24,66 @@ use gpui_kit::{
 use lunita_application::{Preferences, SaveState, Typeface};
 use lunita_domain::Mark;
 use std::time::Duration;
+
+fn view_button(id: impl Into<ElementId>, symbol: &str, color: Hsla) -> Button {
+    Button::new(id)
+        .ghost()
+        .p_0()
+        .size(rems(2.72))
+        .child(icon(symbol).size(rems(1.43)).text_color(color))
+}
+
+// TitleBar puts the Linux controls before its children. Measure only the
+// buttons it actually draws, using its fixed pixel width at the current scale.
+fn left_controls(w: &Window, cx: &gpui_kit::App) -> f32 {
+    if !cfg!(target_os = "linux")
+        || !matches!(w.window_decorations(), gpui_kit::Decorations::Client { .. })
+    {
+        return 0.;
+    }
+    let Some(layout) = cx.button_layout() else {
+        return 0.;
+    };
+    let supported = w.window_controls();
+    let count = layout
+        .left
+        .into_iter()
+        .flatten()
+        .filter(|button| match button {
+            gpui_kit::WindowButton::Minimize => supported.minimize,
+            gpui_kit::WindowButton::Maximize => supported.maximize,
+            gpui_kit::WindowButton::Close => true,
+        })
+        .count();
+    gpui_kit::component::TITLE_BAR_HEIGHT * count as f32 / w.rem_size()
+}
+
+struct Header {
+    inset: f32,
+    rail_space: f32,
+    index_space: Option<f32>,
+    home_in_rail: bool,
+}
+
+impl Header {
+    fn layout(rail: f32, index: Option<f32>, controls: f32, fullscreen: bool) -> Self {
+        // Center a short group (e.g. elementary OS's close button) over
+        // the rail. Longer groups consume part of the project header too.
+        let inset = if controls > 0. {
+            ((rail - controls) / 2.).max(0.)
+        } else {
+            0.
+        };
+        // GPUI adds this space after the Linux buttons in fullscreen.
+        let start = inset + controls + if fullscreen { 0.75 } else { 0. };
+        Self {
+            inset,
+            rail_space: (rail - start).max(0.),
+            index_space: index.map(|width| width - (start - rail).max(0.)),
+            home_in_rail: rail > 0. && controls == 0.,
+        }
+    }
+}
 
 const FORMATS: [(Mark, &str, &str, &str); 5] = [
     (Mark::Bold, "bold", "Negrita", "Negrita · Ctrl+B"),
@@ -71,7 +131,7 @@ impl Studio {
         });
     }
 
-    pub(super) fn quick_prefs(&self, cx: &Context<Self>) -> AnyElement {
+    pub(super) fn quick_prefs(&self, in_rail: bool, cx: &Context<Self>) -> AnyElement {
         let owner = cx.weak_entity();
         let p = &self.prefs;
         let (dark, steady, typewriter, scale) = (p.dark, p.reduced_motion, p.typewriter, p.scale);
@@ -79,7 +139,14 @@ impl Studio {
         let show_bar = p.view_bar;
         let review_label = self.tip(super::ReviewSpelling);
         let can_review = !self.in_trash(cx) && !self.editor.read(cx).read_only(cx);
-        tool("settings", "settings", "Preferencias")
+        let button = if in_rail {
+            view_button("settings", "settings", cx.theme().muted_foreground)
+                .accessibility_label("Preferencias")
+                .tooltip("Preferencias")
+        } else {
+            tool("settings", "settings", "Preferencias")
+        };
+        button
             .dropdown_menu(move |mut m, w, _| {
                 let toggle = |label, checked, f: fn(&mut Preferences)| {
                     let owner = owner.clone();
@@ -360,14 +427,10 @@ impl Studio {
                         )
                     })
                     .child(
-                        Button::new(("mode", index))
-                            .ghost()
-                            .p_0()
-                            .size(rems(2.72))
+                        view_button(("mode", index), symbol, color)
                             .accessibility_label(label)
                             .tooltip(tip)
                             .aria_selected(active)
-                            .child(icon(symbol).size(rems(1.43)).text_color(color))
                             .on_click(cx.listener(move |s, _, w, cx| {
                                 if s.plan.mode != mode {
                                     s.mode(mode, w, cx);
@@ -378,7 +441,7 @@ impl Studio {
                     ),
             );
         }
-        rail.child(div().flex_1()).child(self.quick_prefs(cx))
+        rail.child(div().flex_1()).child(self.quick_prefs(true, cx))
     }
 
     fn home_link(&self, cx: &Context<Self>) -> Button {
@@ -453,24 +516,32 @@ impl Studio {
         }
         let index = panels.left && panels.drawer.is_none();
         let rail = panels.bar_width > 0.;
+        let header = Header::layout(
+            panels.bar_width,
+            index.then_some(self.prefs.left_width),
+            left_controls(w, cx),
+            cfg!(target_os = "linux") && w.is_fullscreen(),
+        );
         let wide = space > 33.;
+        let inline_home =
+            wide && !header.home_in_rail && header.index_space.is_none_or(|width| width >= 8.3);
+        let title_width = header.index_space.map_or((space * 0.26).min(18.), |width| {
+            width - if inline_home { 8.3 } else { 5.95 }
+        });
         let writing = !trash && self.plan.mode == Mode::Write;
         let content = h_flex()
             .flex_1()
             .min_w_0()
             .h_full()
             .pr(rems(if wide { 1. } else { 0.35 }))
-            .when(rail, |v| {
+            .when(header.rail_space > 0., |v| {
                 v.child(
                     h_flex()
                         .flex_none()
                         .h_full()
-                        .w(rems(panels.bar_width))
+                        .w(rems(header.rail_space))
                         .justify_center()
-                        .bg(t.sidebar)
-                        .border_r_1()
-                        .border_color(t.border)
-                        .child(self.home_link(cx)),
+                        .when(header.home_in_rail, |v| v.child(self.home_link(cx))),
                 )
             })
             .child(
@@ -478,10 +549,10 @@ impl Studio {
                     .flex_none()
                     .h_full()
                     .gap_0p5()
-                    .when(index, |v| v.bg(t.sidebar).w(rems(self.prefs.left_width)))
+                    .when_some(header.index_space, |v, width| v.w(rems(width)))
                     .px(rems(if wide { 0.85 } else { 0.38 }))
-                    .when(wide && !rail, |v| v.child(self.home_link(cx)))
-                    .child(self.project_menu(space, index, rail, cx))
+                    .when(inline_home, |v| v.child(self.home_link(cx)))
+                    .child(self.project_menu(space, title_width, cx))
                     .when(index, |v| v.child(div().flex_1()))
                     .when(!atlas && (space > 20. || trash), |v| {
                         v.child(
@@ -531,11 +602,40 @@ impl Studio {
                                 ),
                         )
                     })
-                    .when(!index && !rail, |v| v.child(self.quick_prefs(cx))),
+                    .when(!index && !rail, |v| v.child(self.quick_prefs(false, cx))),
             );
-        bar.h(rems(title_height(height)))
-            .border_b_0()
-            .child(content)
+        // Keep the panel backgrounds anchored to the window, independent
+        // of where the desktop places its window controls.
+        div()
+            .relative()
+            .flex_none()
+            .w_full()
+            .child(
+                h_flex()
+                    .absolute()
+                    .inset_0()
+                    .when(rail, |v| {
+                        v.child(
+                            div()
+                                .h_full()
+                                .w(rems(panels.bar_width))
+                                .bg(t.sidebar)
+                                .when(header.rail_space > 0., |v| {
+                                    v.border_r_1().border_color(t.border)
+                                }),
+                        )
+                    })
+                    .when(index, |v| {
+                        v.child(div().h_full().w(rems(self.prefs.left_width)).bg(t.sidebar))
+                    }),
+            )
+            .child(
+                bar.h(rems(title_height(height)))
+                    .bg(gpui_kit::transparent_black())
+                    .when(header.inset > 0., |bar| bar.pl(rems(header.inset)))
+                    .border_b_0()
+                    .child(content),
+            )
             .into_any_element()
     }
 
@@ -1011,6 +1111,38 @@ impl Studio {
 
 #[cfg(test)]
 mod tests {
+    use super::Header;
+
+    #[test]
+    fn elementary_close_is_centered_over_the_rail_in_place_of_home() {
+        let rail = 4.25;
+        let close = 34. / 16.;
+        let header = Header::layout(rail, Some(17.), close, false);
+        assert!(!header.home_in_rail);
+        assert_eq!(header.inset + close / 2., rail / 2.);
+        assert_eq!(header.rail_space, header.inset);
+        assert_eq!(header.index_space, Some(17.));
+    }
+
+    #[test]
+    fn project_header_ends_at_the_docked_index_across_button_layouts() {
+        for rail in [0., 4.25] {
+            for scale in [0.9, 1., 1.25, 2.] {
+                for count in 0..=3 {
+                    let controls = count as f32 * 34. / (16. * scale);
+                    for fullscreen in [false, true] {
+                        let h = Header::layout(rail, Some(13.), controls, fullscreen);
+                        let start = h.inset + controls + if fullscreen { 0.75 } else { 0. };
+                        let width = h.index_space.unwrap();
+                        assert!(width > 0. && h.rail_space >= 0.);
+                        assert!((start + h.rail_space + width - (rail + 13.)).abs() < 0.0001);
+                        assert_eq!(h.home_in_rail, rail > 0. && count == 0);
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn the_compact_format_menu_bundles_its_icons() {
         // icon() checks the application's actual asset source in unit tests.

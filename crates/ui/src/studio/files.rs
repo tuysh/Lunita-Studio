@@ -527,8 +527,7 @@ impl Studio {
     pub(super) fn project_menu(
         &self,
         space: f32,
-        in_index: bool,
-        rail: bool,
+        title_width: f32,
         cx: &Context<Self>,
     ) -> AnyElement {
         let owner = cx.weak_entity();
@@ -540,6 +539,7 @@ impl Studio {
             .filter(|p| **p != self.path)
             .cloned()
             .collect::<Vec<_>>();
+        let show_title = space > 33. && title_width >= 1.;
         Button::new("project-menu")
             .ghost()
             .px_0p5()
@@ -550,19 +550,10 @@ impl Studio {
                     .gap_1p5()
                     .text_size(rems(0.96))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .when(space > 33., |v| {
-                        v.child(
-                            div()
-                                .max_w(rems(if in_index {
-                                    self.prefs.left_width - if rail { 5.95 } else { 8.3 }
-                                } else {
-                                    (space * 0.26).min(18.)
-                                }))
-                                .truncate()
-                                .child(title),
-                        )
+                    .when(show_title, |v| {
+                        v.child(div().max_w(rems(title_width)).truncate().child(title))
                     })
-                    .child(icon(if space > 33. { "chevron-down" } else { "menu" }).size_3p5()),
+                    .child(icon(if show_title { "chevron-down" } else { "menu" }).size_3p5()),
             )
             .dropdown_menu(move |mut m: PopupMenu, w, cx| {
                 let field = |name, symbol, action| {

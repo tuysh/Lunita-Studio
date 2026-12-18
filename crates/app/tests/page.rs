@@ -85,6 +85,12 @@ fn view_bar_switches_modes_and_leaves_the_page_clear_in_focus_mode(cx: &mut Test
         story.act(cx, |w, cx| {
             assert!(w.find("view-bar").visible());
             assert_eq!(w.find_all("settings").len(), 1);
+            let settings = w.find("settings").bounds();
+            let mode = w.find(("mode", i)).bounds();
+            assert_eq!(settings.left(), mode.left());
+            assert_eq!(settings.size.width, mode.size.width);
+            // Vertical pixel rounding can differ between rows.
+            assert!((settings.size.height - mode.size.height).abs() <= gpui_kit::px(1.));
             w.click(("mode", i), cx);
         });
         story.act(cx, |w, _| {

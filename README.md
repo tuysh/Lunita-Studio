@@ -2,11 +2,13 @@
 
 Un editor de escritorio en español para planear, escribir y revisar historias en Linux. Cada proyecto es un archivo local `.lun`. Puedes trabajar sin conexión.
 
-[Descargas para Linux](https://github.com/tuysh/Lunita-Studio/releases/latest) · [Instalar la versión estable](https://github.com/tuysh/Lunita-Studio/blob/v1.2.0/packaging/linux/LEEME.md) · [Rendimiento](docs/mediciones.md)
+[Descargas para Linux](https://github.com/tuysh/Lunita-Studio/releases/latest) · [Instalar la versión estable](https://github.com/tuysh/Lunita-Studio/blob/v1.2.1/packaging/linux/LEEME.md) · [Rendimiento](docs/mediciones.md)
 
 **1.3.0 en preparación** · Prueba [Flatpak y AppImage en GitHub Actions](https://github.com/tuysh/Lunita-Studio/actions/workflows/release.yml). Las dos ediciones comparten las preferencias, los proyectos recientes y las copias de seguridad. Consulta la [guía de instalación y permisos](packaging/linux/LEEME.md) si vienes de DEB o RPM o si guardas tus historias fuera de Documentos.
 
-**[Novedades de Lunita 1.2.0](https://github.com/tuysh/Lunita-Studio/releases/tag/v1.2.0)** · Revisa en español sin conexión, comenta pasajes, vincula personajes con escenas y comparte el libro en Word o EPUB. Si vienes de Scrivener, consulta la [guía para traer tu historia](docs/guia.md#si-vienes-de-scrivener).
+**[Lunita 1.2.1](https://github.com/tuysh/Lunita-Studio/releases/tag/v1.2.1)** corrige la alineación de la cabecera con los [botones de ventana a la izquierda](docs/img/cerrar-izquierda.png) y el tamaño del engranaje de Preferencias.
+
+Revisa en español sin conexión, comenta pasajes, vincula personajes con escenas y comparte el libro en Word o EPUB. Si vienes de Scrivener, consulta la [guía para traer tu historia](docs/guia.md#si-vienes-de-scrivener).
 
 ![La última marea abierta en el editor de Lunita Studio](docs/img/escritura.png)
 
@@ -86,7 +88,7 @@ Pulsa **F3** para revisar una escena o el manuscrito entero. El panel muestra ca
 
 ## Archivos y compatibilidad
 
-Lunita 1.3.0 abre directamente los archivos `.lun` de las versiones 1.0.0, 1.1.0, 1.1.1 y 1.2.0. Conserva una copia independiente de tus manuscritos. El guardado automático se activa al hacer una pausa de medio segundo, al cambiar de ventana o cada diez segundos si sigues escribiendo. **Guardar una copia** permite elegir otro archivo sin interrumpir la edición del original.
+Lunita 1.3.0 abre directamente los archivos `.lun` de las versiones 1.0.0, 1.1.0, 1.1.1, 1.2.0 y 1.2.1. Conserva una copia independiente de tus manuscritos. El guardado automático se activa al hacer una pausa de medio segundo, al cambiar de ventana o cada diez segundos si sigues escribiendo. **Guardar una copia** permite elegir otro archivo sin interrumpir la edición del original.
 
 **[Copias de seguridad](docs/guia.md#recupera-una-historia-completa)** se abre con Ctrl+Alt+B desde Inicio o desde el editor. Lunita conserva las diez últimas copias automáticas de cada historia en este equipo. Puedes crear y conservar copias manuales, buscar por título o ruta y recuperar la historia en un archivo nuevo.
 
