@@ -12,6 +12,8 @@ import subprocess as sp
 import tempfile
 import time
 
+from package_linux import APP_ID
+
 
 def wait_for(server, check, description, timeout=15):
     deadline = time.monotonic() + timeout
@@ -25,10 +27,13 @@ def wait_for(server, check, description, timeout=15):
     raise TimeoutError(description)
 
 
-def run(binary, home):
+def run(command, home):
+    user_data = Path(os.getenv("XDG_DATA_HOME", Path.home() / ".local/share"))
+    installation = os.getenv("FLATPAK_USER_DIR", user_data / "flatpak")
     env = dict(os.environ, HOME=str(home), XDG_RUNTIME_DIR=str(home),
                XDG_DATA_HOME=str(home / "data"), XDG_CONFIG_HOME=str(home / "config"),
                XDG_CACHE_HOME=str(home / "cache"), XDG_SESSION_TYPE="wayland",
+               FLATPAK_USER_DIR=str(installation),
                DBUS_SESSION_BUS_ADDRESS=f"unix:path={home}/bus",
                WLR_BACKENDS="headless", WLR_RENDERER="pixman", WLR_LIBINPUT_NO_DEVICES="1",
                APPIMAGE_EXTRACT_AND_RUN="1")
@@ -39,7 +44,7 @@ def run(binary, home):
         sp.run(["wtype", "-M", "ctrl", "-k", letter, "-m", "ctrl"], env=env,
                check=True, timeout=5)
 
-    server = sp.Popen(["cage", "-d", "--", "env", "-u", "DISPLAY", binary],
+    server = sp.Popen(["cage", "-d", "--", "env", "-u", "DISPLAY", *command],
                       cwd=home, env=env)
     try:
         # Only accept a newly created socket in our private runtime directory.
@@ -94,7 +99,11 @@ def run(binary, home):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("binary", type=Path)
+    target = parser.add_mutually_exclusive_group(required=True)
+    target.add_argument("binary", type=Path, nargs="?")
+    target.add_argument("--flatpak", action="store_true", help="test the installed per-user Flatpak")
     args = parser.parse_args()
+    launch = (["dbus-run-session", "--", "flatpak", "run", "--user", APP_ID]
+              if args.flatpak else [args.binary.resolve(strict=True)])
     with tempfile.TemporaryDirectory(prefix="lunita-wayland-") as root:
-        run(args.binary.resolve(strict=True), Path(root))
+        run(launch, Path(root))

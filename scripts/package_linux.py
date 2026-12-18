@@ -172,11 +172,23 @@ def checked_tool(tmp, name, url, digest):
     """Allow an offline path, but require identical bytes before executing anything."""
     source = os.getenv(name)
     path = Path(source).resolve() if source else tmp / name
+    cache = os.getenv("LUNITA_APPIMAGE_CACHE")
+    cached = Path(cache) / name if cache and not source else None
+    hit = cached and cached.is_file() and checksum(cached) == digest
     if not source:
-        subprocess.run(["curl", "--fail", "--silent", "--show-error", "--location",
-                        "--proto", "=https", "--retry", "3", "--output", path, url], check=True)
+        if hit:
+            shutil.copyfile(cached, path)
+            print(f"{name}: using verified cache", flush=True)
+        else:
+            subprocess.run(["curl", "--fail", "--silent", "--show-error", "--location",
+                            "--proto", "=https", "--retry", "3", "--retry-all-errors",
+                            "--connect-timeout", "15", "--max-time", "120",
+                            "--output", path, url], check=True)
     if checksum(path) != digest:
         raise RuntimeError(f"Unexpected SHA-256 for {name}. Refusing to package {path}")
+    if cached and not hit:
+        cached.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, cached)
     if not source:
         path.chmod(0o755)
     return path

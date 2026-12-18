@@ -14,6 +14,8 @@ Cada flujo tiene su propia caché de dependencias de Cargo. Clippy y las pruebas
 
 La primera ejecución descarga y compila las dependencias. La clave de [rust-cache](https://github.com/Swatinem/rust-cache/tree/d1527c8f67ef9af357290475d4af4b0fab8f12e0) incluye el compilador y los archivos de Cargo. Si cambian las dependencias, la acción intenta recuperar una caché compatible y Cargo decide qué debe reconstruir. En el registro de **Reutilizar dependencias de Rust** puedes comprobar qué clave se recuperó. GitHub puede retirar cachés por espacio o inactividad.
 
+Las dos herramientas de AppImage tienen una caché independiente que se renueva al modificar el empaquetador. Antes de ejecutarlas se verifica su SHA-256, también cuando se recuperan de la caché. Si falta una herramienta o la copia guardada no coincide, Lunita descarga la versión fijada y verifica sus bytes. Una descarga con una huella incorrecta detiene la compilación.
+
 Al subir varios cambios seguidos a `main` o actualizar una misma propuesta de cambio, GitHub cancela las comprobaciones en curso que el nuevo envío sustituye. Las etiquetas y las ejecuciones manuales se mantienen separadas.
 
 ## Qué se comprueba
@@ -21,7 +23,7 @@ Al subir varios cambios seguidos a `main` o actualizar una misma propuesta de ca
 1. **Compilación**. El equipo usa Ubuntu 22.04, Rust 1.100.1 y las dependencias de `Cargo.lock`. Las acciones externas se fijan por commit. El [empaquetador](../scripts/package_linux.py) comprueba la versión del ejecutable y valida las huellas de las herramientas de AppImage antes de usarlas.
 2. **Paquetes**. El [verificador](../scripts/verify_linux.py) comprueba las sumas, extrae los paquetes en directorios temporales y compara ambos ejecutables con el original. Revisa la versión, el identificador de escritorio `me.lunita.Studio`, la asociación de `.lun`, el icono y las licencias de Spellbook y RLA-ES. En AppImage prueba las bibliotecas de teclado incluidas. En Flatpak compara los permisos y el entorno de ejecución con [flatpak.ini](../packaging/linux/flatpak.ini) y valida los metadatos de instalación.
 3. **Escritura**. Dos trabajos en Ubuntu 22.04 y 24.04 reciben los mismos paquetes y verifican de nuevo las huellas. Con el ejecutable extraído del Flatpak prueban Inicio, el pegado de 50 000 palabras, deshacer y el [portapapeles de X11](../scripts/slow_clipboard.py), incluidas las transferencias lentas e interrumpidas. También comprueban que un comentario conserva su posición en la historia y su copia de seguridad y que queda fuera del DOCX. Con AppImage prueban escritura, autocorrección, sugerencias y recuperación del texto con Ctrl+Z.
-4. **Instalación real**. En la máquina temporal de Ubuntu 22.04 se instala el paquete con Freedesktop Platform y el controlador gráfico de Flathub. La [prueba de intercambio](../scripts/smoke_flatpak.py) edita una historia en AppImage y después en Flatpak. Verifica las preferencias, los recientes, la integridad de SQLite y la copia automática. Termina abriendo y editando una copia recuperada en AppImage.
+4. **Instalación real**. Mientras se ejecutan las pruebas gráficas en Ubuntu 22.04 se descargan Freedesktop Platform y el controlador gráfico de Flathub. Tras instalar el paquete, la [prueba de intercambio](../scripts/smoke_flatpak.py) edita una historia en AppImage y después en Flatpak. Comprueba que la ventana usa el identificador correcto y que Flatpak solo ve los archivos de prueba permitidos. Verifica las preferencias, los recientes, la integridad de SQLite y la copia automática. Termina abriendo y editando una copia recuperada en AppImage.
 5. **Publicación**. Al recibir una etiqueta también se ejecutan las pruebas de Rust. Solo el trabajo final tiene permiso de escritura. Vuelve a calcular las dos sumas y comprueba que la etiqueta aún apunta al commit compilado antes de crear la versión en GitHub Releases.
 
 El archivo `.flatpak` se distribuye directamente desde GitHub. Flathub proporciona el entorno de ejecución. Para actualizar la aplicación hay que instalar el siguiente paquete. Las sumas SHA-256 permiten verificar la integridad de cada descarga. Los paquetes se distribuyen sin firma GPG.
@@ -44,6 +46,13 @@ Para repetir también la prueba de intercambio en una cuenta de pruebas, [instal
 ```sh
 LUNITA_PRIVATE_XVFB=1 xvfb-run -a -s '-screen 0 1440x900x24' \
   dbus-run-session -- python3 scripts/smoke_flatpak.py --tag v1.3.0 dist/v1.3.0/*.AppImage
+```
+
+Para probar el pegado de Unicode en Wayland, instala también Cage, `wtype` y `wl-clipboard`. La [prueba local](../scripts/smoke_wayland.py) abre un compositor privado y compara el texto guardado antes y después de deshacer.
+
+```sh
+python3 scripts/smoke_wayland.py dist/v1.3.0/*.AppImage
+python3 scripts/smoke_wayland.py --flatpak
 ```
 
 ## Comprobar una actualización de Lunita

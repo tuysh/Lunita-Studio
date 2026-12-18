@@ -72,10 +72,23 @@ jobs:
           shared-key: ubuntu-22.04-release
           cache-bin: 'false'
           save-if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+      - name: Recuperar herramientas de AppImage
+        id: appimage-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/appimage-tools
+          key: linux-x86_64-appimage-${{ hashFiles('scripts/package_linux.py') }}
       - name: Generar paquetes y sumas SHA-256
         env:
           TAG: ${{ steps.version.outputs.tag }}
+          LUNITA_APPIMAGE_CACHE: ${{ runner.temp }}/appimage-tools
         run: python3 scripts/package_linux.py --release --tag "$TAG" --jobs 2
+      - name: Guardar las herramientas verificadas de AppImage
+        if: github.ref == 'refs/heads/main' && steps.appimage-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/appimage-tools
+          key: ${{ steps.appimage-cache.outputs.cache-primary-key }}
       - name: Verificar ejecutables y metadatos antes de transferirlos
         id: binary
         env:
