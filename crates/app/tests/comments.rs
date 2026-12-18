@@ -1,7 +1,6 @@
-mod support;
+use crate::support::Manuscript;
 use gpui_kit::{TestAppContext, test::TestWindowExt};
 use lunita_application::Library;
-use support::Manuscript;
 
 #[gpui_kit::test]
 fn writing_a_multiline_note_and_resolving_it_keeps_the_passage_selectable(cx: &mut TestAppContext) {

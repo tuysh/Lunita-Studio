@@ -1,8 +1,7 @@
-mod support;
+use crate::support::Manuscript;
 use gpui_kit::{TestAppContext, test::TestWindowExt};
 use lunita_application::Library;
 use std::time::Duration;
-use support::Manuscript;
 
 #[gpui_kit::test]
 fn a_daily_goal_survives_closing_and_history_can_page_back_and_forward(cx: &mut TestAppContext) {

@@ -1,10 +1,9 @@
 //! Finder integration through native input and the real file adapter.
-mod support;
+use crate::support::Manuscript;
 use gpui_kit::{
     TestAppContext, px,
     test::{TestQueryExt, TestWindowExt},
 };
-use support::Manuscript;
 
 impl Manuscript {
     fn new(cx: &mut TestAppContext, text: &str) -> Self {

@@ -1,0 +1,67 @@
+name: Preparar contenedor de compilación en Linux
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packaging/ci/Dockerfile'
+      - 'scripts/linux_dependencies.sh'
+      - 'scripts/ci_container.sh'
+      - '.github/workflows/container.yml'
+      - '.github/workflows/checks.yml'
+      - '.github/workflows/release.yml'
+  workflow_dispatch:
+    inputs:
+      rebuild:
+        description: 'Reconstruir aunque la etiqueta ya exista en GHCR'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: linux-ci-container-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    name: Publicar entorno Ubuntu 22.04 en GHCR
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      LUNITA_RUST_TOOLCHAIN: 1.100.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          filter: blob:none
+          sparse-checkout: |
+            packaging/ci
+            scripts
+      - name: Construir y publicar solo si cambió la huella del entorno
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FORCE_REBUILD: ${{ inputs.rebuild == true }}
+        run: |
+          set -euo pipefail
+          image=$(bash scripts/ci_container.sh image)
+          owner=$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
+          printf '%s\n' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if [[ "$FORCE_REBUILD" != true ]] && docker manifest inspect "$image" >/dev/null 2>&1; then
+            echo "Image already published: $image"
+            exit 0
+          fi
+          floating="ghcr.io/${owner}/lunita-studio-ci:ubuntu-22.04"
+          docker build \
+            --pull \
+            --build-arg "RUST_TOOLCHAIN=$LUNITA_RUST_TOOLCHAIN" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.description=Entorno Ubuntu 22.04 precompilado para CI de Lunita Studio" \
+            --label "org.opencontainers.image.licenses=MPL-2.0" \
+            -t "$image" \
+            -t "$floating" \
+            -f packaging/ci/Dockerfile .
+          docker push "$image"
+          docker push "$floating"
