@@ -6,7 +6,7 @@ Abre **La última marea** desde Inicio o pulsa **Ctrl+E**. Si ya tienes proyecto
 
 ## Encuentra tu espacio de escritura
 
-En la barra vertical izquierda puedes pasar de **Escribir** a **Fichas**, **Esquema** y **Atlas**. El cambio conserva la escena activa. Si prefieres trabajar sin esa barra, abre el engranaje de abajo y desmarca **Barra de vistas**. El engranaje pasa a la parte superior. El menú con el nombre de la vista y **Ctrl+1** a **Ctrl+4** siguen disponibles.
+En la barra vertical izquierda puedes pasar de **Escribir** a **Fichas**, **Esquema** y **Atlas**. El cambio conserva la escena activa. Si prefieres trabajar sin esa barra, abre el engranaje de abajo y desmarca **Barra de vistas**. El engranaje queda al pie del índice o, si también lo pliegas, en la parte superior. Cuando la ventana es pequeña la barra se oculta automáticamente para que quepan los paneles. El menú superior y los atajos **Ctrl+1** a **Ctrl+4** siguen disponibles.
 
 La doble flecha junto al título de la historia o **Ctrl+Mayús+B** oculta el índice. **F7** muestra la sinopsis, las notas y la meta en el [Inspector](img/inspector.png). Si la ventana es muy estrecha, abre el panel que necesites y vuelve al manuscrito al terminar. Al actualizar, Lunita respeta la disposición y la tipografía que habías guardado.
 
@@ -103,13 +103,13 @@ Si una versión anterior te dejó escribir en la propia carpeta **Papelera**, ve
 
 ## Lee una transición y escribe sin distracciones
 
-El menú superior muestra el nombre de la vista actual. Al abrir el ejemplo se llama **Escribir**. Allí puedes cambiar de vista, elegir cómo leer el manuscrito y pasar de una escena a otra.
+El menú superior muestra el nombre de la vista actual. Al abrir el ejemplo se llama **Escribir**. En una ventana estrecha se reconoce por el icono de una ventana con paneles. Allí puedes cambiar de vista, elegir cómo leer el manuscrito y pasar de una escena a otra.
 
 ![Menú Escribir con escritura continua, editor dividido y concentración](img/vista.png)
 
 Abre *El faro dormido* y pulsa **F5**. Desplázate hasta *La casa azul* para leer la transición. Una línea y el título de la siguiente escena señalan la transición. Al hacer clic en el texto de la siguiente, el Inspector pasa a mostrar sus notas. Cada escena conserva su propio historial.
 
-![Dos escenas consecutivas separadas por una estrella](img/continuo.png)
+![Dos escenas consecutivas separadas por una línea y el título de La casa azul](img/continuo.png)
 
 Pulsa **F11** para ocultar los paneles y la barra de vistas. Al escribir se desvanecen los controles sin mover el texto. Mueve el puntero o pulsa **Tab** para volver a verlos. Con **Salir · F11**, **Esc** o **F11** vuelves a la disposición anterior. Si prefieres mantener la línea de escritura cerca del centro, abre **Preferencias** y activa **Máquina de escribir**. En ese menú también puedes activar **Tema oscuro**, reducir el movimiento y ampliar la interfaz hasta el 200 %.
 
@@ -130,7 +130,9 @@ La captura utiliza un historial de prueba. El reloj y el resumen de la última s
 
 ## Consulta una referencia mientras escribes
 
-Elige **Escribir → Editor dividido** o pulsa **Ctrl+Mayús+D**. También se mantiene Ctrl+Alt+D cuando está libre. Algunos escritorios usan esa combinación para mostrar el escritorio. Puedes elegir otra con **F1**. Aparecerá la misma escena en dos paneles. Abre *Mapa de la isla* desde **Investigación** en uno de ellos. Su candado permite dejarlo en modo de lectura. Cambia de panel con **F8** o haciendo clic en el texto.
+Elige **Escribir → Editor dividido** o pulsa **Ctrl+Mayús+D**. Aparecerá la misma escena en dos paneles. Abre *Mapa de la isla* desde **Investigación** en uno de ellos. Su candado permite dejarlo en modo de lectura. Cambia de panel con **F8** o haciendo clic en el texto.
+
+Si ya usabas Ctrl+Alt+D, seguirá funcionando cuando esté libre. Algunos escritorios usan esa combinación para mostrar el escritorio. Puedes elegir otra con **F1**.
 
 ![Dos paneles del editor en modo oscuro](img/division.png)
 

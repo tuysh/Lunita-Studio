@@ -42,6 +42,14 @@ Al rescatar un archivo, el adaptador SQLite copia por bloques a un archivo tempo
 
 El adaptador de almacenamiento obtiene una imagen SQLite cerrada, crea un ZIP temporal, lo publica y después retira las copias automáticas antiguas de la misma ruta. Si falla la última copia, la aplicación conserva el original guardado, avisa y permite un segundo intento de salida. Los fallos del guardado del propio proyecto mantienen la protección contra el cierre.
 
+## Página de escritura y navegación
+
+El [cálculo de paneles](../crates/ui/src/studio/panels.rs) decide primero si caben el índice, el texto y el Inspector. Vuelve a calcularlo con los 4,25 rem de la barra de vistas y solo reserva ese ancho si se mantienen los paneles elegidos. Una ventana de menos de 53 rem de ancho o 26 rem de alto, la concentración y la Papelera prescinden de la barra. Estos ajustes de espacio no modifican la preferencia guardada. La barra, el menú superior y los atajos usan los mismos modos.
+
+Las [herramientas de selección](../crates/ui/src/editor/selection_bar.rs) usan los rectángulos que ya calcula el editor para las líneas visibles. Se colocan dentro del panel activo, fuera del fragmento seleccionado, con preferencia por un hueco entre párrafos. Durante un arrastre, la composición de texto del sistema o la lectura de una referencia bloqueada permanecen ocultas. Las acciones conservan el foco del editor. [Las pruebas de página](../crates/app/tests/page.rs) verifican el formato, el efecto de Esc y la navegación con y sin la barra de vistas.
+
+La [bienvenida](../crates/ui/src/home.rs) elige la resolución de la ilustración según el tamaño real que ocupará en pantalla. Al abrir una historia se libera la imagen. La lista de recientes se dibuja sin decodificarla. Los fundidos de entrada duran 230 ms en Inicio y 145 ms al cambiar de vista. Se omiten cuando el usuario activa **Reducir movimiento**.
+
 ## Lectura y memoria
 
 Al abrir un archivo se leen la estructura del árbol, los metadatos, las notas y sinopsis y el cuerpo activo. La carga de otro cuerpo se identifica por documento y turno de selección. Una respuesta tardía nunca sustituye al documento actual. En el panel de referencia solo se admite para su propio identificador.
