@@ -1,8 +1,7 @@
-mod support;
+use crate::support::Manuscript;
 use gpui_kit::{TestAppContext, test::TestWindowExt};
 use lunita_application::{Library, Workspace};
 use lunita_domain::{Id, Kind, Location};
-use support::Manuscript;
 
 #[gpui_kit::test]
 fn aliases_open_the_same_dialogs_and_respect_the_assigned_keys(cx: &mut TestAppContext) {

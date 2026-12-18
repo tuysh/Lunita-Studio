@@ -1,9 +1,8 @@
 //! Exercise real archives and the asynchronous save/close gate with a simulated clock.
-mod support;
+use crate::support::Manuscript;
 use gpui_kit::{TestAppContext, test::TestWindowExt};
 use lunita_application::{BackupKind, Library};
 use std::time::Duration;
-use support::Manuscript;
 
 #[gpui_kit::test]
 fn manual_copy_flushes_pending_edits_and_recovers_to_a_distinct_file(cx: &mut TestAppContext) {

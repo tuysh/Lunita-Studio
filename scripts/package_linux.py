@@ -281,14 +281,24 @@ def flatpak(tmp, tree, dest, version, stamp):
         path.chmod(0o755 if path.is_dir() or path.name == NAME else 0o644)
     subprocess.run(["flatpak", "build-finish", "--no-inherit-permissions",
                     f"--command={NAME}", app], check=True)
+    subprocess.run(["ostree", f"--repo={repo}", "init", "--mode=bare-user-only"], check=True)
+    subprocess.run(["ostree", f"--repo={repo}", "config", "set", "core.fsync", "false"], check=True)
     timestamp = datetime.fromtimestamp(stamp, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    subprocess.run(["flatpak", "build-export", f"--timestamp={timestamp}", repo, app, "stable"],
+    subprocess.run(["flatpak", "build-export", "--disable-fsync", "--no-update-summary",
+                    f"--timestamp={timestamp}", repo, app, "stable"],
                    check=True)
     package = dest / f"Lunita-Studio-{version}-x86_64.flatpak"
     subprocess.run(["flatpak", "build-bundle",
                     "--runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo",
                     repo, package, APP_ID, "stable"], check=True)
     return package
+
+
+def scratch_parent():
+    shm = Path("/dev/shm")
+    if os.getenv("CI") and shm.is_dir() and shutil.disk_usage(shm).free >= 2 * 1024**3:
+        return shm
+    return None
 
 
 def checksum(path):
@@ -337,7 +347,7 @@ def main():
     dest = args.output.resolve()
     dest.mkdir(exist_ok=True, parents=True)
     artifacts = []
-    with tempfile.TemporaryDirectory(prefix="lunita-package-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="lunita-package-", dir=scratch_parent()) as tmp:
         tmp = Path(tmp)
         name = f"{NAME}-{version}-linux-{host.split('-')[0]}"
         files = tmp / name

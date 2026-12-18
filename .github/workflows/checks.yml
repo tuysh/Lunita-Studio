@@ -2,13 +2,23 @@ name: Comprobar Lunita en Linux
 
 on:
   pull_request:
+    paths:
+      - Cargo.toml
+      - Cargo.lock
+      - 'crates/**'
+      - 'packaging/ci/Dockerfile'
+      - '.github/workflows/checks.yml'
+      - 'scripts/ci_container.sh'
+      - 'scripts/linux_dependencies.sh'
   push:
     branches: [main]
     paths:
       - Cargo.toml
       - Cargo.lock
       - 'crates/**'
+      - 'packaging/ci/Dockerfile'
       - '.github/workflows/checks.yml'
+      - 'scripts/ci_container.sh'
       - 'scripts/linux_dependencies.sh'
   workflow_call:
   workflow_dispatch:
@@ -20,30 +30,34 @@ jobs:
   tests:
     name: Formato, Clippy y pruebas
     runs-on: ubuntu-22.04
-    timeout-minutes: 45
+    timeout-minutes: 30
     # A called workflow inherits the caller's workflow name. Keep a separate group.
     concurrency:
       group: linux-checks-${{ github.event_name }}-${{ github.ref }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.ref == 'refs/heads/main' && github.event_name == 'push') }}
     env:
       CARGO_INCREMENTAL: '0'
-      RUSTUP_TOOLCHAIN: 1.100.1
+      LUNITA_RUST_TOOLCHAIN: 1.100.1
+      CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS: -C link-arg=-fuse-ld=lld
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Preparar Rust y dependencias del escritorio en paralelo
-        run: |
-          bash scripts/linux_dependencies.sh &
-          deps=$!
-          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component clippy,rustfmt --no-self-update
-          wait "$deps"
-      - run: cargo fmt --all --check
+          filter: blob:none
+          sparse-checkout: |
+            crates
+            packaging/ci
+            scripts
+      - name: Preparar entorno precompilado o dependencias en paralelo
+        run: bash scripts/ci_container.sh prepare checks
+      - run: bash scripts/ci_container.sh run cargo fmt --all --check
       - name: Reutilizar dependencias de Rust
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          shared-key: ubuntu-22.04-checks
+          shared-key: ubuntu-22.04-checks-${{ env.LUNITA_RUST_TOOLCHAIN }}
+          add-rust-environment-hash-key: 'false'
           cache-bin: 'false'
+          cache-on-failure: 'false'
           save-if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
-      - run: cargo clippy --locked --workspace --all-targets --features driver -- -D warnings
-      - run: cargo test --locked --workspace
+      - run: bash scripts/ci_container.sh run cargo clippy --locked --workspace --all-targets --features driver -- -D warnings
+      - run: bash scripts/ci_container.sh run cargo test --locked --workspace --lib --bins --tests --features driver

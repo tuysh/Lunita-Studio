@@ -34,6 +34,9 @@ clone_on_ref_ptr = "warn"
 [profile.dev]
 debug = 0
 
+[profile.dev.build-override]
+debug = 0
+
 [profile.release]
 strip = "symbols"
 overflow-checks = true
