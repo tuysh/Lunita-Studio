@@ -51,7 +51,7 @@ fn main() {
             })
             .detach();
             let options = WindowOptions {
-                app_id: Some("io.github.tuysh.LunitaStudio".into()),
+                app_id: Some("me.lunita.Studio".into()),
                 window_min_size: Some(size(px(700.), px(460.))),
                 window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
                     None,

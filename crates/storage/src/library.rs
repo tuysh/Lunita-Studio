@@ -4,7 +4,7 @@ use lunita_application::{
 use lunita_domain::{Document, Id, Project, Selection, Template};
 use serde::{Deserialize, Serialize};
 use std::{
-    env, fs,
+    fs,
     io::Write,
     path::{Path, PathBuf},
 };
@@ -28,26 +28,7 @@ impl LocalLibrary {
     }
 
     pub fn discover() -> Self {
-        let home = env::var_os("HOME")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from("."));
-        let dir = |var, fallback: &str| {
-            env::var_os(var)
-                .map(PathBuf::from)
-                .filter(|p| p.is_absolute())
-                .unwrap_or_else(|| home.join(fallback))
-                .join("lunita-studio")
-        };
-        let documents = ["Documentos", "Documents"]
-            .into_iter()
-            .map(|d| home.join(d))
-            .find(|p| p.is_dir())
-            .unwrap_or_else(|| home.clone());
-        Self::new(
-            dir("XDG_CONFIG_HOME", ".config"),
-            dir("XDG_DATA_HOME", ".local/share"),
-            documents,
-        )
+        super::paths::discover()
     }
 }
 

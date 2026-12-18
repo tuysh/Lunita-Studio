@@ -4,6 +4,7 @@ mod docx;
 mod import;
 mod library;
 mod output;
+mod paths;
 mod rtf;
 mod sample;
 mod scrivener;

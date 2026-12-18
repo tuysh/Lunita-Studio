@@ -10,6 +10,7 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+dirs = "6"
 lunita-domain.workspace = true
 lunita-application.workspace = true
 rusqlite = { version = "0.44", features = ["bundled", "backup", "blob", "fallible_uint"] }

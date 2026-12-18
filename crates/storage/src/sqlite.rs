@@ -161,6 +161,7 @@ fn create_using(path: &Path, fill: impl FnOnce(&mut Connection) -> Result<()>) -
 
 pub(crate) fn open(path: &Path, archive: PathBuf) -> Result<Opened> {
     let path = path.canonicalize().map_err(disk)?;
+    super::paths::check_project_folder(&path)?;
     let file = OpenOptions::new()
         .read(true)
         .write(true)
