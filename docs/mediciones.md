@@ -1,5 +1,110 @@
 # Medir el editor en Linux
 
+## Lunita Studio 1.2.0
+
+Con el subrayado ortográfico activo y **1 000 escenas**, Lunita 1.2.0 usó **172,05 MiB de RAM** al abrir el proyecto y **172,20 MiB** tras 400 cambios de escena. La CPU en reposo fue del **0,37 % de un núcleo**, medida durante 30 segundos. En Inicio, sin proyectos recientes, la ilustración apareció a los 1 733 ms y el proceso ocupaba 178,36 MiB.
+
+### Memoria y navegación
+
+| 1 000 escenas | Subrayado activo | Desactivado desde el arranque |
+| --- | ---: | ---: |
+| Primer texto visible | 1 568,95 ms | 1 555,01 ms |
+| RSS al abrir | 172,05 MiB | 161,81 MiB |
+| PSS al abrir | 150,74 MiB | 140,50 MiB |
+| Cambio de escena, mediana | 20,05 ms | 20,01 ms |
+| Cambio de escena, percentil 95 | 36,64 ms | 35,56 ms |
+| RSS tras 200 cambios | 172,20 MiB | 167,30 MiB |
+| RSS tras 400 cambios | 172,20 MiB | 167,30 MiB |
+
+Las cifras son medianas de tres procesos por configuración. El recorrido hace dos viajes de ida y vuelta por las primeras 101 escenas de un libro con textos cortos. La memoria residente (RSS) incluye las páginas compartidas. PSS prorratea su coste. Con el [subrayado activo](performance/recorrido-v1.2.0.jsonl), el diccionario se carga al revisar el primer texto. En la [segunda serie](performance/sin-ortografia-v1.2.0.jsonl) se desactivó antes del arranque. Al desactivarlo con una historia abierta, el diccionario ya cargado sigue disponible para revisar con F3.
+
+### Escritura y guardado
+
+En una escena de 50 000 palabras, a cinco pulsaciones por segundo, la mediana desde la tecla hasta el primer cambio de la línea fue de **24,79 ms**. El percentil 95 fue de 61,17 ms y el proceso usó el 21,09 % de un núcleo, incluido el dibujo por software. Se hicieron diez pruebas de 36 pulsaciones y se verificó el texto guardado en todas.
+
+Para dar una idea de la variación, el percentil 95 por proceso estuvo entre 37,97 y 77,35 ms. Con 36 pulsaciones corresponde a la segunda más lenta. Primero se calculan los percentiles de cada proceso y después la mediana de los diez resultados.
+
+En las tres pruebas de [autoguardado](performance/inicio-v1.2.0.jsonl) se escribió sin pausa. La mediana fue de 50 letras guardadas mientras aún se tecleaba. La mediana hasta verificar las 60 letras fue de 508 ms desde la última tecla.
+
+### Pegar y deshacer
+
+| Texto pegado | Visible 1.1.1 | Visible 1.2.0 | Verificado 1.1.1 | Verificado 1.2.0 | Pico RSS 1.1.1 | Pico RSS 1.2.0 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 50 000 palabras | 48,84 ms | 60,90 ms | 67,43 ms | 75,31 ms | 178,69 MiB | 172,55 MiB |
+| 500 000 palabras | 52,93 ms | 75,58 ms | 104,10 ms | 157,31 ms | 186,40 MiB | 182,22 MiB |
+| 2 000 000 de palabras | 133,83 ms | 174,66 ms | 251,26 ms | 441,73 ms | 210,17 MiB | 206,36 MiB |
+| 2 000 000 en un párrafo | 120,24 ms | 160,64 ms | 202,75 ms | 265,79 ms | 212,15 MiB | 206,21 MiB |
+
+Cada fila compara diez procesos por versión. El reloj empieza en **Ctrl+V**. La primera medida termina cuando aparecen las letras en pantalla. La segunda incluye el guardado manual y la comparación del cuerpo completo en SQLite. El pico de memoria incluye el guardado. Salvo en la última fila, los párrafos tienen doce palabras. En los 80 pegados se verificó el contenido completo, se deshizo la operación y se comprobó el original.
+
+Los resultados de [1.2.0](performance/editor-v1.2.0.jsonl) son de la compilación final. Los de 1.1.1 combinan [tres rondas](performance/studio-v1.1.1.jsonl) y [otras siete](performance/pegado-adicional-v1.1.1.jsonl) que se alternaron con una compilación preliminar de 1.2.0 ([primera serie](performance/studio-a9b203d.jsonl) y [ampliación](performance/pegado-adicional-a9b203d.jsonl)). En estas sesiones, la 1.2.0 tardó más en mostrar y guardar el primer pegado en los cuatro tamaños, y usó menos memoria. Las series se midieron en momentos distintos. Su diferencia no aísla el efecto del cambio de versión. El [ensayo de integridad](#integridad-del-pegado-en-120) documenta el problema de X11 que apareció durante el desarrollo.
+
+### Memoria al repetir el pegado
+
+Para comprobar el efecto del último ajuste se alternaron dos compilaciones de 1.2.0 que solo difieren en el hilo que atiende la cola de guardado. En cinco procesos por versión se pegó una vez un texto de dos millones de palabras. [Antes del cambio](performance/primer-pegado-a9b203d.jsonl) la mediana fue de 109,64 ms para ver el texto y 270,64 ms para verificar el guardado. [Después del cambio](performance/primer-pegado-v1.2.0.jsonl) fue de 124,43 y 248,54 ms respectivamente. La diferencia respecto de la tabla anterior ilustra la variación entre sesiones en este equipo compartido.
+
+En otra serie, cada proceso recibió **21 pegados de dos millones de palabras** en párrafos de doce. Después de cada uno se guardó el texto completo, se verificó y se deshizo el cambio. Se alternaron tres procesos de cada compilación. Se comprobaron los 126 pegados.
+
+| Lunita 1.2.0 | RSS al abrir | Visible, mediana | Percentil 95 | Hasta verificar, mediana | RSS final | Pico RSS |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Antes del ajuste](performance/guardado-a9b203d.jsonl) | 164,84 MiB | 71,63 ms | 139,39 ms | 135,88 ms | 282,53 MiB | 282,53 MiB |
+| [Con el ajuste](performance/guardado-v1.2.0.jsonl) | 166,00 MiB | 70,96 ms | 101,16 ms | 124,73 ms | 221,50 MiB | 221,50 MiB |
+
+Al mantener la cola de SQLite en un mismo hilo por proyecto, la mediana al terminar bajó **61,03 MiB** en esta prueba. Los tiempos de la tabla se calculan sobre los veinte pegados siguientes al primero. La memoria final y el pico incluyen la última operación de deshacer. En una comprobación independiente de 15 aperturas de la historia de ejemplo, se revisaron los hilos y archivos abiertos en `/proc`. El hilo de guardado y los descriptores del proyecto se liberaron en cada regreso a Inicio.
+
+### Revisar hasta la última palabra
+
+El [ensayo de revisión](../scripts/measure_review.py) sitúa una única errata en la última palabra del proyecto. El cronómetro empieza al pulsar **F3** al principio de la escena o al elegir **Todo el manuscrito** en el panel de Ortografía. Se detiene cuando aparece la sugerencia «canción». La prueba aplica la sugerencia, comprueba el texto guardado y deshace el cambio. Después de cerrar, comprueba todas las escenas y la integridad de SQLite.
+
+| Proyecto | Sugerencia visible | RSS antes | RSS al sugerir | Pico RSS |
+| --- | ---: | ---: | ---: | ---: |
+| 50 000 palabras en una escena | 135,16 ms | 166,05 MiB | 173,07 MiB | 173,07 MiB |
+| 1 000 escenas de 1 000 palabras | 420,83 ms | 172,21 MiB | 172,53 MiB | 173,20 MiB |
+| 2 000 000 de palabras en una escena | 296,83 ms | 180,68 MiB | 187,67 MiB | 187,67 MiB |
+
+Son medianas de [tres procesos por caso](performance/revision-v1.2.0.jsonl). El pico se lee al aparecer la sugerencia e incluye el arranque. La prueba usa un vocabulario deliberadamente reducido y el diccionario ya está cargado. En una novela con mayor variedad de palabras puede aumentar el tiempo de revisión.
+
+### Repetir las mediciones de 1.2.0
+
+Las pruebas usaron [el código de la versión final](https://github.com/tuysh/Lunita-Studio/commit/bfb406fb243517052b27ebbb33a2f90c97308c9d), Rust 1.100.1, Debian 13 x86-64, cuatro núcleos virtuales compartidos, una pantalla Xvfb de 1 440 × 900 y Mesa llvmpipe 25.0.7. Los paquetes de GitHub se compilan por separado en Ubuntu 22.04. La [descripción de los ensayos](#qué-mide-cada-prueba) explica cómo interpretar las cifras. Cada proceso usa un proyecto y un directorio de usuario temporales.
+
+Se respetaron los valores iniciales de cada versión. En la 1.2.0 se ve la barra de vistas y el Inspector empieza cerrado, con letra de 23 e interlineado de 1,5. En la 1.1.1 el Inspector se abre de entrada, con letra de 19 e interlineado de 1,65.
+
+```sh
+cargo build --release --locked
+app=target/release/lunita-studio
+export LUNITA_PRIVATE_XVFB=1 GPUI_X11_SCALE_FACTOR=1
+pantalla_privada() {
+  xvfb-run -a -s '-screen 0 1440x900x24' python3 "$@"
+}
+pantalla_privada scripts/measure_linux.py "$app" --runs 3 --idle 30 \
+  --cases scenes-1000 > recorrido.jsonl
+pantalla_privada scripts/measure_linux.py "$app" --runs 10 --idle 0 \
+  --cases typing-5hz paste-12-50000 paste-12-500000 paste-12-2000000 \
+  paste-2000000-2000000 > editor.jsonl
+pantalla_privada scripts/measure_linux.py "$app" --runs 3 --idle 0 \
+  --no-spelling --cases scenes-1000 > sin-ortografia.jsonl
+pantalla_privada scripts/measure_review.py "$app" --runs 3 > revision.jsonl
+pantalla_privada scripts/measure_linux.py "$app" --runs 3 --idle 0 \
+  --cases home autosave > inicio.jsonl
+python3 scripts/summarize_linux.py recorrido.jsonl editor.jsonl \
+  sin-ortografia.jsonl revision.jsonl inicio.jsonl
+```
+
+Para aislar el cambio del guardado, sustituye `/ruta/anterior/lunita-studio` por la compilación de [a9b203d](https://github.com/tuysh/Lunita-Studio/commit/a9b203d1932638828dba22d7b48eb2fea73dac75) y usa archivos de salida nuevos.
+
+```sh
+pantalla_privada scripts/measure_linux.py "$app" --runs 5 --idle 0 \
+  --compare /ruta/anterior/lunita-studio --comparison-output primero-anterior.jsonl \
+  --cases paste-12-2000000 > primero.jsonl
+pantalla_privada scripts/measure_linux.py "$app" --runs 3 --idle 0 \
+  --compare /ruta/anterior/lunita-studio --comparison-output anterior.jsonl \
+  --cases paste-warm-12-2000000 > guardado.jsonl
+python3 scripts/summarize_linux.py primero-anterior.jsonl primero.jsonl anterior.jsonl guardado.jsonl
+```
+
+Para repetir los diez pegados de cada tamaño con [1.1.1](https://github.com/tuysh/Lunita-Studio/tree/v1.1.1), usa el comando que genera `editor.jsonl` con el ejecutable antiguo y un archivo de salida distinto. El script reconoce la disposición anterior del editor al consultar la versión.
+
 ## Lunita Studio 1.1.0
 
 Con un manuscrito de **1 000 escenas**, Lunita usó **167,36 MiB** de memoria residente (RSS) al abrir y el **0,57 % de un núcleo** en reposo. Después de 400 cambios de escena, el proceso ocupaba 173,45 MiB.

@@ -4,7 +4,7 @@ Un editor de escritorio en español para planear, escribir y revisar historias e
 
 [Descargas para Linux](https://github.com/tuysh/Lunita-Studio/releases/latest) · [Instalación](packaging/linux/LEEME.md) · [Rendimiento](docs/mediciones.md)
 
-**En desarrollo en `main`** · La versión de prueba 1.2.0 incorpora la [revisión ortográfica](docs/guia.md#ortografía-y-autocorrección). La descarga estable 1.1.1 todavía no incluye esta función.
+**[Novedades de Lunita 1.2.0](https://github.com/tuysh/Lunita-Studio/releases/tag/v1.2.0)** · Revisa en español sin conexión, comenta pasajes, vincula personajes con escenas y comparte el libro en Word o EPUB. Si vienes de Scrivener, consulta la [guía para traer tu historia](docs/guia.md#si-vienes-de-scrivener).
 
 ![La última marea abierta en el editor de Lunita Studio](docs/img/escritura.png)
 
@@ -16,17 +16,27 @@ Elige **Nueva historia** y escribe un título. Decide dónde guardar el archivo 
 
 ![Pantalla de inicio de Lunita con el atajo a la historia de ejemplo](docs/img/inicio.png)
 
+## La página de escritura
+
+La barra vertical reúne las cuatro vistas del libro. Usa el engranaje de **Preferencias → Barra de vistas** para ocultarla. El menú de arriba conserva el nombre de la vista actual y sus atajos. Puedes plegar el índice con **Ctrl+Mayús+B** y consultar las notas y la sinopsis con **F7**.
+
+Selecciona una frase para darle formato o comentarla. Pulsa **Esc** para ocultar la barra flotante sin perder la selección. En [**Aa**](docs/img/formato.png) puedes cambiar la letra y el espaciado, resaltar un fragmento o abrir la ortografía.
+
+| Una frase seleccionada | Escritura en modo oscuro |
+| --- | --- |
+| [![Selección en El faro dormido](docs/img/seleccion.png)](docs/img/seleccion.png) | [![El editor con fondo grafito](docs/img/noche.png)](docs/img/noche.png) |
+
 ## Del esquema a la última revisión
 
-- **Organiza** escenas, carpetas y referencias en el árbol del proyecto. El faro se repliega cuando hace falta espacio para más filas.
+- **Organiza** escenas, carpetas y referencias en el árbol del proyecto. Pliega las partes terminadas para tener a mano las escenas en las que trabajas.
 - **Planifica** con las fichas agrupadas por parte. En [Esquema](docs/img/esquema.png) puedes plegar una carpeta sin perder su recuento de palabras. La indicación **Parcial** distingue las metas que solo cubren parte del texto. Las escenas conservan el mismo orden en las tres vistas.
 - **Conecta** personajes, lugares y tramas en el [Atlas de la historia](docs/guia.md#relaciona-personajes-lugares-y-tramas). Consulta sus apariciones y las escenas en común. En el mapa puedes ver y editar las relaciones sin cargar la prosa.
-- **Escribe** en una escena, recorre el libro en continuo o abre dos paneles desde [Vista](docs/img/vista.png). El pie identifica el panel activo y cuenta las palabras de la escena o de la selección. En **Concentración** los controles desaparecen al escribir y vuelven al mover el puntero.
+- **Escribe** en una escena, recorre el libro en continuo o abre dos paneles desde el [menú de la vista actual](docs/img/vista.png). El pie identifica el panel activo y cuenta las palabras de la escena o de la selección. En **Concentración** los controles desaparecen al escribir y vuelven al mover el puntero.
 - **Sigue tu avance** con una [meta diaria y sesiones cronometradas](docs/guia.md#consulta-tu-avance-y-escribe-con-temporizador). El gráfico distingue días de crecimiento y días de recorte. El reloj se puede pausar sin interrumpir el editor.
 - **Comenta** un pasaje sin cambiar la prosa. Puedes [saltar de una nota a su fragmento](docs/guia.md#comenta-un-fragmento), resolverla e incluso volver a vincularla si quitas la frase original.
 - **Corrige** nombres o frases con [Buscar y reemplazar](docs/guia.md#buscar-y-reemplazar). Puedes avanzar aparición por aparición o cambiarlas todas en la escena y deshacer el lote en un paso. Los filtros distinguen mayúsculas, palabras completas y expresiones regulares.
 - **Recupera** escenas y carpetas desde la [Papelera](docs/guia.md#recupera-una-escena). Puedes leer y copiar el texto antes de restaurarlo. La papelera se vacía únicamente cuando lo confirmas.
-- **Revisa** la sinopsis y las notas en el Inspector. El reloj muestra cuántas [instantáneas](docs/img/historial.png) tiene cada escena. Al [comparar dos versiones](docs/img/comparar.png) puedes saltar entre las frases añadidas y retiradas y ver cuánto varió el recuento de palabras. Al restaurar, Lunita conserva el texto que reemplazas.
+- **Revisa** la sinopsis y las notas en el [Inspector](docs/img/inspector.png). El reloj muestra cuántas [instantáneas](docs/img/historial.png) tiene cada escena. Al [comparar dos versiones](docs/img/comparar.png) puedes saltar entre las frases añadidas y retiradas y ver cuánto varió el recuento de palabras. Al restaurar, Lunita conserva el texto que reemplazas.
 
 | Fichas | Dos escenas en modo oscuro |
 | --- | --- |
@@ -56,7 +66,7 @@ Elige **Nueva historia** y escribe un título. Decide dónde guardar el archivo 
 | Buscar o reemplazar en la escena | Ctrl+F o Ctrl+H |
 | Importar un manuscrito o compilarlo | Ctrl+Mayús+O o Ctrl+Mayús+E |
 | Activar la escritura continua | F5 |
-| Dividir el editor o cambiar de panel | Ctrl+Alt+D o F8 |
+| Dividir el editor o cambiar de panel | Ctrl+Mayús+D o F8 |
 | Ver el Inspector o las instantáneas | F7 o F9 |
 | Activar o desactivar concentración | F11 (Esc también permite salir) |
 | Cambiar el tema claro u oscuro | Ctrl+Mayús+L |
@@ -78,13 +88,13 @@ Lunita 1.2.0 abre los archivos `.lun` de las versiones 1.0.0, 1.1.0 y 1.1.1. Con
 
 **[Copias de seguridad](docs/guia.md#recupera-una-historia-completa)** se abre con Ctrl+Alt+B desde Inicio o desde el editor. Lunita conserva las diez últimas copias automáticas de cada historia en este equipo. Puedes crear y conservar copias manuales, buscar por título o ruta y recuperar la historia en un archivo nuevo.
 
-**Importar manuscrito** crea un proyecto independiente a partir de DOCX, TXT, RTF, OpenWriting o un proyecto descomprimido de Scrivener. La [conversión desde Scrivener](docs/guia.md#si-vienes-de-scrivener) es parcial y experimental. Se ha probado con datos sintéticos. Lee los [formatos admitidos y los límites de conversión](docs/formato-lun.md) antes de importar. Los archivos adjuntos se quedan en el original.
+**Importar manuscrito** crea un proyecto independiente a partir de DOCX, TXT, RTF, OpenWriting o un proyecto descomprimido de Scrivener. La conversión desde Scrivener es parcial y experimental. Se ha probado con datos sintéticos. Lee los [formatos admitidos y los límites de conversión](docs/formato-lun.md) antes de importar. Los archivos adjuntos se quedan en el original.
 
 **[Compilar manuscrito](docs/guia.md#comparte-tu-manuscrito)** genera un DOCX para Word y LibreOffice, un EPUB con índice navegable, HTML, Markdown o texto. Revisa el orden y el recuento de palabras, firma con tu nombre o seudónimo y elige si quieres compartir los títulos de tus escenas. La maquetación de portadas y páginas y la personalización del PDF quedan para la última etapa del proyecto.
 
 ## Consumo de recursos
 
-En la [prueba de la versión 1.1.0](docs/mediciones.md#lunita-studio-110) con renderizado por software, Lunita usó 179 MiB de RAM en Inicio y 167 MiB con 1 000 escenas. Con ese proyecto en reposo consumió el 0,57 % de un núcleo. Al pegar dos millones de palabras en párrafos cortos, la mediana hasta ver el texto fue de 142 ms y la del pico de memoria fue de 210 MiB. Las cifras cambian según el equipo y el controlador gráfico.
+En la [prueba de rendimiento en Linux](docs/mediciones.md#lunita-studio-120) con renderizado por software, Lunita 1.2.0 usó **172 MiB de RAM** con 1 000 escenas y el **0,37 % de un núcleo en reposo**. Con el subrayado desactivado desde el arranque usó 162 MiB. Al pegar dos millones de palabras en párrafos cortos, la mediana hasta ver el texto fue de 175 ms. Guardarlo y comprobarlo llevó 442 ms desde Ctrl+V. Los resultados dependen del equipo y del controlador gráfico.
 
 ## Compilar y ejecutar en Linux
 
@@ -121,4 +131,4 @@ cargo test --workspace --locked
 
 Las [mediciones en Linux](docs/mediciones.md) incluyen memoria, CPU en reposo, escritura, navegación y pegados grandes. Se publican los datos sintéticos y las instrucciones para repetir las pruebas bajo Xvfb con renderizado por software.
 
-Las fuentes, los iconos y la ilustración de Inicio se describen en los [créditos visuales](crates/ui/assets/README.md).
+La [revisión visual](design-qa.md) compara la propuesta con la aplicación en uso. Las fuentes, los iconos y la ilustración de Inicio se describen en los [créditos visuales](crates/ui/assets/README.md).
