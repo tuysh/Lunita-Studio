@@ -669,7 +669,7 @@ impl Studio {
                     .flex_none()
                     .px_4()
                     .gap_1()
-                    .when(settings_here, |v| v.child(self.quick_prefs(cx)))
+                    .when(settings_here, |v| v.child(self.quick_prefs(false, cx)))
                     .child(div().flex_1())
                     .when(goal > 0, |v| {
                         v.child(

@@ -4,7 +4,9 @@ Un editor de escritorio en español para planear, escribir y revisar historias e
 
 [Descargas para Linux](https://github.com/tuysh/Lunita-Studio/releases/latest) · [Instalación](packaging/linux/LEEME.md) · [Rendimiento](docs/mediciones.md)
 
-**[Novedades de Lunita 1.2.0](https://github.com/tuysh/Lunita-Studio/releases/tag/v1.2.0)** · Revisa en español sin conexión, comenta pasajes, vincula personajes con escenas y comparte el libro en Word o EPUB. Si vienes de Scrivener, consulta la [guía para traer tu historia](docs/guia.md#si-vienes-de-scrivener).
+**[Lunita 1.2.1](packaging/linux/RELEASE.md)** corrige la alineación de la cabecera con los [botones de ventana a la izquierda](docs/img/cerrar-izquierda.png) y el tamaño del engranaje de Preferencias.
+
+Revisa en español sin conexión, comenta pasajes, vincula personajes con escenas y comparte el libro en Word o EPUB. Si vienes de Scrivener, consulta la [guía para traer tu historia](docs/guia.md#si-vienes-de-scrivener).
 
 ![La última marea abierta en el editor de Lunita Studio](docs/img/escritura.png)
 
@@ -84,7 +86,7 @@ Pulsa **F3** para revisar una escena o el manuscrito entero. El panel muestra ca
 
 ## Archivos y compatibilidad
 
-Lunita 1.2.0 abre los archivos `.lun` de las versiones 1.0.0, 1.1.0 y 1.1.1. Conserva una copia independiente de tus manuscritos. El guardado automático se activa al hacer una pausa de medio segundo, al cambiar de ventana o cada diez segundos si sigues escribiendo. **Guardar una copia** permite elegir otro archivo sin interrumpir la edición del original.
+Lunita 1.2.1 abre los archivos `.lun` de las versiones 1.0.0, 1.1.0, 1.1.1 y 1.2.0. Conserva una copia independiente de tus manuscritos. El guardado automático se activa al hacer una pausa de medio segundo, al cambiar de ventana o cada diez segundos si sigues escribiendo. **Guardar una copia** permite elegir otro archivo sin interrumpir la edición del original.
 
 **[Copias de seguridad](docs/guia.md#recupera-una-historia-completa)** se abre con Ctrl+Alt+B desde Inicio o desde el editor. Lunita conserva las diez últimas copias automáticas de cada historia en este equipo. Puedes crear y conservar copias manuales, buscar por título o ruta y recuperar la historia en un archivo nuevo.
 
@@ -113,8 +115,8 @@ Si falla el controlador Vulkan, usa **Abrir con OpenGL** en el menú contextual 
 
 ```sh
 python3 scripts/package_linux.py
-python3 scripts/package_linux.py --release --tag v1.2.0
-python3 scripts/verify_linux.py --tag v1.2.0 --smoke
+python3 scripts/package_linux.py --release --tag v1.2.1
+python3 scripts/verify_linux.py --tag v1.2.1 --smoke
 ```
 
 El primer comando crea un archivo `.tar.gz` para la arquitectura del equipo. El segundo crea AppImage, RPM y DEB para Linux x86-64 en `dist/` con sus sumas SHA-256. El tercero verifica los paquetes y los ejecuta en pantallas virtuales. En Ubuntu se necesitan `curl`, `dpkg-dev`, `rpm`, `cpio`, `desktop-file-utils`, `shared-mime-info` y las [dependencias de las pruebas gráficas](docs/mediciones.md). La [guía de publicación](docs/publicacion.md) explica el ensayo en GitHub Actions y la publicación automática al subir una etiqueta.
