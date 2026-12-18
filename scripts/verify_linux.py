@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""Check the exact three release packages without installing them on the host."""
+"""Check the Flatpak and AppImage without installing them on the host."""
 import argparse
+import configparser
+import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
@@ -38,33 +40,38 @@ def smoke(executable, case, tmp, server):
 def verify(directory, tag, graphical, reference=None, jobs=1):
     require(re.fullmatch(r"v\d+\.\d+\.\d+", tag), f"Expected a release tag, got {tag!r}")
     version = tag[1:]
-    deb = directory / f"{NAME}_{version}_amd64.deb"
-    rpm = directory / f"{NAME}-{version}-1.x86_64.rpm"
+    bundle = directory / f"Lunita-Studio-{version}-x86_64.flatpak"
     image = directory / f"Lunita-Studio-{version}-x86_64.AppImage"
-    expected = [f"{checksum(p)}  {p.name}" for p in (deb, rpm, image)]
+    expected = [f"{checksum(p)}  {p.name}" for p in (bundle, image)]
     require((directory / "SHA256SUMS").read_text().splitlines() == expected,
-            "SHA256SUMS must match all three packages")
+            "SHA256SUMS must match both packages")
     wanted = f"Lunita Studio {version}"
     with tempfile.TemporaryDirectory(prefix="lunita-verify-") as tmp:
         tmp = Path(tmp)
-        debroot, rpmroot, app = tmp / "deb", tmp / "rpm", tmp / "squashfs-root"
-        require(output("dpkg-deb", "-f", deb, "Version") == version, "Wrong DEB version")
-        require(output("dpkg-deb", "-f", deb, "Architecture") == "amd64", "Wrong DEB architecture")
-        deb_deps = output("dpkg-deb", "-f", deb, "Depends")
-        require(all(dep in deb_deps for dep in ("libc6", "libxkbcommon-x11-0", "libvulkan1", "libegl1")),
-                "DEB is missing native requirements")
-        sp.run(["dpkg-deb", "-x", deb, debroot], check=True)
-        rpm_info = ["rpm", "--dbpath", tmp / "rpmdb", "-qp"]
-        require(output(*rpm_info, "--qf", "%{VERSION}.%{ARCH}", rpm) == version + ".x86_64",
-                "Wrong RPM version or architecture")
-        deps = output(*rpm_info, "--requires", rpm)
-        require(all(dep in deps for dep in ("libc.so.6", "libxkbcommon-x11", "libvulkan.so.1", "libEGL.so.1")),
-                "RPM is missing native requirements")
-        rpmroot.mkdir()
-        with sp.Popen(["rpm2cpio", rpm], stdout=sp.PIPE) as stream:
-            sp.run(["cpio", "-idm", "--no-absolute-filenames", "--quiet"],
-                   cwd=rpmroot, stdin=stream.stdout, check=True)
-            require(stream.wait() == 0, "rpm2cpio failed")
+        checkout, app = tmp / "flatpak", tmp / "squashfs-root"
+        repo = tmp / "repo"
+        sp.run(["ostree", f"--repo={repo}", "init", "--mode=archive-z2"], check=True)
+        sp.run(["flatpak", "build-import-bundle", repo, bundle], check=True)
+        ref = f"app/{APP_ID}/x86_64/stable"
+        sp.run(["ostree", f"--repo={repo}", "checkout", "--user-mode", ref, checkout], check=True)
+        packaged = configparser.ConfigParser()
+        packaged.read(checkout / "metadata")
+        declared = configparser.ConfigParser()
+        declared.read(ROOT / "packaging/linux/flatpak.ini")
+        require(packaged == declared, "Unexpected runtime, command or Flatpak permissions")
+        require(packaged["Application"]["name"] == APP_ID and
+                packaged["Application"]["command"] == NAME, "Wrong Flatpak application ID or command")
+        flat = checkout / "files"
+        export = checkout / "export/share"
+        for relative in (f"applications/{APP_ID}.desktop", f"mime/packages/{APP_ID}.xml",
+                         f"icons/hicolor/scalable/apps/{APP_ID}.svg"):
+            require((export / relative).is_file(), f"Missing desktop export: {relative}")
+        meta = flat / f"share/metainfo/{APP_ID}.metainfo.xml"
+        component = ET.parse(meta).getroot()
+        require(component.findtext("id") == APP_ID and
+                component.findtext("launchable") == APP_ID + ".desktop" and
+                component.find("releases/release").get("version") == version,
+                "Flatpak installer metadata mismatch")
         require(output(image, "--appimage-extract-and-run", "--version", cwd=tmp) == wanted,
                 "AppImage runtime failed")
         sp.run([image, "--appimage-extract"], cwd=tmp, check=True, stdout=sp.DEVNULL)
@@ -82,11 +89,11 @@ def verify(directory, tag, graphical, reference=None, jobs=1):
         if reference is None:
             reference = checksum(Path(os.getenv("CARGO_TARGET_DIR", ROOT / "target")) / "release" / NAME)
         require(re.fullmatch(r"[0-9a-f]{64}", reference), "Invalid executable SHA-256")
-        for base in [debroot, rpmroot, app]:
-            exe = base / "usr/bin" / NAME
-            require(reference == checksum(exe), f"Unexpected binary in {base.name}")
-            require(output(exe, "--version") == wanted, f"Wrong executable version in {base.name}")
-            share = base / "usr/share"
+        for base in [flat, app / "usr"]:
+            exe = base / "bin" / NAME
+            require(reference == checksum(exe), f"Unexpected binary in {base.parent.name}")
+            require(output(exe, "--version") == wanted, f"Wrong executable version in {base.parent.name}")
+            share = base / "share"
             for path in [share / "doc" / NAME / "copyright",
                          share / "icons/hicolor/scalable/apps" / f"{APP_ID}.svg",
                          share / "mime/packages" / f"{APP_ID}.xml"]:
@@ -94,16 +101,21 @@ def verify(directory, tag, graphical, reference=None, jobs=1):
             notices = (share / "doc" / NAME / "copyright").read_text(encoding="utf-8")
             require("RLA-ES 2.9" in notices and "spellbook 0.4.2" in notices
                     and "Mozilla Public License Version 2.0" in notices,
-                    f"Missing Spanish proofreader notices in {base.name}")
-            sp.run(["desktop-file-validate", share / "applications" / f"{APP_ID}.desktop"], check=True)
+                    f"Missing Spanish proofreader notices in {base.parent.name}")
+            desktop = share / "applications" / f"{APP_ID}.desktop"
+            sp.run(["desktop-file-validate", desktop], check=True)
+            lines = desktop.read_text().splitlines()
+            require(all(line in lines for line in (f"Icon={APP_ID}", f"StartupWMClass={APP_ID}",
+                    f"Exec={NAME} %f", "MimeType=application/x-lunita-studio;")),
+                    "Incorrect desktop identity or .lun association")
             sp.run(["update-mime-database", share / "mime"], check=True,
                    env=dict(os.environ, XDG_DATA_HOME=str(share)))
-            print(f"{base.name}: {wanted} SHA-256 {reference}", flush=True)
+            print(f"{base.parent.name}: {wanted} SHA-256 {reference}", flush=True)
         if graphical:
-            debexe, rpmexe = (base / "usr/bin" / NAME for base in (debroot, rpmroot))
+            payload = flat / "bin" / NAME
             # Start longer cases first. Keep X11, clipboard and runtime sockets private.
-            cases = [(debexe, "home"), (debexe, "editorial"), (rpmexe, "x11-transfer"),
-                     (image, "typing"), (image, "spelling"), (rpmexe, "paste-12-50000")]
+            cases = [(payload, "home"), (payload, "editorial"), (payload, "x11-transfer"),
+                     (image, "typing"), (image, "spelling"), (payload, "paste-12-50000")]
             with ThreadPoolExecutor(max_workers=jobs) as pool:
                 futures = []
                 for i, (exe, case) in enumerate(cases):

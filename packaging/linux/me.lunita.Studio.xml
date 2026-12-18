@@ -4,7 +4,7 @@
     <comment>Lunita Studio manuscript</comment>
     <comment xml:lang="es">Manuscrito de Lunita Studio</comment>
     <generic-icon name="x-office-document"/>
-    <icon name="io.github.tuysh.LunitaStudio"/>
+    <icon name="me.lunita.Studio"/>
     <glob pattern="*.lun"/>
     <magic priority="85">
       <match type="string" value="SQLite format 3" offset="0">

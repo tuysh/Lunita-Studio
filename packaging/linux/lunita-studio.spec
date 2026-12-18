@@ -28,7 +28,7 @@ cp -a "%{_sourcedir}/usr" "%{buildroot}/"
 
 %files
 %{_bindir}/lunita-studio
-%{_datadir}/applications/io.github.tuysh.LunitaStudio.desktop
-%{_datadir}/icons/hicolor/scalable/apps/io.github.tuysh.LunitaStudio.svg
-%{_datadir}/mime/packages/io.github.tuysh.LunitaStudio.xml
+%{_datadir}/applications/me.lunita.Studio.desktop
+%{_datadir}/icons/hicolor/scalable/apps/me.lunita.Studio.svg
+%{_datadir}/mime/packages/me.lunita.Studio.xml
 %{_datadir}/doc/lunita-studio

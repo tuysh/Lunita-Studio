@@ -8,12 +8,12 @@ Comment=Write and organize stories offline
 Comment[es]=Escribe y organiza tus historias sin conexión
 Exec=lunita-studio %f
 TryExec=lunita-studio
-Icon=io.github.tuysh.LunitaStudio
+Icon=me.lunita.Studio
 Terminal=false
 Categories=Office;WordProcessor;
 Keywords=writing;novel;book;manuscript;draft;
 Keywords[es]=escribir;novela;libro;manuscrito;borrador;
-StartupWMClass=io.github.tuysh.LunitaStudio
+StartupWMClass=me.lunita.Studio
 MimeType=application/x-lunita-studio;
 Actions=OpenGL;
 

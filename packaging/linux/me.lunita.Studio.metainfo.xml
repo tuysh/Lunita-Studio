@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>me.lunita.Studio</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-Lunita-Studio</project_license>
+  <name>Lunita Studio</name>
+  <developer id="me.lunita"><name>Lunita Studio</name></developer>
+  <summary>Plan, write and revise stories in Spanish</summary>
+  <summary xml:lang="es">Planea, escribe y revisa tus historias en español</summary>
+  <description>
+    <p>Organize your manuscript by scene, keep track of characters and places, and review spelling in Spanish offline. Each story is stored in a local .lun file.</p>
+    <p xml:lang="es">Organiza el manuscrito por escenas, relaciona personajes y lugares y revisa la ortografía en español sin conexión. Cada historia se guarda en un archivo local .lun.</p>
+    <p>Compare snapshots, add private comments and export the finished manuscript to DOCX or EPUB.</p>
+    <p xml:lang="es">Compara instantáneas, añade comentarios privados y exporta el manuscrito a DOCX o EPUB.</p>
+  </description>
+  <launchable type="desktop-id">me.lunita.Studio.desktop</launchable>
+  <provides>
+    <binary>lunita-studio</binary>
+    <mediatype>application/x-lunita-studio</mediatype>
+  </provides>
+  <url type="homepage">https://github.com/tuysh/Lunita-Studio</url>
+  <url type="bugtracker">https://github.com/tuysh/Lunita-Studio/issues</url>
+  <categories>
+    <category>Office</category>
+    <category>WordProcessor</category>
+  </categories>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/tuysh/Lunita-Studio/main/docs/img/escritura.png</image>
+      <caption>Writing with the manuscript index</caption>
+      <caption xml:lang="es">Escritura con el índice del manuscrito</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/tuysh/Lunita-Studio/main/docs/img/fichas.png</image>
+      <caption>Scene cards grouped by part</caption>
+      <caption xml:lang="es">Fichas de escenas agrupadas por parte</caption>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+</component>

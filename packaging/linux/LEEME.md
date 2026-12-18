@@ -1,22 +1,50 @@
-# Lunita Studio 1.2.0 para Linux
+# Lunita Studio 1.3.0 para Linux
 
-Lunita Studio guarda cada historia en un archivo local `.lun`. Puedes abrir directamente tus proyectos de las versiones 1.0.0, 1.1.0 y 1.1.1. Conserva una copia independiente de tus textos importantes.
+Cada historia es un archivo local `.lun`. Los proyectos de 1.0.0, 1.1.0, 1.1.1 y 1.2.0 se pueden abrir directamente. Conserva una copia independiente de tus textos importantes.
 
 ## Instalación
 
-Las tres descargas para Linux x86-64 incluyen el mismo ejecutable. Elige una. Para verificarla, descarga también `SHA256SUMS` y ejecuta `sha256sum --ignore-missing --check SHA256SUMS` en la carpeta de descargas.
+Elige una de las dos descargas para Linux x86-64. Si también descargas `SHA256SUMS`, comprueba el archivo con `sha256sum --ignore-missing --check SHA256SUMS` desde la carpeta de descargas.
 
-- **AppImage**. Activa el permiso de ejecución desde las propiedades del archivo y ábrelo. Si falta FUSE, usa `./Lunita-Studio-1.2.0-x86_64.AppImage --appimage-extract-and-run`.
-- **Debian o Ubuntu**. Abre el DEB con el instalador de software o ejecuta `sudo apt install ./lunita-studio_1.2.0_amd64.deb`.
-- **Fedora y distribuciones compatibles**. Abre el RPM con el instalador de software o ejecuta `sudo dnf install ./lunita-studio-1.2.0-1.x86_64.rpm`.
+### Flatpak
 
-Los paquetes DEB y RPM añaden Lunita al menú de aplicaciones y permiten elegirla para abrir archivos `.lun`. Para desinstalarla, quita el paquete `lunita-studio`. Si compilaste el archivo `.tar.gz` para desarrollo, ejecuta `./lunita-studio` en la carpeta extraída.
+Abre el paquete con el instalador de software o ejecuta estos comandos desde la carpeta de descargas.
 
-Hace falta una sesión X11 o Wayland y un controlador gráfico compatible. Lunita da prioridad a Vulkan. Si la ventana aparece en negro, elige **Abrir con OpenGL** en el menú contextual del lanzador o ejecuta `lunita-studio --opengl`. Con AppImage usa `./Lunita-Studio-1.2.0-x86_64.AppImage --opengl`. El cambio solo afecta a esa ejecución. En X11 con el controlador por software llvmpipe de Mesa 23.2.1 la aplicación lo hace automáticamente.
+```sh
+flatpak install --user ./Lunita-Studio-1.3.0-x86_64.flatpak
+flatpak run me.lunita.Studio
+```
+
+Si aún no tienes Flatpak, consulta las [instrucciones para tu distribución](https://flatpak.org/setup/). El instalador puede descargar Freedesktop Platform 26.08 y sus controladores desde Flathub. La aplicación se distribuye como archivo independiente en GitHub. Para actualizarla, descarga el nuevo paquete y repite la instalación con su nombre.
+
+Lunita funciona sin conexión. El paquete admite Wayland y X11, aceleración gráfica y acceso a Documentos. También utiliza los dos directorios de Lunita que guardan preferencias, recientes y copias. Evita abrir el mismo manuscrito en dos ediciones simultáneamente.
+
+Para historias fuera de Documentos, puedes permitir el acceso a una carpeta concreta. Cierra Lunita y sustituye la ruta de este ejemplo por la ubicación de tus historias. El permiso se mantiene entre sesiones.
+
+```sh
+flatpak override --user --filesystem="$HOME/Mis novelas" me.lunita.Studio
+```
+
+El acceso a un único archivo desde el selector del sistema puede ser insuficiente para crear el diario de SQLite. Para importar un proyecto de Scrivener, Lunita necesita poder leer la carpeta completa. También puedes copiar tus documentos a Documentos o usar AppImage.
+
+### AppImage
+
+Activa el permiso de ejecución desde las propiedades del archivo o ejecuta lo siguiente.
+
+```sh
+chmod +x ./Lunita-Studio-1.3.0-x86_64.AppImage
+./Lunita-Studio-1.3.0-x86_64.AppImage
+```
+
+Si falta FUSE, añade `--appimage-extract-and-run`. En ambos formatos puedes añadir `--opengl` al comando de inicio si la ventana aparece en negro con Vulkan.
+
+### Si venías de un DEB o RPM
+
+Cierra la aplicación antigua. Abre el nuevo formato y comprueba primero tus historias y copias. Si quieres quitar la versión anterior, desinstala el paquete `lunita-studio` con el gestor de software de tu distribución. Vuelve a anclar la entrada de Lunita y, si es necesario, elígela como aplicación predeterminada para los archivos `.lun`.
 
 ## Primera sesión
 
-- Para empezar, elige **Nueva historia**, **Abrir historia** o el ejemplo editable *La última marea* (Ctrl+E). También puedes abrir una historia desde la terminal con `lunita-studio "Mi historia.lun"`.
+- Para empezar, elige **Nueva historia**, **Abrir historia** o el ejemplo editable *La última marea* (Ctrl+E). También puedes abrir una historia desde la terminal con `flatpak run me.lunita.Studio "$HOME/Documentos/Mi historia.lun"`.
 - Usa la barra vertical para cambiar entre **Escribir**, **Fichas**, **Esquema** y **Atlas** (Ctrl+1 a Ctrl+4). Puedes ocultarla en **Preferencias → Barra de vistas**. Las flechas del índice o Ctrl+Mayús+B pliegan el árbol del proyecto.
 - En el menú superior **Escribir** puedes elegir una escena, escritura continua (F5), editor dividido (Ctrl+Mayús+D) o concentración (F11). El menú lleva el nombre de la vista actual. Pulsa **Esc** para salir de concentración. F7 muestra el Inspector y F9 abre las instantáneas de la escena.
 - Al seleccionar unas palabras puedes darles formato o comentar el pasaje. Esc oculta las herramientas sin soltar la selección. **Aa** permite ajustar la tipografía, el tamaño y el espaciado.
@@ -40,4 +68,4 @@ Hace falta una sesión X11 o Wayland y un controlador gráfico compatible. Lunit
 
 Lunita guarda preferencias y accesos recientes en `$XDG_CONFIG_HOME/lunita-studio` y el ejemplo editable en `$XDG_DATA_HOME/lunita-studio`. Si las variables no están definidas se usan `~/.config` y `~/.local/share`. Tus historias se guardan en la carpeta que elijas.
 
-[Guía con capturas](https://github.com/tuysh/Lunita-Studio/blob/v1.2.0/docs/guia.md) · [Repositorio](https://github.com/tuysh/Lunita-Studio)
+[Guía con capturas](https://github.com/tuysh/Lunita-Studio/blob/v1.3.0/docs/guia.md) · [Repositorio](https://github.com/tuysh/Lunita-Studio)

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Package a native release. Use --release for AppImage, RPM, DEB and SHA256SUMS."""
+"""Package a native release. Use --release for Flatpak, AppImage and SHA256SUMS."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 import gzip
 from hashlib import sha256
 import json
@@ -12,10 +13,11 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 NAME = "lunita-studio"
-APP_ID = "io.github.tuysh.LunitaStudio"
+APP_ID = "me.lunita.Studio"
 ART = ROOT / "crates/ui/assets"
 LINUX = ROOT / "packaging/linux"
 DIST = ROOT / "dist"
@@ -222,6 +224,61 @@ def appimage(tmp, tree, dest, version, stamp):
     return package
 
 
+def appstream(share, version, stamp):
+    """Supply metadata for both /app and the installer preview in the bundle."""
+    source = LINUX / f"{APP_ID}.metainfo.xml"
+    component = ET.parse(source).getroot()
+    if component.findtext("id") != APP_ID:
+        raise ValueError("AppStream ID does not match the desktop ID")
+    releases = ET.SubElement(component, "releases")
+    date = datetime.fromtimestamp(stamp, timezone.utc).date().isoformat()
+    ET.SubElement(releases, "release", version=version, date=date)
+    meta = share / "metainfo" / source.name
+    meta.parent.mkdir()
+    ET.ElementTree(component).write(meta, encoding="utf-8", xml_declaration=True)
+    subprocess.run(["appstreamcli", "validate", "--no-net", meta], check=True)
+
+    info = share / "app-info"
+    catalog = ET.Element("components", origin="flatpak", version="0.15")
+    catalog.append(component)
+    for size in ("64", "128"):
+        icons = info / "icons" / "flatpak" / f"{size}x{size}"
+        icons.mkdir(parents=True)
+        png = f"{APP_ID}.png"
+        subprocess.run(["rsvg-convert", "-w", size, "-h", size, "-o", icons / png,
+                        ART / "lunita.svg"], check=True)
+        ET.SubElement(component, "icon", type="cached", width=size, height=size).text = png
+    xmls = info / "xmls"
+    xmls.mkdir()
+    (xmls / f"{APP_ID}.xml.gz").write_bytes(
+        gzip.compress(ET.tostring(catalog, encoding="utf-8", xml_declaration=True), mtime=stamp)
+    )
+
+
+def flatpak(tmp, tree, dest, version, stamp):
+    # Bundle the same tested ELF as AppImage. The runtime is resolved at
+    # installation, so packaging needs neither a second Rust build nor the SDK.
+    app, repo = tmp / "app", tmp / "repo"
+    shutil.copytree(tree / "usr", app / "files")
+    shutil.copyfile(LINUX / "flatpak.ini", app / "metadata")
+    share = app / "files/share"
+    desktop = share / "applications" / f"{APP_ID}.desktop"
+    desktop.write_text(desktop.read_text().replace(f"TryExec={NAME}\n", ""))
+    appstream(share, version, stamp)
+    for path in app.rglob("*"):
+        path.chmod(0o755 if path.is_dir() or path.name == NAME else 0o644)
+    subprocess.run(["flatpak", "build-finish", "--no-inherit-permissions",
+                    f"--command={NAME}", app], check=True)
+    timestamp = datetime.fromtimestamp(stamp, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    subprocess.run(["flatpak", "build-export", f"--timestamp={timestamp}", repo, app, "stable"],
+                   check=True)
+    package = dest / f"Lunita-Studio-{version}-x86_64.flatpak"
+    subprocess.run(["flatpak", "build-bundle",
+                    "--runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo",
+                    repo, package, APP_ID, "stable"], check=True)
+    return package
+
+
 def checksum(path):
     value = sha256()
     with path.open("rb") as file:
@@ -235,17 +292,20 @@ def main():
     parser.add_argument("--deb", action="store_true", help="also produce a Debian package")
     parser.add_argument("--rpm", action="store_true", help="also produce an RPM")
     parser.add_argument("--appimage", action="store_true", help="also produce an AppImage")
-    parser.add_argument("--release", action="store_true", help="only DEB, RPM, AppImage and hashes")
+    parser.add_argument("--flatpak", action="store_true", help="also produce a Flatpak bundle")
+    parser.add_argument("--release", action="store_true", help="only Flatpak, AppImage and hashes")
     parser.add_argument("--jobs", type=int, choices=(1, 2, 3), default=1,
                         help="number of package formats to build in parallel")
     parser.add_argument("--tag", help="require an exact vMAJOR.MINOR.PATCH match with Cargo")
     parser.add_argument("--output", type=Path, default=DIST)
     args = parser.parse_args()
+    if args.release and (args.deb or args.rpm):
+        parser.error("Use --deb or --rpm without --release for local builds")
     host = output("rustc", "--print", "host-tuple")
     if not host.endswith("-linux-gnu"):
         parser.error("Run on a native Linux GNU target")
-    if (args.release or args.rpm or args.appimage) and host != "x86_64-unknown-linux-gnu":
-        parser.error("The AppImage runtime and RPM specification require x86_64 GNU/Linux")
+    if (args.release or args.rpm or args.appimage or args.flatpak) and host != "x86_64-unknown-linux-gnu":
+        parser.error("Flatpak, AppImage and the RPM specification require x86_64 GNU/Linux")
     meta = json.loads(output("cargo", "metadata", "--format-version", "1", "--locked",
                              "--filter-platform", host))
     members = [p for p in meta["packages"] if p["id"] in meta["workspace_members"]]
@@ -280,15 +340,16 @@ def main():
         if not args.release:
             artifacts.append(dest / f"{name}.tar.gz")
             archive(files, artifacts[0], stamp)
-        if args.release or args.deb or args.rpm or args.appimage:
+        formats = [(flatpak, args.release or args.flatpak), (appimage, args.release or args.appimage),
+                   (debian, args.deb), (rpm, args.rpm)]
+        if any(enabled for _, enabled in formats):
             tree = tmp / "tree"
             install_tree(tree, files)
             # Builders only read the common tree. Collect in SHA256SUMS order.
-            formats = [(debian, args.deb), (rpm, args.rpm), (appimage, args.appimage)]
             with ThreadPoolExecutor(max_workers=args.jobs) as pool:
                 builds = []
                 for build, enabled in formats:
-                    if args.release or enabled:
+                    if enabled:
                         work = tmp / build.__name__
                         work.mkdir()
                         builds.append(pool.submit(build, work, tree, dest, version, stamp))
