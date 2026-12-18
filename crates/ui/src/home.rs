@@ -12,7 +12,7 @@ use gpui_kit::{
     },
     div, ease_out_quint, img,
     prelude::*,
-    rems, rgb,
+    rems,
 };
 use std::time::Duration;
 
@@ -58,9 +58,9 @@ impl Desktop {
     fn story_actions(&self, narrow: bool, tight: bool, cx: &Context<Self>) -> AnyElement {
         let action = |id, symbol, text, shortcut, action| {
             Button::new(id)
-                .large()
-                .h(rems(if tight { 2.65 } else { 3.22 }))
-                .when(!narrow, |button| button.flex_1())
+                .when(!tight, |b| b.large())
+                .h(rems(if tight { 2.65 } else { 3.1 }))
+                .when(!narrow && !tight, |button| button.flex_1())
                 .when(narrow, |button| button.flex_none().w_full())
                 .icon(icon(symbol).size_5())
                 .label(text)
@@ -116,7 +116,7 @@ impl Desktop {
                     .gap_2()
                     .text_sm()
                     .font_weight(FontWeight::MEDIUM)
-                    .child(icon("sparkles").text_color(t.primary))
+                    .text_color(t.muted_foreground)
                     .child("Historia de ejemplo"),
             )
             .child(
@@ -127,13 +127,12 @@ impl Desktop {
                     .disabled(self.loading)
                     .accessibility_label("Explorar La última marea")
                     .tooltip("Abrir la historia de ejemplo · Ctrl+E")
-                    .bg(t.sidebar)
                     .rounded_lg()
+                    .px_0()
                     .child(
                         h_flex()
                             .w_full()
                             .gap(rems(if compact { 0.85 } else { 1.35 }))
-                            .px_2()
                             .child(
                                 div()
                                     .w(rems(cover))
@@ -241,8 +240,6 @@ impl Desktop {
             path_label = format!("{local} · {path_label}");
         }
         let remove = path.clone();
-        let colors = [0x7055c4, 0x317e79, 0x916294, 0x955540, 0x476f9c];
-        let color = colors[title.bytes().map(usize::from).sum::<usize>() % colors.len()];
         let t = cx.theme();
         h_flex()
             .group("recent-row")
@@ -263,26 +260,10 @@ impl Desktop {
                             .gap_4()
                             .w_full()
                             .child(
-                                div()
+                                icon("book-open")
+                                    .size(rems(if dense { 1.16 } else { 1.31 }))
                                     .flex_none()
-                                    .w(rems(if dense { 1.75 } else { 2.28 }))
-                                    .h(rems(if dense { 2.42 } else { 3.15 }))
-                                    .rounded_md()
-                                    .shadow_sm()
-                                    .relative()
-                                    .bg(rgb(color))
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .child(
-                                        div()
-                                            .absolute()
-                                            .left_1()
-                                            .h_full()
-                                            .w_px()
-                                            .bg(rgb(0xffffff).opacity(0.22)),
-                                    )
-                                    .child(icon("moon").size_4().text_color(rgb(0xffebc9))),
+                                    .text_color(t.muted_foreground),
                             )
                             .child(
                                 v_flex()
@@ -293,8 +274,9 @@ impl Desktop {
                                         div()
                                             .w_full()
                                             .truncate()
-                                            .text_size(rems(if dense { 0.96 } else { 1. }))
-                                            .font_weight(FontWeight::MEDIUM)
+                                            .font_family(theme::PROSE)
+                                            .text_size(rems(if dense { 1.15 } else { 1.26 }))
+                                            .font_weight(FontWeight::NORMAL)
                                             .child(title),
                                     )
                                     .child(
@@ -360,7 +342,13 @@ impl Desktop {
         let now = jiff::Zoned::now();
         let dense = count >= 4;
         let row_height = if dense { 3.68 } else { 4.65 };
-        let reserved = if compact { 23.5 } else { 32. };
+        let reserved = if !narrow && compact {
+            21.5
+        } else if compact {
+            25.5
+        } else {
+            31.
+        };
         let rows = ((height - reserved) / row_height).floor().max(2.);
         let scroll = !short && count as f32 > rows;
         v_flex()
@@ -371,7 +359,7 @@ impl Desktop {
                     .gap_2()
                     .text_sm()
                     .font_weight(FontWeight::MEDIUM)
-                    .child(icon("clock").text_color(t.primary))
+                    .text_color(t.muted_foreground)
                     .child("Recientes")
                     .when(dense, |v| {
                         v.child(
@@ -427,19 +415,25 @@ impl Desktop {
             gpui_kit::px(0.)
         };
         let height = (vp.height - inset) / w.rem_size();
-        let show_art = width >= 48.;
+        // The illustrated frontispiece belongs to first use. Once there is a
+        // shelf, put the stories first and skip decoding the painting entirely.
+        let shelf = !self.prefs.recent.is_empty() && self.form.is_none();
+        let show_art = !shelf && width >= 54. && height >= 30.;
         let art_width = if show_art {
-            (vp.height / w.rem_size() * 0.69).clamp(width * 0.33, (width * 0.45).min(width - 31.))
+            (width * 0.305).min(height * 0.521).min(26.)
         } else {
             0.
         };
-        let side = width - art_width;
-        let compact =
-            side < 37. || height < 35. || (self.form.is_none() && self.prefs.recent.len() >= 4);
-        let narrow = side < 27.;
+        let gutter = if show_art {
+            (width * 0.069).min(7.5)
+        } else {
+            0.
+        };
+        let side = width - art_width - gutter;
+        let compact = side < 37. || height < 35. || (shelf && self.prefs.recent.len() >= 4);
         let short = height < 31.;
-        let fitted_height = vp.height.max(w.rem_size() * art_width * 1.5) * w.scale_factor();
-        let art = if fitted_height > gpui_kit::px(1040.) {
+        let fitted_height = w.rem_size() * art_width * 1.5 * w.scale_factor();
+        let art = if fitted_height > gpui_kit::px(1020.) {
             "nocturno.jpg"
         } else {
             "nocturno-small.jpg"
@@ -450,14 +444,15 @@ impl Desktop {
             self.illustration = visible;
         }
         let t = cx.theme();
-        let margin = if side < 34. {
-            1.6
-        } else if side < 41. {
-            2.8
+        let margin = if width < 31. {
+            1.25
+        } else if width < 54. {
+            2.4
         } else {
-            4.3
+            3.
         };
-        let inner = (side - 2. * margin).min(36.);
+        let inner = (side - 2. * margin).min(if shelf { 45.5 } else { 34.5 });
+        let narrow = inner < 27.;
         let body = v_flex().w_full().h_full().min_w_0().items_center().child(
             v_flex()
                 .w(rems(inner))
@@ -478,11 +473,15 @@ impl Desktop {
                         .w_full()
                         .flex_none()
                         .gap_3()
-                        .child(img("lunita.svg").size(rems(if compact { 2.25 } else { 2.6 })))
+                        .child(
+                            icon("moon-star")
+                                .size(rems(if compact { 1.6 } else { 1.82 }))
+                                .text_color(t.primary),
+                        )
                         .child(
                             div()
                                 .font_weight(FontWeight::SEMIBOLD)
-                                .text_size(rems(1.24))
+                                .text_size(rems(1.12))
                                 .child("Lunita Studio"),
                         )
                         .child(div().flex_1())
@@ -518,24 +517,41 @@ impl Desktop {
                                 1.58
                             }))
                             .child(
-                                h_flex()
-                                    .font_family(theme::PROSE)
-                                    .text_size(rems((inner / 10.35).min(if short {
-                                        2.23
-                                    } else {
-                                        2.84
-                                    })))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .child("¿Qué escribimos ")
+                                div()
+                                    .flex()
+                                    .w_full()
+                                    .gap_4()
+                                    .when(shelf && inner >= 41., |v| {
+                                        v.flex_row().items_center().justify_between()
+                                    })
+                                    .when(!shelf || inner < 41., |v| v.flex_col().items_stretch())
                                     .child(
-                                        div()
-                                            .ml(rems(0.08))
-                                            .italic()
-                                            .text_color(t.primary)
-                                            .child("hoy?"),
-                                    ),
+                                        h_flex()
+                                            .font_family(theme::PROSE)
+                                            .text_size(rems(
+                                                (inner / if shelf { 7.6 } else { 10.55 }).min(
+                                                    if short {
+                                                        2.16
+                                                    } else if shelf {
+                                                        2.37
+                                                    } else {
+                                                        2.94
+                                                    },
+                                                ),
+                                            ))
+                                            .when(shelf, |title| title.child("Tus historias"))
+                                            .when(!shelf, |title| {
+                                                title.child("¿Qué escribimos ").child(
+                                                    div()
+                                                        .ml(rems(0.06))
+                                                        .italic()
+                                                        .text_color(t.primary)
+                                                        .child("hoy?"),
+                                                )
+                                            }),
+                                    )
+                                    .child(self.story_actions(narrow, height < 19. || shelf, cx)),
                             )
-                            .child(self.story_actions(narrow, height < 19., cx))
                             .when_some(self.error.clone(), |v, err| {
                                 v.child(
                                     h_flex()
@@ -672,18 +688,38 @@ impl Desktop {
                     cx.notify();
                 }
             }))
+            .justify_center()
             .when(show_art, |v| {
                 v.child(
-                    div()
-                        .w(rems(art_width))
+                    v_flex()
                         .h_full()
+                        .justify_center()
+                        .pt(inset)
                         .flex_none()
-                        .overflow_hidden()
-                        .bg(rgb(0x292457))
-                        .child(img(art).size_full().object_fit(ObjectFit::Cover)),
+                        .mr(rems(gutter))
+                        .child(
+                            div()
+                                .id("frontispiece")
+                                .test_support()
+                                .w(rems(art_width))
+                                .h(rems(art_width * 1.5))
+                                .rounded_lg()
+                                .shadow_lg()
+                                .overflow_hidden()
+                                .bg(t.sidebar)
+                                .child(img(art).size_full().object_fit(ObjectFit::Cover)),
+                        ),
                 )
             })
-            .child(div().flex_1().min_w_0().h_full().pt(inset).child(body))
+            .child(
+                div()
+                    .w(rems(inner + 1.))
+                    .flex_none()
+                    .min_w_0()
+                    .h_full()
+                    .pt(inset)
+                    .child(body),
+            )
             .when(chrome, |v| {
                 v.child(
                     div().absolute().top_0().left_0().w_full().child(

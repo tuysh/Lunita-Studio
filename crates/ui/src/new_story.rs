@@ -242,8 +242,7 @@ impl Render for NewStory {
                             2.35
                         }))
                         .font_family(theme::PROSE)
-                        .text_size(rems(if compact { 1.85 } else { 2.45 }))
-                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_size(rems(if compact { 1.97 } else { 2.67 }))
                         .child("Nueva historia"),
                 )
             })
@@ -278,7 +277,7 @@ impl Render for NewStory {
                                         } else if compact {
                                             2.9
                                         } else {
-                                            4.8
+                                            4.4
                                         }))
                                         .child(
                                             div()

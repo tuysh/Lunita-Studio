@@ -125,6 +125,7 @@ fn welcome_does_not_create_a_demo_until_requested_and_can_return(cx: &mut TestAp
         assert!(w.find("new-story").visible());
         assert!(w.find("open-story").visible());
         assert!(!data.exists());
+        assert!(w.find("frontispiece").visible());
         w.click("example", cx);
     })
     .unwrap();
@@ -975,6 +976,7 @@ fn a_full_recent_list_fits_the_start_page_without_opening_any_story(cx: &mut Tes
     cx.run_until_parked();
     cx.update_window(window.into(), |_, w, cx| {
         w.render_frame(cx);
+        assert!(w.try_find("frontispiece").is_none());
         let first = w.find(("recent", 0usize));
         let last = w.find(("recent", 7usize));
         assert_eq!(first.label(), Some("Continuar Historia 8"));
