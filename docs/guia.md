@@ -2,6 +2,8 @@
 
 Abre **La última marea** desde Inicio o pulsa **Ctrl+E**. Si ya tienes proyectos recientes, elige **Abrir ejemplo** junto a la lista. El ejemplo se guarda en tu equipo y conserva tus cambios. Puedes probar el flujo completo sin abrir tu propio manuscrito.
 
+Si instalaste **Flatpak**, guarda tus historias en **Documentos**. Si prefieres otra ubicación, puedes [dar acceso a la carpeta de tus manuscritos](../packaging/linux/LEEME.md#flatpak). Lunita necesita escribir junto al archivo `.lun` para proteger tus cambios mientras guarda.
+
 [Traer mi historia de Scrivener](#si-vienes-de-scrivener) · [Revisar en español](#ortografía-y-autocorrección) · [Comentar](#comenta-un-fragmento) · [Exportar](#comparte-tu-manuscrito) · [Recuperar una copia](#recupera-una-historia-completa)
 
 ## Encuentra tu espacio de escritura
