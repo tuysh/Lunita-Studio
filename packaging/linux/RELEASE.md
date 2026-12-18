@@ -23,7 +23,7 @@
 
 - **Ctrl+Mayús+O** importa DOCX, TXT, RTF, OpenWriting o una carpeta de Scrivener desde su archivo `.scrivx`. Revisa el resultado y guarda el original. La importación de Scrivener es parcial y experimental. La conversión de Word preserva texto, títulos y formato básico y deja fuera objetos, diseño de página y comentarios.
 - **Ctrl+Mayús+E** permite revisar el índice y el recuento, firmar el libro, incluir u ocultar títulos de escena y generar **DOCX, EPUB 3, HTML, Markdown o texto**. La maquetación de portadas, páginas y PDF queda para una etapa posterior.
-- En X11 se recuperan pegados cuando la aplicación de origen tarda en enviar el siguiente bloque. Si se interrumpe la transferencia, Lunita conserva la selección y muestra un aviso.
+- En X11, Lunita espera a recibir todos los bloques de texto de la aplicación de origen, incluso si hay una pausa entre ellos. Si se interrumpe la transferencia, Lunita conserva la selección y muestra un aviso.
 - **Ctrl+Alt+B** abre las copias de seguridad desde Inicio o el editor. Con la opción automática activa, Lunita guarda una copia si hubo cambios cada 15 minutos y al dejar la historia. Conserva las diez últimas por ruta y todas las manuales. La recuperación crea otro archivo.
 - Al vaciar la Papelera verás también los comentarios y vínculos del Atlas que se eliminarán. Los archivos `.lun` y sus copias incluyen los textos privados y se guardan sin cifrar. Conserva una copia independiente en otro dispositivo.
 

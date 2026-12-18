@@ -11,6 +11,7 @@ on:
       - 'scripts/package_linux.py'
       - 'scripts/verify_linux.py'
       - 'scripts/measure_linux.py'
+      - 'scripts/slow_clipboard.py'
       - 'scripts/linux_dependencies.sh'
       - 'packaging/linux/**'
   workflow_dispatch:

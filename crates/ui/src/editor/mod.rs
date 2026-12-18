@@ -362,7 +362,7 @@ impl Editor {
             Command::Cut | Command::Copy => {
                 let (doc, s) = self.snapshot(cx).unwrap();
                 if !s.is_empty() {
-                    cx.write_to_clipboard(clipboard::copy(&doc, s.range()));
+                    clipboard::write(cx, clipboard::copy(&doc, s.range()));
                     if matches!(command, Command::Cut) {
                         self.insert("", window, cx);
                     }

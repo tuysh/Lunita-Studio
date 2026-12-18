@@ -22,6 +22,6 @@ gpui-kit = { workspace = true, features = ["test-support"] }
 image = { version="0.25.10", default-features=false, features=["jpeg"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-# Also used by GPUI. The text fallback waits for X11's last INCR block.
+# Also used by GPUI. Wait for the last X11 INCR block on the original request.
 x11rb = "0.13.2"
 rustix = { version = "1", features = ["event"] }

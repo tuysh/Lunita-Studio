@@ -1,6 +1,7 @@
-//! A slow X11 owner can pause for more than the 10 ms GPUI allows between
-//! INCR blocks. Only retry an unsuccessful paste, in a private request window.
-//! No clipboard listeners, extra connection or text cache while writing.
+//! Read external text on the first request. GPUI abandons an INCR transfer
+//! after a 10 ms pause between blocks. A single-transfer owner such as xclip
+//! can still be waiting for the original requestor when a retry arrives.
+use gpui_kit::{App, Global};
 use rustix::event::{PollFd, PollFlags, poll};
 use std::time::{Duration, Instant};
 use x11rb::{
@@ -17,18 +18,40 @@ x11rb::atom_manager! {
         UTF8_STRING,
         UTF8_MIME: b"text/plain;charset=utf-8",
         UTF8_MIME_UPPER: b"text/plain;charset=UTF-8",
+        TEXT_MIME: b"text/plain",
+        TEXT,
+        STRING,
         INCR,
     }
 }
 
-/// Keep following keystrokes in order with Ctrl+V. Bound the entire retry,
-/// even if the other application stops responding halfway through.
-pub(super) fn retry() -> Result<Option<String>> {
-    let end = Instant::now() + Duration::from_millis(750);
+// GPUI owns the private formatting metadata. Remember only its window ID,
+// never another copy of the manuscript or a long-lived X11 connection.
+// GPUI checks ownership again before returning its cached item.
+struct LocalOwner(Window);
+impl Global for LocalOwner {}
+
+pub(super) fn remember_owner(cx: &mut App) {
+    fn current() -> Result<Window> {
+        let (conn, _) = RustConnection::connect(None)?;
+        let atom = conn.intern_atom(false, b"CLIPBOARD")?.reply()?.atom;
+        Ok(conn.get_selection_owner(atom)?.reply()?.owner)
+    }
+    cx.set_global(LocalOwner(current().unwrap_or(x11rb::NONE)));
+}
+
+/// None delegates local copies to GPUI. Once the owner
+/// starts sending text, finish this transfer or fail without inserting a prefix.
+pub(super) fn read_external(cx: &App) -> Result<Option<String>> {
+    let end = Instant::now() + Duration::from_secs(4);
     let (conn, screen) = RustConnection::connect(None)?;
     let atoms = Atoms::new(&conn)?.reply()?;
     let owner = conn.get_selection_owner(atoms.CLIPBOARD)?.reply()?.owner;
-    if owner == x11rb::NONE {
+    if owner == x11rb::NONE
+        || cx
+            .try_global::<LocalOwner>()
+            .is_some_and(|id| id.0 == owner)
+    {
         return Ok(None);
     }
     let window = conn.generate_id()?;
@@ -47,17 +70,41 @@ pub(super) fn retry() -> Result<Option<String>> {
         &CreateWindowAux::new().event_mask(EventMask::PROPERTY_CHANGE),
     )?
     .check()?;
-    for target in [atoms.UTF8_STRING, atoms.UTF8_MIME, atoms.UTF8_MIME_UPPER] {
+    for target in atoms.text_formats() {
         conn.convert_selection(window, atoms.CLIPBOARD, target, target, x11rb::CURRENT_TIME)?;
         conn.flush()?;
         if let Some(text) = receive(&conn, &atoms, window, target, end)? {
             return Ok(Some(text));
         }
         if conn.get_selection_owner(atoms.CLIPBOARD)?.reply()?.owner != owner {
-            break;
+            return Err("clipboard owner changed".into());
         }
     }
-    Ok(None)
+    Err("no compatible clipboard text".into())
+}
+
+impl Atoms {
+    fn text_formats(&self) -> [Atom; 6] {
+        [
+            self.UTF8_STRING,
+            self.UTF8_MIME,
+            self.UTF8_MIME_UPPER,
+            self.TEXT_MIME,
+            self.TEXT,
+            self.STRING,
+        ]
+    }
+}
+
+// Some owners reply with their actual text type rather than the requested
+// one. X11 STRING is Latin-1. Validate UTF-8 only after joining the blocks,
+// since a character can straddle a block boundary.
+fn decode(bytes: Vec<u8>, latin1: bool) -> Result<String> {
+    if latin1 && !bytes.is_ascii() {
+        Ok(bytes.into_iter().map(char::from).collect())
+    } else {
+        Ok(String::from_utf8(bytes)?)
+    }
 }
 
 fn receive(
@@ -68,10 +115,15 @@ fn receive(
     end: Instant,
 ) -> Result<Option<String>> {
     let mut stream = None;
+    let mut data_type = None;
     let mut text = Vec::new();
     // SQLite's maximum text length. Never allocate based on an owner's hint.
     const LIMIT: usize = 1_000_000_000;
-    while let Some(left) = end.checked_duration_since(Instant::now()) {
+    // Bound an unresponsive owner as well as the whole transfer. Renew the
+    // shorter deadline only after actual progress, never on unrelated events.
+    let deadline = || end.min(Instant::now() + Duration::from_millis(750));
+    let mut until = deadline();
+    while let Some(left) = until.checked_duration_since(Instant::now()) {
         let Some(event) = conn.poll_for_event()? else {
             let mut fds = [PollFd::new(conn.stream(), PollFlags::IN)];
             if poll(&mut fds, Some(&left.try_into()?))? == 0 {
@@ -112,24 +164,45 @@ fn receive(
         if part.bytes_after != 0 || part.value.len() > LIMIT - text.len() {
             return Err("clipboard too large".into());
         }
+        until = deadline();
         if stream.is_none() && part.type_ == atoms.INCR {
             stream = Some(part.value32().and_then(|mut it| it.next()).unwrap_or(0) as usize);
             continue;
         }
-        if part.type_ != target || part.format != 8 {
-            return Err("expected UTF-8 clipboard content".into());
+        if part.format != 8
+            || !atoms.text_formats().contains(&part.type_)
+            || *data_type.get_or_insert(part.type_) != part.type_
+        {
+            return Err("unexpected clipboard format".into());
         }
+        let latin1 = part.type_ == atoms.STRING;
         let Some(minimum) = stream else {
-            return Ok(Some(String::from_utf8(part.value)?));
+            return decode(part.value, latin1).map(Some);
         };
         if part.value.is_empty() {
             if text.len() < minimum {
                 return Err("incomplete clipboard transfer".into());
             }
-            return Ok(Some(String::from_utf8(text)?));
+            return decode(text, latin1).map(Some);
         }
         text.try_reserve(part.value.len())?;
         text.extend_from_slice(&part.value);
     }
     Err("clipboard timeout".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn decode_by_returned_type_and_reject_incomplete_utf8() {
+        assert_eq!(decode(b"Adi\xf3s".to_vec(), true).unwrap(), "Adiós");
+        assert_eq!(
+            decode("Luna 🌒".as_bytes().to_vec(), false).unwrap(),
+            "Luna 🌒"
+        );
+        assert!(decode(vec![b'a', 0xc3], false).is_err());
+        assert!(decode(vec![0xff], false).is_err());
+    }
 }

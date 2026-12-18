@@ -32,13 +32,25 @@ pub(super) fn copy(doc: &Document, range: Range<usize>) -> ClipboardItem {
     }
 }
 
-pub(super) fn read(cx: &App) -> Option<ClipboardItem> {
-    let item = cx.read_from_clipboard();
+pub(super) fn write(cx: &mut App, item: ClipboardItem) {
+    cx.write_to_clipboard(item);
     #[cfg(target_os = "linux")]
-    if item.is_none() && cx.compositor_name() == "X11" {
-        return x11::retry().ok().flatten().map(ClipboardItem::new_string);
+    if cx.compositor_name() == "X11" {
+        x11::remember_owner(cx);
     }
-    item
+}
+
+pub(super) fn read(cx: &App) -> Option<ClipboardItem> {
+    #[cfg(target_os = "linux")]
+    if cx.compositor_name() == "X11" {
+        match x11::read_external(cx) {
+            Ok(Some(text)) => return Some(ClipboardItem::new_string(text)),
+            // No replay after a partial transfer. Keep the selection intact.
+            Err(_) => return None,
+            Ok(None) => {}
+        }
+    }
+    cx.read_from_clipboard()
 }
 
 pub(super) fn paste(mut item: ClipboardItem, plain: bool) -> Option<(String, Option<Vec<Span>>)> {
