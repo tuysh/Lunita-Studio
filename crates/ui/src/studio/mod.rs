@@ -161,7 +161,12 @@ impl Studio {
         let workspace = Workspace::new(session.project, session.active, session.body)
             .with_snapshot_counts(session.snapshot_counts);
         let (io, work) = Worker::queue(session.repository);
-        cx.background_spawn(work).detach();
+        // Reuse one thread's allocation arena for the project's SQLite
+        // buffers. The queue ends when the last handle to the story drops.
+        cx.background_executor()
+            .scheduler_executor()
+            .spawn_dedicated(move |_| work)
+            .detach();
         prefs.remember(path.clone());
         window.set_window_title(&format!("{} · Lunita Studio", workspace.project().title()));
         let book = cx.new(|_| workspace);
