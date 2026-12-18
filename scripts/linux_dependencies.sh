@@ -8,7 +8,7 @@ deps=(
 )
 case ${1:-} in
   release)
-    deps+=(flatpak ostree appstream librsvg2-bin librsvg2-common desktop-file-utils shared-mime-info file)
+    deps+=(curl flatpak ostree appstream librsvg2-bin librsvg2-common desktop-file-utils shared-mime-info file)
     ;;
   smoke)
     deps=(flatpak ostree dbus xdg-dbus-proxy desktop-file-utils shared-mime-info

@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import signal
 import subprocess as sp
 import tempfile
@@ -19,6 +20,10 @@ def edit(display, command, path, env, expected):
     app = sp.Popen([*command, path], env=env, start_new_session=True)
     try:
         locate(display)
+        if command[0] == "flatpak":
+            windows = sp.check_output(["xdotool", "search", "--onlyvisible", "--class",
+                                       f"^{re.escape(APP_ID)}$"], text=True, timeout=5)
+            require(str(display.win) in windows.splitlines(), "Unexpected X11 window class")
         time.sleep(.5)
         display.key("Home")
         display.key("x", False)
@@ -48,6 +53,8 @@ def trial(home, image, tag):
     env = dict(os.environ, HOME=str(home), XDG_DATA_HOME=str(data), XDG_CONFIG_HOME=str(config),
                XDG_CACHE_HOME=str(home / ".cache"), FLATPAK_USER_DIR=str(installation),
                APPIMAGE_EXTRACT_AND_RUN="1", GPUI_X11_SCALE_FACTOR="1")
+    for name in ("WAYLAND_DISPLAY", "WAYLAND_SOCKET"):
+        env.pop(name, None)
     display = Display()
     path = documents / "Una tarde de otoño.lun"
     fixture(path, 1)
@@ -65,6 +72,13 @@ def trial(home, image, tag):
     app = ["flatpak", "run", "--user", APP_ID]
     version = sp.check_output([*app, "--version"], env=env, text=True, timeout=30).strip()
     require(version == "Lunita Studio " + tag.removeprefix("v"), "Unexpected installed version")
+    # Check actual mounts, not just the declared permissions in the bundle.
+    private = [folder / "unrelated" for folder in (home, config, data)]
+    for file in private:
+        file.touch()
+    sp.run(["flatpak", "run", "--user", "--command=sh", APP_ID, "-ec",
+            'test -f "$1"; shift; for file do test ! -e "$file"; done',
+            "check-grants", path, *private], check=True, env=env, timeout=30)
     edit(display, app, path, env, "xxOriginal.")
     updated = json.loads(prefs.read_text())
     require(updated["autocorrect"] and str(path) in updated["recent"], "Lost user settings")
@@ -75,7 +89,7 @@ def trial(home, image, tag):
         restored.write_bytes(archive.read("historia.lun"))
     require(state(restored) == state(path), "The backup differs from the saved project")
     edit(display, [image], restored, env, "xxxOriginal.")
-    print(f"{APP_ID}: AppImage → Flatpak → AppImage, preferences, save and backup OK")
+    print(f"{APP_ID}: AppImage → Flatpak → AppImage, permissions, window, preferences, save and backup OK")
 
 
 if __name__ == "__main__":

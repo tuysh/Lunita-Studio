@@ -12,7 +12,7 @@ import tempfile
 import time
 from zipfile import ZipFile
 
-from measure_linux import Display, INK, locate, window_process
+from measure_linux import Display, has_text, legacy_page, locate, welcome_regions, window_process
 from smoke_paste import editor
 
 
@@ -27,16 +27,17 @@ def require(condition, message):
 
 def original(display, home, binary):
     # The earlier release creates the project and the preferences itself.
+    moon, body = welcome_regions(legacy_page(binary))
     env = dict(os.environ, HOME=str(home), XDG_DATA_HOME=str(home), XDG_CONFIG_HOME=str(home),
                APPIMAGE_EXTRACT_AND_RUN="1")
     app = sp.Popen([binary], env=env, start_new_session=True)
     try:
         locate(display, home=True)
         window_process(display, app)
-        display.wait((166, 105, 95, 37), lambda a: max(a) > 177 and min(a) < 90)
+        display.wait(moon, lambda a: max(a) > 177 and min(a) < 90)
         time.sleep(.6)
         display.key("e")
-        display.wait((400, 271, 160, 39), lambda a: max(a) > 245 and a.translate(INK).count(1) > 35)
+        display.wait(body, has_text)
         time.sleep(.5)
         display.key("Home")
         with sp.Popen(["xclip", "-quiet", "-selection", "clipboard"],
@@ -86,6 +87,8 @@ def trial(display, home, previous, current):
     old.rename(path)
     manifest, text, marks, notes = state(path)
     require(text.startswith("Ámbar 🌙 ") and marks and not notes, "Expected styled legacy project")
+    copies = home / "lunita-studio" / "copias"
+    before = set(copies.glob("lunita-*.zip"))
     with editor(display, current, path):
         keys("ctrl+Home", *(["shift+Right"] * 5), "ctrl+alt+m")
         box = (180, 303, 36, 18)
@@ -101,18 +104,20 @@ def trial(display, home, previous, current):
     require(styles == [[a+4, b+4, bits] for a, b, bits in marks], "Formatting lost")
     active = manifest[0][-1]
     require(annotations == [(active, 4, 9, "Ámbar", "nota")], "Annotation did not follow text")
-    archives = list((home / "lunita-studio" / "copias").glob("lunita-*.zip"))
-    require(len(archives) == 1, "Expected one automatic backup")
+    after = set(copies.glob("lunita-*.zip"))
+    require(before < after and len(after - before) == 1, "Expected one new automatic backup")
     rollback = home / "Otra versión.lun"
-    with ZipFile(archives[0]) as backup:
+    with ZipFile(next(iter(after - before))) as backup:
         rollback.write_bytes(backup.read("historia.lun"))
     require(state(path) == state(rollback), "Backup did not preserve the upgraded project")
     # Never point the old binary at the upgraded original.
     with editor(display, previous, rollback):
         keys("ctrl+Home", "x")
-    _, changed, _, detached = state(rollback)
+    _, changed, _, saved = state(rollback)
     require(changed == "x" + edited, "Legacy edit failed")
-    require(detached == [(active, None, None, "Ámbar", "nota")], "Stale annotation after rollback")
+    # 1.2 introduced both the new editor layout and anchored comments.
+    span = (None, None) if legacy_page(previous) else (5, 10)
+    require(saved == [(active, *span, "Ámbar", "nota")], "Stale annotation after rollback")
     require(state(path) == (data, edited, styles, annotations), "Original was modified")
     print(f"{previous.name} → {current.name}: upgrade, comments, backup and rollback OK", flush=True)
 

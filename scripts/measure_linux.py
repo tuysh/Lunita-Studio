@@ -30,7 +30,8 @@ FIRST_LINE = (368, 209, 186, 97)
 def legacy_page(binary):
     # Run before the timer and once per executable, including AppImages.
     with tempfile.TemporaryDirectory(prefix="lunita-version-") as tmp:
-        env = dict(os.environ, HOME=tmp, XDG_DATA_HOME=tmp, XDG_CONFIG_HOME=tmp)
+        env = dict(os.environ, HOME=tmp, XDG_DATA_HOME=tmp, XDG_CONFIG_HOME=tmp,
+                   APPIMAGE_EXTRACT_AND_RUN="1")
         version = sp.check_output([binary, "--version"], text=True, env=env, timeout=15)
     return version.startswith(("Lunita Studio 1.0.", "Lunita Studio 1.1."))
 
@@ -484,11 +485,19 @@ def uninterrupted_typing(display, path, pid):
                 typing_percent_one_core=round(100*used/elapsed, 3), exact=True)
 
 
+def welcome_regions(legacy):
+    # Moon on the first launch and first paragraph of the editable example.
+    if legacy:
+        return (166, 105, 95, 37), (400, 271, 160, 39)
+    return (309, 211, 88, 115), (622, 235, 84, 58)
+
+
 def welcome(display, pid, start, idle, legacy):
     # The first launch shows the moon. With a recent project, 1.2 instead
     # paints the shelf heading and deliberately skips decoding the art.
+    box, body = welcome_regions(legacy)
+
     def moon():
-        box = (166, 105, 95, 37) if legacy else (309, 211, 88, 115)
         display.wait(box, lambda a: max(a) > 177 and min(a) < 90)
 
     moon()
@@ -500,7 +509,6 @@ def welcome(display, pid, start, idle, legacy):
     for _ in range(5):
         begin = NOW()
         display.key("e")
-        body = (400, 271, 160, 39) if legacy else (622, 235, 84, 58)
         display.wait(body, has_text)
         editor = round((NOW()-begin)*1000, 2)
         time.sleep(.55)

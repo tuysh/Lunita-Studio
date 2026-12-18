@@ -116,13 +116,26 @@ jobs:
           path: dist
       - name: Dependencias gráficas para la prueba
         run: bash scripts/linux_dependencies.sh smoke
-      - name: Verificar la copia recibida y probar en Xvfb con Mesa
+      - name: Probar en Xvfb mientras se descarga el entorno de Flatpak
         env:
           TAG: ${{ needs.linux.outputs.tag }}
           BINARY_SHA: ${{ needs.linux.outputs.binary_sha }}
+          INSTALL_FLATPAK: ${{ matrix.os == 'ubuntu-22.04' }}
         run: |
+          set -euo pipefail
+          if [[ "$INSTALL_FLATPAK" == true ]]; then
+            (
+              runtime=$(sed -n 's/^runtime=//p' packaging/linux/flatpak.ini)
+              flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+              flatpak install --user --noninteractive --no-related flathub "$runtime" "org.freedesktop.Platform.GL.default//${runtime##*/}"
+            ) &
+            download=$!
+          fi
           chmod +x dist/*.AppImage
           python3 scripts/verify_linux.py --tag "$TAG" --reference-sha256 "$BINARY_SHA" --smoke --smoke-jobs 4
+          if [[ -n "${download:-}" ]]; then
+            wait "$download"
+          fi
       - name: Instalar Flatpak y compartir una historia con AppImage
         if: matrix.os == 'ubuntu-22.04'
         env:
@@ -130,9 +143,6 @@ jobs:
           LUNITA_PRIVATE_XVFB: '1'
         run: |
           set -euo pipefail
-          runtime=$(sed -n 's/^runtime=//p' packaging/linux/flatpak.ini)
-          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-          flatpak install --user --noninteractive --no-related flathub "$runtime" "org.freedesktop.Platform.GL.default//${runtime##*/}"
           flatpak install --user --noninteractive --no-deps --bundle dist/*.flatpak
           xvfb-run -a -s '-screen 0 1440x900x24' dbus-run-session -- python3 scripts/smoke_flatpak.py --tag "$TAG" dist/*.AppImage
 
