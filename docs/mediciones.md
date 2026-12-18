@@ -400,9 +400,15 @@ El caso `autosave` introduce 60 letras a cinco pulsaciones por segundo sobre una
 
 ## Integridad del pegado en 1.2.0
 
+En los ensayos preliminares se interrumpieron tres pegados de dos millones de palabras en un solo párrafo. Dos fueron con 1.1.1 y uno con una [compilación preliminar del rediseño](https://github.com/tuysh/Lunita-Studio/commit/5609c0ecb4267fdbd43efecfe46aed46a34e631c) con el subrayado desactivado. El cronómetro agotó los 30 segundos sin detectar texto en pantalla. Ese dato por sí solo no identifica la causa.
+
+Para reproducir la interrupción se programó una pausa de 80 ms en el emisor externo `xclip` entre 3 y 50 ms después de **Ctrl+V**. Con la compilación de prueba se hicieron diez intentos con pausa y dos sin ella. Fallaron siete de los diez con pausa. Lunita conservó el texto original y mostró un aviso. El emisor podía seguir esperando que se completara la primera petición mientras el editor intentaba otra.
+
+Con la [corrección de X11](https://github.com/tuysh/Lunita-Studio/commit/a9b203d1932638828dba22d7b48eb2fea73dac75), el editor mantiene la petición inicial hasta recibir el bloque final o agotar el tiempo de espera. Se guardaron y deshicieron los 24 pegados de control, 21 con pausa y tres sin ella. Después se repitieron los ensayos de rendimiento desde cero.
+
 En X11 se enviaron seis pulsaciones justo después de **Ctrl+V** y otras 36 después de cerrar y reabrir la historia. La [prueba de escritura tras pegar](../scripts/smoke_paste.py) comprobó las 42 letras, su posición en el texto y la integridad de SQLite en los tres casos. Se usaron 500 000 y 2 000 000 de palabras en párrafos de doce y 2 000 000 en un único párrafo.
 
-El [ensayo de transferencia incremental](../scripts/slow_clipboard.py) añadió una demora de 48 ms antes del segundo bloque. Una letra escrita durante la espera quedó después del texto pegado. Al cortar el envío tras el primer bloque, el editor conservó la selección. Se verificaron el texto guardado y la recuperación del original con **Ctrl+Z** en ambos casos.
+El [ensayo de transferencia incremental](../scripts/slow_clipboard.py) que se ejecuta en GitHub Actions solo permite una petición de datos y añade una demora de 48 ms antes del segundo bloque. Una letra escrita durante la espera quedó después del texto pegado. Al cortar el envío tras el primer bloque, el editor conservó la selección. Se verificaron el texto guardado y la recuperación del original con **Ctrl+Z** en ambos casos.
 
 ```sh
 app=dist/v1.2.0/Lunita-Studio-1.2.0-x86_64.AppImage
