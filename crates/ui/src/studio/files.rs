@@ -524,7 +524,12 @@ impl Studio {
         cx.notify();
     }
 
-    pub(super) fn project_menu(&self, space: f32, cx: &Context<Self>) -> AnyElement {
+    pub(super) fn project_menu(
+        &self,
+        space: f32,
+        in_index: bool,
+        cx: &Context<Self>,
+    ) -> AnyElement {
         let owner = cx.weak_entity();
         let title = self.book.read(cx).project().title().to_owned();
         let recent = self
@@ -536,21 +541,27 @@ impl Studio {
             .collect::<Vec<_>>();
         Button::new("project-menu")
             .ghost()
+            .px_0p5()
+            .tooltip(title.clone())
             .accessibility_label("Menú del proyecto")
             .child(
                 h_flex()
-                    .gap_2()
-                    .text_sm()
-                    .font_weight(FontWeight::MEDIUM)
-                    .when(space > 46., |v| {
+                    .gap_1p5()
+                    .text_size(rems(0.96))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .when(space > 33., |v| {
                         v.child(
                             div()
-                                .max_w(rems((space * 0.2).min(18.)))
+                                .max_w(rems(if in_index {
+                                    self.prefs.left_width - 8.3
+                                } else {
+                                    (space * 0.26).min(18.)
+                                }))
                                 .truncate()
                                 .child(title),
                         )
                     })
-                    .child(icon(if space > 46. { "chevron-down" } else { "menu" }).size_3p5()),
+                    .child(icon(if space > 33. { "chevron-down" } else { "menu" }).size_3p5()),
             )
             .dropdown_menu(move |mut m: PopupMenu, w, cx| {
                 let field = |name, symbol, action| {

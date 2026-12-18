@@ -632,9 +632,9 @@ impl Render for Studio {
             .on_action(cx.listener(|s, _: &OpenAtlas, w, cx| s.mode(Mode::Atlas, w, cx)))
             .on_action(cx.listener(|s, _: &ZoomIn, _, cx| s.adjust_size(1, cx)))
             .on_action(cx.listener(|s, _: &ZoomOut, _, cx| s.adjust_size(-1, cx)))
-            .on_action(
-                cx.listener(|s, _: &ZoomReset, _, cx| s.preference(cx, |p| p.font_size = 19)),
-            )
+            .on_action(cx.listener(|s, _: &ZoomReset, _, cx| {
+                s.preference(cx, |p| p.font_size = Preferences::default().font_size)
+            }))
             .on_action(cx.listener(|s, _: &EndFocus, w, cx| {
                 if s.review.is_some() {
                     s.close_review(w, cx);

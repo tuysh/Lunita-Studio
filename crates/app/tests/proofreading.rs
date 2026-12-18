@@ -9,7 +9,10 @@ use support::Manuscript;
 
 #[gpui_kit::test]
 fn review_replaces_in_order_removes_duplicates_and_can_undo(cx: &mut TestAppContext) {
-    let story = Manuscript::open(cx, "🌙 El pajaro paso por el el arbol.", 1.);
+    let story = Manuscript::with_setup(cx, "🌙 El pajaro paso por el el arbol.", 1., |l, p| {
+        p.inspector = true;
+        l.example().unwrap().path
+    });
     story.act(cx, |w, cx| {
         w.press("ctrl-home", cx);
         w.press("f3", cx);
@@ -50,6 +53,7 @@ fn review_replaces_in_order_removes_duplicates_and_can_undo(cx: &mut TestAppCont
 #[gpui_kit::test]
 fn learning_and_forgetting_live_in_the_project_ignoring_does_not(cx: &mut TestAppContext) {
     let story = Manuscript::open(cx, "Atherlyon y Atherlyon, Nirevelia.", 1.);
+    story.act(cx, |w, cx| w.click("typography", cx));
     story.act(cx, |w, cx| w.click("review-spelling", cx));
     story.act(cx, |w, cx| {
         assert_eq!(
@@ -177,9 +181,11 @@ fn review_never_bypasses_a_locked_split_or_changes_views_behind_the_writer(
         w.within("second-pane").click("lock", cx);
         w.press("f3", cx);
     });
-    story.act(cx, |w, _| {
+    story.act(cx, |w, cx| w.click("typography", cx));
+    story.act(cx, |w, cx| {
         assert!(w.try_find("proofreading").is_none());
         assert_eq!(w.find("review-spelling").disabled(), Some(true));
+        w.press("escape", cx);
     });
     story.check_saved(cx, "El arbol.");
 }

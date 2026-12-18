@@ -72,25 +72,18 @@ impl Studio {
                 .child(board.clone())
         });
     }
-    pub(super) fn progress_link(&self, room: f32, small: bool, cx: &Context<Self>) -> AnyElement {
+    pub(super) fn progress_link(&self, cx: &Context<Self>) -> Option<Button> {
         let clock = self.clock.read(cx);
         let active = clock.report(cx).is_some_and(|r| r.phase != Phase::Finished);
-        let button = Button::new("daily-progress")
-            .small()
-            .ghost()
-            .tooltip(self.tip(super::Progress))
-            .accessibility_label("Progreso de escritura")
-            .on_click(cx.listener(|s, _, w, cx| s.progress(w, cx)));
-        if active {
-            return button.child(self.clock.clone()).into_any_element();
-        }
-        button
-            .icon(icon("chart-no-axes-column").size_3p5())
-            .when(room > if small { 45. } else { 37. }, |b| {
-                let net = self.book.read(cx).project().progress().net(today());
-                b.label(format!("Hoy {}", signed(net)))
-            })
-            .into_any_element()
+        active.then(|| {
+            Button::new("session-progress")
+                .small()
+                .ghost()
+                .tooltip(self.tip(super::Progress))
+                .accessibility_label("Sesión de escritura")
+                .child(self.clock.clone())
+                .on_click(cx.listener(|s, _, w, cx| s.progress(w, cx)))
+        })
     }
 }
 

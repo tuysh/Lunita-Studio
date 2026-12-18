@@ -2,14 +2,16 @@
 use super::{Studio, forms::Field};
 use crate::{theme, widgets::*};
 use gpui_kit::{
-    AnyElement, App, Entity, FocusHandle, FontWeight, KeyDownEvent, Role, ScrollStrategy,
-    TestSupportExt as _, UniformListScrollHandle, Window,
+    AnyElement, App, Entity, FocusHandle, KeyDownEvent, Role, ScrollStrategy, TestSupportExt as _,
+    UniformListScrollHandle, Window,
     component::{
-        ActiveTheme, h_flex,
-        menu::{ContextMenuExt, PopupMenu, PopupMenuItem},
+        ActiveTheme, Sizable,
+        button::{Button, ButtonVariants},
+        h_flex,
+        menu::{ContextMenuExt, DropdownMenu, PopupMenu, PopupMenuItem},
         v_flex,
     },
-    div, img,
+    div,
     prelude::*,
     relative, rems, uniform_list,
 };
@@ -17,28 +19,17 @@ use lunita_application::{Result, Workspace};
 use lunita_domain::{Id, Kind, Location, Project, Status};
 use std::collections::BTreeSet;
 
-const ROW_HEIGHT: f32 = 2.23;
-const HEADER_HEIGHT: f32 = 3.;
-const GOAL_HEIGHT: f32 = 6.4;
-
-/// Decide using the visible row count, independent of the scroll offset.
-/// Never reserve illustration space at the expense of a project row.
-#[derive(Debug, PartialEq)]
-struct TreeFooter {
-    compact: bool,
-    coast: Option<f32>,
+// One measured row height keeps uniform_list's scroll anchor stable while
+// expanding folders. Only the visible range creates controls or labels.
+fn row_height(window_height: f32) -> f32 {
+    if window_height < 32. { 2.16 } else { 2.54 }
 }
 
-impl TreeFooter {
-    fn fit(rows: usize, height: f32, width: f32, banner: bool) -> Self {
-        let remaining = height - title_height(height) - HEADER_HEIGHT - ROW_HEIGHT * rows as f32;
-        let spare = remaining - GOAL_HEIGHT;
-        let art = width * 250. / 560.;
-        Self {
-            compact: spare < 0. || banner || width < 14.,
-            coast: (!banner && spare >= art).then_some(art),
-        }
+fn indentation(depth: usize, folder: bool) -> f32 {
+    if depth == 0 {
+        return 0.;
     }
+    0.55 + 0.92 * (depth - 1).min(6) as f32 + if folder { 0. } else { 0.95 }
 }
 
 pub(super) struct Binder {
@@ -51,7 +42,7 @@ impl Binder {
     pub(super) fn new(book: &Workspace, expanded: Option<&[Id]>, cx: &App) -> Self {
         let mut this = Self {
             expanded: expanded
-                .unwrap_or(&[Id::MANUSCRIPT, Id::RESEARCH])
+                .unwrap_or(&[Id::MANUSCRIPT])
                 .iter()
                 .copied()
                 .filter(|id| book.project().node(*id).is_some_and(|n| n.is_folder()))
@@ -434,33 +425,36 @@ impl Studio {
         let focused = this.binder.focus.is_focused(w);
         let open = this.binder.expanded.contains(&id);
         let folder = node.is_folder();
-        let symbol = match id {
-            Id::MANUSCRIPT => "book-open",
-            Id::RESEARCH => "library-big",
-            Id::TRASH => "trash",
-            _ if folder && open => "folder-open",
-            _ if folder => "folder",
-            _ => "file-text",
-        };
+        let manuscript = id == Id::MANUSCRIPT;
+        let research = id == Id::RESEARCH;
+        let trash = id == Id::TRASH;
+        let root_icon = research || trash;
         let toggle = owner.downgrade();
         let pick = owner.downgrade();
         let drop = owner.downgrade();
         let context = owner.downgrade();
         let t = cx.theme();
         let ink = if active {
-            t.sidebar_accent_foreground
-        } else if id.is_root() {
             t.foreground
+        } else if manuscript {
+            t.muted_foreground
         } else {
             t.sidebar_foreground
         };
         let control = div()
             .id(("expand", id.get()))
-            .size_4()
+            .size(rems(1.26))
             .flex_none()
             .flex()
             .items_center()
             .justify_center()
+            .when(root_icon, |el| {
+                el.child(
+                    icon(if research { "book-open" } else { "trash" })
+                        .size(rems(1.06))
+                        .text_color(t.muted_foreground),
+                )
+            })
             .when(!node.children.is_empty(), |el| {
                 let action = if open { "Plegar" } else { "Desplegar" };
                 el.role(Role::Button)
@@ -469,14 +463,16 @@ impl Studio {
                     .cursor_pointer()
                     .rounded_sm()
                     .hover(|d| d.bg(t.primary.opacity(0.12)))
-                    .child(
-                        icon(if open {
-                            "chevron-down"
-                        } else {
-                            "chevron-right"
-                        })
-                        .size_3p5(),
-                    )
+                    .when(!root_icon, |el| {
+                        el.child(
+                            icon(if open {
+                                "chevron-down"
+                            } else {
+                                "chevron-right"
+                            })
+                            .size_4(),
+                        )
+                    })
                     .on_click(move |_, _, cx| {
                         cx.stop_propagation();
                         _ = toggle.update(cx, |s, cx| s.toggle_folder(id, cx));
@@ -497,26 +493,28 @@ impl Studio {
             .test_support()
             .w_full()
             .h_full()
-            .pl(rems(0.25 + 0.91 * depth.min(6) as f32))
-            .pr_2()
-            .gap_1p5()
+            .relative()
+            .px(rems(0.49))
+            .gap_1()
             .rounded_md()
             .cursor_pointer()
-            .text_size(rems(0.84))
+            .text_size(rems(0.95))
             .text_color(ink)
-            .when(id.is_root(), |e| e.font_weight(FontWeight::SEMIBOLD))
-            .when(active && !id.is_root(), |e| {
-                e.font_weight(FontWeight::MEDIUM)
+            .when(active, |e| {
+                e.bg(t.sidebar_accent).child(
+                    div()
+                        .absolute()
+                        .left_0()
+                        .w(rems(0.16))
+                        .top_1()
+                        .bottom_1()
+                        .rounded_full()
+                        .bg(t.primary),
+                )
             })
-            .when(active, |e| e.bg(t.sidebar_accent))
             .when(active && focused, |e| e.border_1().border_color(t.ring))
             .when(!active, |e| e.hover(|el| el.bg(t.list_hover)))
-            .child(control)
-            .child(icon(symbol).text_color(if active || id == Id::MANUSCRIPT {
-                t.primary
-            } else {
-                t.muted_foreground
-            }))
+            .when(folder, |e| e.child(control))
             .child(
                 div()
                     .pl_0p5()
@@ -537,8 +535,49 @@ impl Studio {
                         .child(number(this.trash.len())),
                 )
             })
-            .when(!folder && node.details.status != Status::Idea, |e| {
-                e.child(status_dot(node.details.status, cx))
+            .when(manuscript || research, |el| {
+                let mut parent = b.selected();
+                let book = b.project();
+                if book.root(parent) != Some(id) {
+                    parent = id;
+                } else if let Some(n) = book.node(parent)
+                    && !n.is_folder()
+                {
+                    parent = n.parent.unwrap_or(id);
+                }
+                let title = book
+                    .node(parent)
+                    .map(|n| n.title.clone())
+                    .unwrap_or_default();
+                let add = owner.downgrade();
+                el.child(
+                    tool(("add", id.get()), "plus", format!("Añadir en {title}"))
+                        .small()
+                        .dropdown_menu(move |menu, w, _| {
+                            let item = |kind, label, symbol| {
+                                let owner = add.clone();
+                                PopupMenuItem::new(label).icon(icon(symbol)).on_click(
+                                    move |_, w, cx| {
+                                        _ = owner.update(cx, |s, cx| {
+                                            s.prompt(Field::Add(parent, kind), w, cx)
+                                        });
+                                    },
+                                )
+                            };
+                            fit_menu(menu, w)
+                                .label(title.clone())
+                                .item(item(
+                                    Kind::Text,
+                                    if research {
+                                        "Documento nuevo"
+                                    } else {
+                                        "Escena nueva"
+                                    },
+                                    "file-plus",
+                                ))
+                                .item(item(Kind::Folder, "Carpeta nueva", "folder-plus"))
+                        }),
+                )
             })
             .on_click(move |event, w, cx| {
                 _ = pick.update(cx, |s, cx| {
@@ -573,9 +612,10 @@ impl Studio {
             });
         div()
             .w_full()
-            .h(rems(ROW_HEIGHT))
-            .px_2()
-            .py(rems(0.07))
+            .h(rems(row_height(content_size(w).height / w.rem_size())))
+            .pl(rems(0.93 + indentation(depth, folder)))
+            .pr(rems(0.9))
+            .py(rems(0.13))
             .child(visual)
             .into_any_element()
     }
@@ -583,51 +623,15 @@ impl Studio {
         let owner = cx.entity();
         let p = self.book.read(cx).project();
         let t = cx.theme();
-        let width = self.prefs.left_width;
-        let footer = TreeFooter::fit(
-            self.binder.rows.len(),
-            content_size(w).height / w.rem_size(),
-            width,
-            self.notice.is_some()
-                || matches!(
-                    self.book.read(cx).state(),
-                    lunita_application::SaveState::Error(_)
-                ),
-        );
-        let words = p.words();
-        let goal = p.goal();
-        let progress = words as f32 / (goal.max(1) as f32);
-        let summary = word_progress(words, goal as usize);
+        let goal = p.goal() as usize;
+        let summary = word_progress(p.words(), goal);
+        let short = content_size(w).height / w.rem_size() < 32.;
         v_flex()
             .h_full()
             .w_full()
             .flex_none()
             .bg(t.sidebar)
-            .border_r_1()
-            .border_color(t.border)
-            .child(
-                h_flex()
-                    .h(rems(HEADER_HEIGHT))
-                    .flex_none()
-                    .px_3()
-                    .gap_0p5()
-                    .child(
-                        div()
-                            .pl_2()
-                            .text_sm()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child("Proyecto"),
-                    )
-                    .child(div().flex_1())
-                    .child(
-                        tool("add-dir", "folder-plus", self.tip(super::NewFolder))
-                            .on_click(cx.listener(|s, _, w, cx| s.add_here(Kind::Folder, w, cx))),
-                    )
-                    .child(
-                        tool("add-text", "plus", self.tip(super::NewScene))
-                            .on_click(cx.listener(|s, _, w, cx| s.add_here(Kind::Text, w, cx))),
-                    ),
-            )
+            .pt(rems(if short { 0.6 } else { 1.85 }))
             .child(
                 div()
                     .flex_1()
@@ -648,84 +652,40 @@ impl Studio {
                         .size_full(),
                     ),
             )
-            .when(footer.compact, |v| {
-                v.child(
-                    v_flex()
-                        .id("book-goal")
-                        .test_support()
-                        .role(Role::Button)
-                        .aria_label(format!("Meta del manuscrito · {summary}"))
-                        .flex_none()
-                        .mx_2()
-                        .my_1()
-                        .p_2()
-                        .gap_1p5()
-                        .rounded_md()
-                        .cursor_pointer()
-                        .hover(|e| e.bg(t.list_hover))
-                        .child(
-                            h_flex()
-                                .gap_2()
-                                .text_size(tiny())
-                                .text_color(t.sidebar_foreground)
-                                .child(icon("target").flex_none().text_color(t.primary))
-                                .child(div().min_w_0().truncate().child(summary.clone())),
+            .child(
+                h_flex()
+                    .h(rems(if short { 2.8 } else { 3.42 }))
+                    .flex_none()
+                    .px_4()
+                    .gap_1()
+                    .child(self.quick_prefs(cx))
+                    .child(div().flex_1())
+                    .when(goal > 0, |v| {
+                        v.child(
+                            Button::new("book-goal")
+                                .small()
+                                .ghost()
+                                .min_w_0()
+                                .tooltip(format!("Meta del manuscrito · {summary}"))
+                                .accessibility_label(format!("Meta del manuscrito · {summary}"))
+                                .child(
+                                    div()
+                                        .min_w_0()
+                                        .truncate()
+                                        .text_size(tiny())
+                                        .text_color(t.muted_foreground)
+                                        .child(format!(
+                                            "{} de {}",
+                                            number(p.words()),
+                                            number(goal)
+                                        )),
+                                )
+                                .on_click(
+                                    cx.listener(|s, _, w, cx| s.prompt(Field::BookGoal, w, cx)),
+                                ),
                         )
-                        .when(goal > 0, |e| e.child(meter(progress, cx)))
-                        .on_click(cx.listener(|s, _, w, cx| s.prompt(Field::BookGoal, w, cx))),
-                )
-            })
-            .when(!footer.compact, |v| {
-                v.child(
-                    v_flex()
-                        .id("book-goal")
-                        .test_support()
-                        .flex_none()
-                        .mx_3()
-                        .my_2()
-                        .p_2()
-                        .rounded_md()
-                        .gap_2()
-                        .role(Role::Button)
-                        .aria_label(format!("Meta del manuscrito · {summary}"))
-                        .cursor_pointer()
-                        .hover(|e| e.bg(t.list_hover))
-                        .child(
-                            h_flex()
-                                .gap_2()
-                                .text_size(rems(0.81))
-                                .font_weight(FontWeight::MEDIUM)
-                                .child(icon("target").text_color(t.primary))
-                                .child("Meta del manuscrito")
-                                .child(div().flex_1())
-                                .when(goal > 0 && width > 15. && progress < 10., |e| {
-                                    e.child(div().text_color(t.primary).text_size(tiny()).child(
-                                        format!("{} %", number((100. * progress).round() as usize)),
-                                    ))
-                                }),
-                        )
-                        .when(goal > 0, |e| e.child(meter(progress, cx)))
-                        .child(
-                            div()
-                                .text_size(tiny())
-                                .text_color(t.muted_foreground)
-                                .truncate()
-                                .child(summary),
-                        )
-                        .on_click(cx.listener(|s, _, w, cx| s.prompt(Field::BookGoal, w, cx))),
-                )
-            })
-            .when_some(footer.coast, |v, art| {
-                v.child(
-                    div()
-                        .id("sidebar-art")
-                        .test_support()
-                        .flex_none()
-                        .w_full()
-                        .h(rems(art))
-                        .child(img("coast.svg").size_full()),
-                )
-            })
+                    }),
+            )
             .into_any_element()
     }
 }
@@ -753,27 +713,13 @@ pub(super) fn meter(fraction: f32, cx: &App) -> impl IntoElement {
 
 #[cfg(test)]
 mod tests {
-    use super::TreeFooter;
+    use super::{indentation, row_height};
 
     #[test]
-    fn coast_yields_to_expanded_folders_before_the_goal_shrinks() {
-        let fit = |n| TreeFooter::fit(n, 58., 16., false);
-        assert!(fit(15).coast.is_some());
-        assert_eq!(
-            fit(18),
-            TreeFooter {
-                compact: false,
-                coast: None
-            }
-        );
-        assert_eq!(
-            fit(40),
-            TreeFooter {
-                compact: true,
-                coast: None
-            }
-        );
-        assert!(TreeFooter::fit(15, 46., 16., false).coast.is_none());
-        assert!(TreeFooter::fit(15, 58., 16., true).coast.is_none());
+    fn a_deep_tree_always_leaves_room_for_the_scene_title() {
+        assert!(indentation(2, false) > indentation(1, false));
+        assert_eq!(indentation(100, false), indentation(7, false));
+        assert!(indentation(100, true) + 1.26 < 8.);
+        assert!(row_height(16.) < row_height(58.));
     }
 }

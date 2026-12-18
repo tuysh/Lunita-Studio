@@ -14,9 +14,10 @@ use gpui_kit::{
         button::{Button, ButtonVariants},
         h_flex,
         menu::{DropdownMenu, PopupMenuItem},
+        popover::Popover,
         v_flex,
     },
-    div, ease_out_quint, img,
+    div, ease_out_quint,
     prelude::*,
     rems,
 };
@@ -70,41 +71,14 @@ impl Studio {
         });
     }
 
-    fn mode_switch(&self, labels: bool, cx: &Context<Self>) -> impl IntoElement {
-        let t = cx.theme();
-        let mut tabs = h_flex()
-            .flex_none()
-            .rounded_lg()
-            .p(rems(0.2))
-            .gap_0p5()
-            .bg(t.muted);
-        for (i, (mode, symbol, label)) in Mode::ALL.into_iter().enumerate() {
-            let selected = mode == self.plan.mode;
-            let control = Button::new(("mode", i))
-                .when(selected, |b| b.primary())
-                .when(!selected, |b| b.ghost())
-                .icon(icon(symbol))
-                .accessibility_label(label)
-                .when(labels, |b| b.label(label))
-                .tooltip(match mode {
-                    Mode::Write => self.tip(super::Write),
-                    Mode::Cards => self.tip(super::Cards),
-                    Mode::Outline => self.tip(super::Outline),
-                    Mode::Atlas => self.tip(super::OpenAtlas),
-                })
-                .on_click(cx.listener(move |s, _, w, cx| s.mode(mode, w, cx)));
-            tabs = tabs.child(control);
-        }
-        tabs
-    }
-    fn quick_prefs(&self, cx: &Context<Self>) -> AnyElement {
+    pub(super) fn quick_prefs(&self, cx: &Context<Self>) -> AnyElement {
         let owner = cx.weak_entity();
         let p = &self.prefs;
         let (dark, steady, typewriter, scale) = (p.dark, p.reduced_motion, p.typewriter, p.scale);
         let (spelling, automatic) = (p.spelling, p.autocorrect);
         let review_label = self.tip(super::ReviewSpelling);
         let can_review = !self.in_trash(cx) && !self.editor.read(cx).read_only(cx);
-        tool("settings", "settings-2", "Preferencias")
+        tool("settings", "settings", "Preferencias")
             .dropdown_menu(move |mut m, w, _| {
                 let toggle = |label, checked, f: fn(&mut Preferences)| {
                     let owner = owner.clone();
@@ -182,19 +156,21 @@ impl Studio {
         let writing = self.plan.mode == Mode::Write;
         let split = self.split.is_some();
         let continuous = self.continuous.is_some();
-        let label = match (writing, split, continuous) {
-            (true, true, _) => "Dividida",
-            (true, _, true) => "Continua",
-            _ => "Vista",
+        let mode = self.plan.mode;
+        let label = match mode {
+            Mode::Write if split => "Dividida",
+            Mode::Write if continuous => "Continua",
+            _ => mode.label(),
         };
         Button::new("view")
             .ghost()
             .accessibility_label("Vista y paneles")
-            .tooltip("Vista y paneles")
-            .when(space > 38., |b| {
-                b.label(label).child(icon("chevron-down").size_3p5())
+            .tooltip("Cambiar de vista")
+            .when(space > 26., |b| {
+                b.child(div().text_size(rems(0.96)).child(label))
+                    .child(icon("chevron-down").size_3p5())
             })
-            .when(space <= 38., |b| b.icon(icon("panels-top-left")))
+            .when(space <= 26., |b| b.icon(icon("panels-top-left")))
             .dropdown_menu(move |mut m, w, _| {
                 let layout =
                     |label,
@@ -209,15 +185,23 @@ impl Studio {
                                 _ = owner.update(cx, |s, cx| action(s, w, cx));
                             })
                     };
-                m = fit_menu(m, w)
-                    .check_side(gpui_kit::component::Side::Right)
-                    .item(
-                        PopupMenuItem::new("Ir a un documento")
-                            .icon(icon("file-text"))
-                            .action(Box::new(super::GoToDocument)),
-                    )
+                m = fit_menu(m, w).check_side(gpui_kit::component::Side::Right);
+                for (target, symbol, name) in Mode::ALL {
+                    let action: Box<dyn gpui_kit::Action> = match target {
+                        Mode::Write => Box::new(super::Write),
+                        Mode::Cards => Box::new(super::Cards),
+                        Mode::Outline => Box::new(super::Outline),
+                        Mode::Atlas => Box::new(super::OpenAtlas),
+                    };
+                    m = m.item(
+                        PopupMenuItem::new(name)
+                            .icon(icon(symbol))
+                            .checked(mode == target)
+                            .action(action),
+                    );
+                }
+                m = m
                     .separator()
-                    .label("Editor")
                     .item(layout(
                         "Una escena",
                         "file-text",
@@ -266,23 +250,42 @@ impl Studio {
                     )
                     .separator()
                     .item(
-                        PopupMenuItem::new("Panel del proyecto")
-                            .icon(icon("panel-left"))
-                            .checked(panels.left)
-                            .action(Box::new(super::ToggleBinder)),
+                        PopupMenuItem::new("Ir a un documento")
+                            .icon(icon("file-text"))
+                            .action(Box::new(super::GoToDocument)),
                     )
                     .item(
-                        PopupMenuItem::new("Inspector")
-                            .icon(icon("panel-right"))
-                            .checked(panels.right)
-                            .action(Box::new(super::ToggleInspector)),
+                        PopupMenuItem::new("Escena anterior")
+                            .icon(icon("chevron-left"))
+                            .action(Box::new(super::PreviousScene)),
+                    )
+                    .item(
+                        PopupMenuItem::new("Escena siguiente")
+                            .icon(icon("chevron-right"))
+                            .action(Box::new(super::NextScene)),
                     )
                     .item(
                         PopupMenuItem::new("Comentarios")
                             .icon(icon("message-square-text"))
                             .action(Box::new(super::ShowComments)),
                     );
-                if space <= 32. {
+                if space <= 28. || mode == Mode::Atlas {
+                    m = m
+                        .separator()
+                        .item(
+                            PopupMenuItem::new("Panel del proyecto")
+                                .icon(icon("panel-left"))
+                                .checked(panels.left)
+                                .action(Box::new(super::ToggleBinder)),
+                        )
+                        .item(
+                            PopupMenuItem::new("Inspector")
+                                .icon(icon("panel-right"))
+                                .checked(panels.right)
+                                .action(Box::new(super::ToggleInspector)),
+                        );
+                }
+                if space <= 25. {
                     m = m.separator().item(
                         PopupMenuItem::new("Buscar en el proyecto")
                             .icon(icon("search"))
@@ -299,7 +302,6 @@ impl Studio {
         let trash = self.in_trash(cx);
         let t = cx.theme();
         let atlas = self.plan.mode == Mode::Atlas;
-        let compact = space < 70.;
         let height = content_size(w).height / w.rem_size();
         let bar = gpui_kit::component::TitleBar::new()
             .bg(t.background)
@@ -350,81 +352,81 @@ impl Studio {
             );
             return strip.child(animated).into_any_element();
         }
+        let index = panels.left && panels.drawer.is_none();
+        let wide = space > 33.;
+        let writing = !trash && self.plan.mode == Mode::Write;
         let content = h_flex()
             .flex_1()
             .min_w_0()
             .h_full()
-            .px(rems(if compact { 0.5 } else { 0.95 }))
+            .pr(rems(if wide { 1. } else { 0.35 }))
             .child(
                 h_flex()
-                    .flex_1()
-                    .min_w_0()
-                    .gap_1()
-                    .when(space > 35., |v| {
+                    .flex_none()
+                    .h_full()
+                    .gap_0p5()
+                    .when(index, |v| v.bg(t.sidebar).w(rems(self.prefs.left_width)))
+                    .px(rems(if wide { 0.85 } else { 0.38 }))
+                    .when(wide, |v| {
                         v.child(
                             Button::new("return-home")
                                 .ghost()
                                 .p_0()
-                                .size(rems(1.97))
+                                .size(rems(1.9))
                                 .accessibility_label("Volver a Inicio")
                                 .tooltip(self.tip(super::ReturnHome))
-                                .child(img("lunita.svg").size(rems(1.97)))
+                                .child(icon("moon-star").size(rems(1.31)).text_color(t.primary))
                                 .on_click(cx.listener(|s, _, w, cx| s.home(w, cx))),
                         )
                     })
-                    .when(space > 64., |v| {
-                        v.child(
-                            div()
-                                .mx_1()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_size(rems(1.07))
-                                .child("Lunita"),
-                        )
-                        .child(rule(cx))
-                    })
-                    .when((space > 25. || trash) && !atlas, |v| {
+                    .child(self.project_menu(space, index, cx))
+                    .when(index, |v| v.child(div().flex_1()))
+                    .when(!atlas && (space > 20. || trash), |v| {
                         v.child(
                             tool("binder", "panel-left", self.tip(super::ToggleBinder))
-                                .selected(panels.left)
+                                .aria_expanded(panels.left)
                                 .on_click(
                                     cx.listener(|s, _, w, cx| s.toggle_panel(Side::Left, w, cx)),
                                 ),
                         )
-                    })
-                    .child(self.project_menu(space, cx)),
+                    }),
             )
-            .when(!trash, |bar| bar.child(self.mode_switch(!compact, cx)))
-            .when(trash, |bar| bar.child(self.trash_return(space, cx)))
+            .when(index, |v| v.child(div().w(rems(0.95))))
+            .when(!trash, |v| v.child(self.view_menu(space, panels, cx)))
+            .when(trash, |v| v.child(self.trash_return(space, cx)))
+            .child(div().flex_1().min_w_0())
             .child(
                 h_flex()
-                    .flex_1()
-                    .min_w_0()
-                    .gap_1()
-                    .justify_end()
+                    .flex_none()
+                    .gap(rems(if wide { 0.65 } else { 0.12 }))
                     .when(
-                        space > 72. && !matches!(self.book.read(cx).state(), SaveState::Error(_)),
-                        |v| v.child(self.save_status(cx)).child(rule(cx)),
+                        !writing
+                            && wide
+                            && !matches!(self.book.read(cx).state(), SaveState::Error(_)),
+                        |v| v.child(self.save_status(cx)),
                     )
-                    .when(space > 32., |v| {
+                    .when(space > 25., |v| {
                         v.child(
                             tool("search", "search", self.tip(super::QuickSearch)).on_click(
                                 cx.listener(|s, _, w, cx| s.find(super::Scope::Project, w, cx)),
                             ),
                         )
                     })
-                    .when(!trash, |r| r.child(self.view_menu(space, panels, cx)))
-                    .when(!trash && space > 25. && !atlas, |v| {
-                        v.child(
+                    .when(writing, |v| v.child(self.typography(w, cx)))
+                    .when(!trash && space > 28. && !atlas, |v| {
+                        v.when(wide, |v| v.child(rule(cx))).child(
                             tool("inspector", "panel-right", self.tip(super::ToggleInspector))
                                 .selected(panels.right)
+                                .aria_expanded(panels.right)
                                 .on_click(
                                     cx.listener(|s, _, w, cx| s.toggle_panel(Side::Right, w, cx)),
                                 ),
                         )
                     })
-                    .child(self.quick_prefs(cx)),
+                    .when(!index, |v| v.child(self.quick_prefs(cx))),
             );
         bar.h(rems(title_height(height)))
+            .border_b_0()
             .child(content)
             .into_any_element()
     }
@@ -523,71 +525,137 @@ impl Studio {
             })
             .into_any_element()
     }
-    fn toolbar(&self, width: f32, short: bool, cx: &Context<Self>) -> AnyElement {
-        h_flex()
-            .w_full()
-            .flex_none()
-            .h(rems(if short { 2.45 } else { 3. }))
-            .px_3()
-            .gap_0p5()
-            .border_b_1()
-            .border_color(cx.theme().border)
-            .when(width > 44., |v| {
-                v.child(
-                    tool("back", "chevron-left", self.tip(super::PreviousScene))
-                        .on_click(cx.listener(|s, _, w, cx| s.adjacent(false, w, cx))),
-                )
-                .child(
-                    tool("next", "chevron-right", self.tip(super::NextScene))
-                        .on_click(cx.listener(|s, _, w, cx| s.adjacent(true, w, cx))),
-                )
-            })
-            .child(div().flex_1())
-            .when(width > 24., |v| {
-                v.child(self.edit_tool(Command::Undo, "undo-2", "Deshacer · Ctrl+Z", cx))
-                    .child(self.edit_tool(Command::Redo, "redo-2", "Rehacer · Ctrl+Mayús+Z", cx))
-                    .child(rule(cx))
-            })
-            .when(width > 34., |v| v.child(self.typefaces(cx)))
-            .when(width > 24., |v| {
-                v.child(self.font_sizes(cx)).child(rule(cx))
-            })
-            .children(
-                FORMATS
-                    .into_iter()
-                    .take(if width > 21. { 5 } else { 3 })
-                    .map(|(mark, symbol, _, hint)| {
-                        self.edit_tool(Command::Toggle(mark), symbol, hint, cx)
-                    }),
+    fn typography(&self, w: &Window, cx: &Context<Self>) -> impl IntoElement {
+        let owner = cx.weak_entity();
+        Popover::new("type-popover")
+            .anchor(gpui_kit::Anchor::TopRight)
+            .boundary(content_bounds(w))
+            .trigger(
+                Button::new("typography")
+                    .ghost()
+                    .accessibility_label("Tipografía y formato")
+                    .tooltip("Tipografía, formato y ortografía")
+                    .child(div().text_size(rems(1.08)).child("Aa")),
             )
-            .when(width > 27., |v| v.child(rule(cx)).child(self.spacing(cx)))
-            .child(div().flex_1())
-            .when(width > 30., |v| {
-                v.child(
-                    tool(
-                        "review-spelling",
-                        "spell-check",
-                        self.tip(super::ReviewSpelling),
-                    )
-                    .selected(self.review.is_some())
-                    .disabled(self.editor.read(cx).read_only(cx))
-                    .when(width > 48., |b| b.label("Revisar"))
-                    .on_click(cx.listener(|s, _, w, cx| {
-                        if s.review.is_some() {
-                            s.close_review(w, cx);
-                        } else {
-                            s.review_step(true, w, cx);
+            .content(move |_, w, cx| {
+                let panel = cx.weak_entity();
+                owner
+                    .update(cx, |s, cx| {
+                        let size = s.prefs.font_size;
+                        let short = content_size(w).height / w.rem_size() < 19.;
+                        let mut row = h_flex().w_full().justify_between();
+                        for (mark, symbol, _, hint) in FORMATS {
+                            row = row.child(
+                                s.edit_tool(Command::Toggle(mark), symbol, hint, cx).small(),
+                            );
                         }
-                    })),
-                )
+                        v_flex()
+                            .id("text-style")
+                            .test_support()
+                            .role(Role::Group)
+                            .aria_label("Tipografía y formato")
+                            .w(rems(15.75))
+                            .gap(rems(if short { 0.15 } else { 0.54 }))
+                            .child(
+                                h_flex()
+                                    .w_full()
+                                    .justify_between()
+                                    .child(s.typefaces(cx))
+                                    .child(s.spacing(cx)),
+                            )
+                            .child(
+                                h_flex()
+                                    .w_full()
+                                    .justify_between()
+                                    .child(
+                                        tool("smaller", "minus", "Reducir letra · Ctrl+−")
+                                            .disabled(size == 12)
+                                            .on_click(
+                                                cx.listener(|s, _, _, cx| s.adjust_size(-1, cx)),
+                                            ),
+                                    )
+                                    .child(s.font_sizes(cx))
+                                    .child(
+                                        tool("larger", "plus", "Aumentar letra · Ctrl++")
+                                            .disabled(size == 38)
+                                            .on_click(
+                                                cx.listener(|s, _, _, cx| s.adjust_size(1, cx)),
+                                            ),
+                                    )
+                                    .child(rule(cx))
+                                    .child(
+                                        tool(
+                                            "reset-zoom",
+                                            "rotate-ccw",
+                                            "Tamaño original · Ctrl+0",
+                                        )
+                                        .on_click(
+                                            cx.listener(|s, _, _, cx| {
+                                                s.preference(cx, |p| {
+                                                    p.font_size = Preferences::default().font_size
+                                                })
+                                            }),
+                                        ),
+                                    ),
+                            )
+                            .child(div().w_full().h_px().bg(cx.theme().border))
+                            .child(row)
+                            .child(
+                                h_flex()
+                                    .w_full()
+                                    .gap_1()
+                                    .child(
+                                        s.edit_tool(
+                                            Command::Undo,
+                                            "undo-2",
+                                            "Deshacer · Ctrl+Z",
+                                            cx,
+                                        )
+                                        .small(),
+                                    )
+                                    .child(
+                                        s.edit_tool(
+                                            Command::Redo,
+                                            "redo-2",
+                                            "Rehacer · Ctrl+Mayús+Z",
+                                            cx,
+                                        )
+                                        .small(),
+                                    )
+                                    .child(div().flex_1())
+                                    .child(
+                                        tool(
+                                            "review-spelling",
+                                            "spell-check",
+                                            s.tip(super::ReviewSpelling),
+                                        )
+                                        .small()
+                                        .selected(s.review.is_some())
+                                        .disabled(s.editor.read(cx).read_only(cx))
+                                        .label("Revisar")
+                                        .on_click(
+                                            cx.listener(move |s, _, w, cx| {
+                                                _ = panel
+                                                    .update(cx, |menu, cx| menu.dismiss(w, cx));
+                                                if s.review.is_some() {
+                                                    s.close_review(w, cx);
+                                                } else {
+                                                    s.review_step(true, w, cx);
+                                                }
+                                            }),
+                                        ),
+                                    ),
+                            )
+                            .into_any_element()
+                    })
+                    .unwrap_or_else(|_| div().into_any_element())
             })
-            .into_any_element()
     }
 
     fn save_status(&self, cx: &Context<Self>) -> Button {
         let (symbol, label) = match self.book.read(cx).state() {
             SaveState::Saved if self.files.active => ("clock", "Procesando…"),
-            SaveState::Saved => ("check-check", "Guardado"),
+            SaveState::Saved => ("check", "Guardado"),
             SaveState::Modified => ("pencil", "Modificado"),
             SaveState::Saving => ("save", "Guardando…"),
             SaveState::Error(_) => ("circle-alert", "Reintentar"),
@@ -595,16 +663,9 @@ impl Studio {
         Button::new("save")
             .ghost()
             .accessibility_label(label)
-            .child(
-                h_flex()
-                    .gap_1p5()
-                    .text_size(tiny())
-                    .text_color(cx.theme().muted_foreground)
-                    .child(icon(symbol))
-                    .child(label),
-            )
+            .child(icon(symbol).text_color(cx.theme().muted_foreground))
             .tooltip(format!(
-                "{}\n{}",
+                "{label} · {}\n{}",
                 self.tip(super::Save),
                 self.path.display()
             ))
@@ -614,29 +675,28 @@ impl Studio {
         let b = self.book.read(cx);
         let node = b.project().node(b.selected()).unwrap();
         let words = node.words;
-        let size = self.prefs.font_size;
         let chars = node.characters;
         let reading = words.div_ceil(220);
         let pane = self.split.as_ref().map(|p| p.active_left);
+        let margin = if pane.is_some() {
+            1.0
+        } else {
+            let column = self.prefs.font_size as f32 * crate::editor::COLUMN_EM / 16.;
+            ((width - column) * 0.5).max(if width > 30. { 2. } else { 1.22 }) - 0.38
+        };
         let title_space = if width < 29. {
             0.
         } else {
             (width * 0.19).min(11.)
         };
-        let room = if pane.is_some() {
-            width - title_space - 3.
-        } else {
-            width
-        };
+        let room = width - 2. * margin - if pane.is_some() { title_space + 3. } else { 0. };
         h_flex()
             .w_full()
-            .h_10()
+            .h(rems(if small { 2.5 } else { 3.35 }))
             .flex_none()
-            .px_4()
+            .px(rems(margin))
             .gap_2()
-            .text_size(tiny())
-            .border_t_1()
-            .border_color(cx.theme().border)
+            .text_size(rems(0.84))
             .text_color(cx.theme().muted_foreground)
             .when_some(pane, |row, left| {
                 row.child(
@@ -715,21 +775,6 @@ impl Studio {
                                 .child("Selección"),
                         )
                         .child(div().truncate().min_w_0().child(label))
-                        .when(!self.editor.read(cx).read_only(cx) && room >= 26., |v| {
-                            v.child(
-                                tool(
-                                    "comment-selection",
-                                    "message-square-plus",
-                                    self.tip(super::NewComment),
-                                )
-                                .small()
-                                .flex_none()
-                                .when(room >= if small { 54. } else { 46. }, |b| {
-                                    b.label("Comentar")
-                                })
-                                .on_click(cx.listener(|s, _, w, cx| s.comments(true, w, cx))),
-                            )
-                        })
                         .into_any_element()
                 } else {
                     let words_text = word_label(words);
@@ -743,50 +788,40 @@ impl Studio {
                         .min_w_0()
                         .gap_2()
                         .overflow_hidden()
-                        .child(div().flex_none().child(words_text))
-                        .when(room > if small { 42. } else { 30. }, |v| {
-                            v.child("·").child(div().flex_none().child(characters_text))
-                        })
-                        .when(room > if small { 53. } else { 44. }, |v| {
-                            v.child(rule(cx))
-                                .child(icon("clock").size_3p5())
-                                .child(format!("{} min", number(reading)))
-                        })
+                        .child(
+                            Button::new("daily-progress")
+                                .ghost()
+                                .small()
+                                .px_1p5()
+                                .accessibility_label("Progreso de escritura")
+                                .tooltip(format!(
+                                    "{characters_text} · {}",
+                                    self.tip(super::Progress)
+                                ))
+                                .child(
+                                    h_flex()
+                                        .gap_2()
+                                        .text_size(rems(0.84))
+                                        .text_color(cx.theme().muted_foreground)
+                                        .child(words_text)
+                                        .when(reading > 0 && room > 20., |v| {
+                                            v.child("·").child(format!("{} min", number(reading)))
+                                        }),
+                                )
+                                .on_click(cx.listener(|s, _, w, cx| s.progress(w, cx))),
+                        )
                         .into_any_element()
                 },
             )
-            .when(
-                small && room > 21. && !matches!(b.state(), SaveState::Error(_)),
-                |v| v.child(self.save_status(cx)),
-            )
-            .when(room > 16., |v| v.child(self.progress_link(room, small, cx)))
-            .when(room > 34., |v| {
-                v.child(
-                    tool("smaller", "minus", "Reducir letra · Ctrl+−")
-                        .disabled(size == 12)
-                        .on_click(cx.listener(|s, _, _, cx| s.adjust_size(-1, cx))),
-                )
-                .child(
-                    Button::new("reset-zoom")
-                        .ghost()
-                        .tooltip("Tamaño original · Ctrl+0")
-                        .child(
-                            div()
-                                .text_size(tiny())
-                                .child(format!("{:.0} %", size as f32 * 100. / 19.)),
-                        )
-                        .on_click(
-                            cx.listener(|s, _, _, cx| s.preference(cx, |p| p.font_size = 19)),
-                        ),
-                )
-                .child(
-                    tool("larger", "plus", "Aumentar letra · Ctrl++")
-                        .disabled(size == 38)
-                        .on_click(cx.listener(|s, _, _, cx| s.adjust_size(1, cx))),
-                )
+            .when(room > 15., |v| {
+                v.when_some(self.progress_link(cx), |v, clock| v.child(clock))
+            })
+            .when(!matches!(b.state(), SaveState::Error(_)), |v| {
+                v.child(self.save_status(cx))
             })
             .into_any_element()
     }
+
     fn entering(&self, element: Div) -> AnyElement {
         if self.prefs.reduced_motion || self.plan.transition == 0 {
             return element.into_any_element();
@@ -809,9 +844,6 @@ impl Studio {
         } else if writing {
             v_flex()
                 .size_full()
-                .when(!self.focus_mode && !tight_split, |v| {
-                    v.child(self.toolbar(width, short, cx))
-                })
                 .child(
                     div()
                         .flex_1()

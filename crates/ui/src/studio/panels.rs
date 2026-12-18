@@ -265,13 +265,17 @@ mod tests {
     use super::*;
     #[test]
     fn a_narrow_window_keeps_the_page_and_overlays_one_panel() {
-        let prefs = Preferences::default();
+        let mut prefs = Preferences::default();
+        prefs.inspector = true;
         for width in [21.875, 30., 43., 50., 68., 90.] {
             for side in [Side::Left, Side::Right] {
                 let p = Panels::layout(width, &prefs, side, true, false, false);
                 assert!(p.center >= width.min(MIN_PAGE));
                 assert_eq!(p.drawer.is_some(), width < 46.);
-                assert_eq!(p.left && p.right, width >= 68.);
+                assert_eq!(
+                    p.left && p.right,
+                    width >= BOTH + prefs.left_width + prefs.right_width
+                );
                 if p.drawer.is_some() {
                     assert_eq!(p.drawer, Some(side));
                     assert_eq!(p.center, width);

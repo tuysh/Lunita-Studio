@@ -38,6 +38,13 @@ pub(super) enum Mode {
     Atlas,
 }
 impl Mode {
+    pub(super) fn label(self) -> &'static str {
+        Self::ALL
+            .into_iter()
+            .find(|(m, _, _)| *m == self)
+            .unwrap()
+            .2
+    }
     pub(super) const ALL: [(Self, &'static str, &'static str); 4] = [
         (Self::Write, "pen-line", "Escribir"),
         (Self::Cards, "layout-grid", "Fichas"),

@@ -58,8 +58,10 @@ icon_assets!(
         Lock,
         LockOpen,
         MapPin,
+        MessageSquare,
         MessageSquarePlus,
         MessageSquareText,
+        MoonStar,
         NotebookTabs,
         PanelsTopLeft,
         Pause,
@@ -72,6 +74,7 @@ icon_assets!(
         RotateCcwClock,
         Route,
         Save,
+        Settings,
         ShieldCheck,
         Sparkles,
         SpellCheck,
@@ -109,7 +112,6 @@ impl AssetSource for Assets {
             "nocturno.jpg" => Ok(Some(Cow::Borrowed(include_bytes!(
                 "../assets/nocturno.jpg"
             )))),
-            "coast.svg" => Ok(Some(Cow::Borrowed(include_bytes!("../assets/coast.svg")))),
             _ => match StudioIcons.load(path)? {
                 Some(glyph) => Ok(Some(glyph)),
                 None => KitAssets.load(path),
@@ -122,7 +124,6 @@ impl AssetSource for Assets {
         if path.is_empty() {
             all.extend([
                 "lunita.svg".into(),
-                "coast.svg".into(),
                 "marea.svg".into(),
                 "nocturno.jpg".into(),
                 "nocturno-small.jpg".into(),

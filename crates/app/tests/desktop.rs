@@ -43,17 +43,19 @@ fn switch_views_split_and_return_from_focus(cx: &mut TestAppContext) {
     cx.run_until_parked();
     cx.update_window(window.into(), |_, w, cx| {
         w.render_frame(cx);
-        assert!(w.find("bold").visible());
+        assert!(w.find("typography").visible());
+        assert!(w.try_find("selection-tools").is_none());
         assert!(w.find("binder").visible());
         w.input("Vera", cx);
         w.press("ctrl-2", cx);
-        assert!(w.try_find("bold").is_none());
+        assert!(w.try_find("typography").is_none());
         assert!(w.find("edit").visible());
         w.press("ctrl-shift-down", cx);
         w.press("ctrl-3", cx);
         w.press("ctrl-z", cx);
         w.press("ctrl-1", cx);
-        assert!(w.find("bold").visible());
+        assert!(w.find("typography").visible());
+        assert!(w.try_find("selection-tools").is_none());
         select_view(w, cx, "Editor dividido");
         assert_eq!(w.find_all("lock").len(), 2);
         assert_eq!(
@@ -129,7 +131,8 @@ fn welcome_does_not_create_a_demo_until_requested_and_can_return(cx: &mut TestAp
     cx.run_until_parked();
     cx.update_window(window.into(), |_, w, cx| {
         w.render_frame(cx);
-        assert!(w.find("bold").visible());
+        assert!(w.find("typography").visible());
+        assert!(w.try_find("selection-tools").is_none());
         assert!(data.join("La última marea.lun").is_file());
         w.press("ctrl-a", cx);
         w.input("Versión inicial", cx);
@@ -253,13 +256,15 @@ fn keyboard_shortcut_remap_preserves_the_other_actions(cx: &mut TestAppContext) 
     cx.update_window(window.into(), |_, w, cx| {
         w.render_frame(cx);
         w.press("ctrl-2", cx);
-        assert!(w.find("bold").visible());
+        assert!(w.find("typography").visible());
+        assert!(w.try_find("selection-tools").is_none());
         assert!(w.focused(cx).is_some());
 
         w.press("f10", cx);
         assert!(w.find("edit").visible());
         w.press("ctrl-1", cx);
-        assert!(w.find("bold").visible());
+        assert!(w.find("typography").visible());
+        assert!(w.try_find("selection-tools").is_none());
         w.press("f9", cx);
         assert!(w.find("history").visible());
         w.press("f1", cx);
@@ -537,7 +542,8 @@ fn plan_selection_can_replace_unloaded_text_split_and_capture_versions(cx: &mut 
     cx.run_until_parked();
     cx.update_window(window.into(), |_, w, cx| {
         w.render_frame(cx);
-        assert!(w.find("bold").visible());
+        assert!(w.find("typography").visible());
+        assert!(w.try_find("selection-tools").is_none());
         w.press("ctrl-3", cx);
         w.press("down", cx);
         assert_eq!(
@@ -835,6 +841,7 @@ fn folding_an_outline_keeps_totals_and_does_not_collapse_the_binder(cx: &mut Tes
     cx.run_until_parked();
     cx.update_window(window.into(), |_, w, cx| {
         w.render_frame(cx);
+        w.click("inspector", cx);
         w.press("ctrl-3", cx);
         assert_eq!(w.find(("words", part.get())).label(), Some("583 palabras"));
         assert_eq!(
@@ -901,6 +908,8 @@ fn cards_preserve_section_breaks_and_reveal_the_active_scene_after_resize(cx: &m
     cx.run_until_parked();
     cx.update_window(window.into(), |_, w, cx| {
         w.render_frame(cx);
+        // Use the three-column board with both panels open, then resize.
+        w.click("inspector", cx);
         w.press("ctrl-2", cx);
         for (first, title) in [
             (0usize, "Parte I · La isla · 5 escenas  ·  583 palabras"),
@@ -913,7 +922,8 @@ fn cards_preserve_section_breaks_and_reveal_the_active_scene_after_resize(cx: &m
             w.find_by_label("Bajamar").bounds().bottom()
                 <= w.find(("section", 5usize)).bounds().top()
         );
-        assert!(w.find("sidebar-art").visible());
+        assert!(w.try_find("sidebar-art").is_none());
+        assert!(w.find("settings").visible());
         w.press("down", cx);
         assert_eq!(w.find_by_label("Bajamar").selected(), Some(true));
         w.press("down", cx);
@@ -987,7 +997,7 @@ fn a_full_recent_list_fits_the_start_page_without_opening_any_story(cx: &mut Tes
 }
 
 #[gpui_kit::test]
-fn expanding_the_tree_reclaims_the_illustration_space_without_resizing(cx: &mut TestAppContext) {
+fn the_index_keeps_navigation_in_view_when_opening_the_research_tree(cx: &mut TestAppContext) {
     let dir = tempfile::tempdir().unwrap();
     let library = Arc::new(LocalLibrary::new(
         dir.path().join("config"),
@@ -1007,6 +1017,7 @@ fn expanding_the_tree_reclaims_the_illustration_space_without_resizing(cx: &mut 
     let folders = [
         item("Parte II · La deriva"),
         item("Parte III · El regreso"),
+        item("Investigación"),
         item("Personajes"),
     ];
     let last = item("Papelera");
@@ -1026,7 +1037,8 @@ fn expanding_the_tree_reclaims_the_illustration_space_without_resizing(cx: &mut 
     cx.run_until_parked();
     cx.update_window(window.into(), |_, w, cx| {
         w.render_frame(cx);
-        assert!(w.find("sidebar-art").visible());
+        assert!(w.try_find("sidebar-art").is_none());
+        assert!(w.find("settings").visible());
         for id in folders {
             w.click(("expand", id), cx);
             w.render_frame(cx);
@@ -1038,7 +1050,8 @@ fn expanding_the_tree_reclaims_the_illustration_space_without_resizing(cx: &mut 
         assert!(trash.bounds().bottom() <= w.find("book-goal").bounds().top());
         w.click(("expand", folders[2]), cx);
         w.render_frame(cx);
-        assert!(w.find("sidebar-art").visible());
+        assert!(w.try_find("sidebar-art").is_none());
+        assert!(w.find("settings").visible());
     })
     .unwrap();
 }

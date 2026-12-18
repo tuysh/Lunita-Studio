@@ -54,6 +54,7 @@ fn matrix_and_picker_can_add_and_remove_links_without_changing_the_scene(cx: &mu
         b.path
     });
     let (active, ines, house) = ids;
+    story.act(cx, |w, cx| w.press("f7", cx));
     story.act(cx, |w, cx| w.click("atlas-inspector", cx));
     story.act(cx, |w, cx| {
         assert!(w.try_find(("profile", ines)).is_none());

@@ -10,6 +10,7 @@ use continuous::Sequence;
 mod input;
 mod layout;
 mod preview;
+mod selection_bar;
 mod spelling;
 use gpui_kit::component::menu::ContextMenuExt;
 use gpui_kit::{
@@ -611,8 +612,10 @@ impl Editor {
             self.scroll.reveal = outside;
         }
     }
-    fn mouse_up(&mut self, _: &MouseUpEvent, _: &mut Window, _: &mut Context<Self>) {
-        self.selecting = false;
+    fn mouse_up(&mut self, _: &MouseUpEvent, _: &mut Window, cx: &mut Context<Self>) {
+        if std::mem::take(&mut self.selecting) && !self.position().is_empty() {
+            cx.notify();
+        }
         self.thumb_grab = None;
     }
     fn scroll(&mut self, e: &ScrollEvent, w: &mut Window, cx: &mut Context<Self>) {
@@ -688,9 +691,10 @@ impl Render for Editor {
                 canvas(
                     move |bounds, w, cx| {
                         let spread = layout.read(cx).arrange(&mut page, bounds, w, cx);
-                        (page, spread)
+                        let bar = selection_bar::prepaint(&layout, &page, &spread.current, w, cx);
+                        (page, spread, bar)
                     },
-                    move |bounds, (page, spread), w, cx| {
+                    move |bounds, (page, spread, bar), w, cx| {
                         if !locked {
                             w.handle_input(
                                 &focus,
@@ -718,6 +722,9 @@ impl Render for Editor {
                             w,
                             cx,
                         );
+                        if let Some(mut bar) = bar {
+                            bar.paint(w, cx);
+                        }
                         editor.update(cx, |this, cx| {
                             this.request_spelling(&spread, w, cx);
                             this.record_spread(spread, w, cx)

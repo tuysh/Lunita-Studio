@@ -114,11 +114,17 @@ fn trash_root_is_a_list_and_preview_is_read_only_until_restore(cx: &mut TestAppC
         w.click(("tree-item", story.trash), cx);
         w.render_frame(cx);
         assert_eq!(w.find("trash").label(), Some("Papelera · 0 elementos"));
-        for id in ["empty-trash", "bold", "inspector", "view", "active-pane"] {
+        for id in [
+            "empty-trash",
+            "typography",
+            "inspector",
+            "view",
+            "active-pane",
+        ] {
             assert!(w.try_find(id).is_none(), "unexpected {id}");
         }
         w.press("escape", cx);
-        assert!(w.find("bold").visible());
+        assert!(w.find("typography").visible());
         w.click(("tree-item", story.scene), cx);
         w.press("delete", cx);
         assert_eq!(w.find("trash").label(), Some("Papelera · 1 elemento"));
@@ -173,7 +179,7 @@ fn trash_root_is_a_list_and_preview_is_read_only_until_restore(cx: &mut TestAppC
         w.click(("restore-trash", story.scene), cx);
     });
     story.act(cx, |w, cx| {
-        assert!(w.find("bold").visible());
+        assert!(w.find("typography").visible());
         assert!(w.find("inspector").visible());
         w.press("ctrl-home", cx);
         w.input("Después. ", cx);
@@ -297,7 +303,7 @@ fn previewing_a_folder_shows_its_contents_and_restores_the_whole_section(cx: &mu
             Some("Parte I · La isla · 5 elementos")
         );
         assert!(w.try_find("empty-trash").is_none());
-        assert!(w.try_find("bold").is_none());
+        assert!(w.try_find("typography").is_none());
         assert!(w.find(("trash-item", story.scene)).visible());
         w.press("home", cx);
         w.press("down", cx);
@@ -309,7 +315,7 @@ fn previewing_a_folder_shows_its_contents_and_restores_the_whole_section(cx: &mu
         w.click(("restore-trash", story.folder), cx);
     });
     story.act(cx, |w, cx| {
-        assert!(w.find("bold").visible());
+        assert!(w.find("typography").visible());
         w.click(("tree-item", story.scene), cx);
     });
     story.close(cx);
