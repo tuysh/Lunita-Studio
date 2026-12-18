@@ -442,7 +442,7 @@ fn smallest_window_at_double_scale_keeps_primary_actions_and_selected_card_visib
     }
     cx.update_window(window.into(), |_, w, cx| {
         w.press("ctrl-1", cx);
-        w.press("ctrl-alt-d", cx);
+        w.press("ctrl-shift-d", cx);
         w.render_frame(cx);
         let headers = w.find_all("pane-title");
         assert_eq!(headers.len(), 2);
@@ -551,14 +551,14 @@ fn plan_selection_can_replace_unloaded_text_split_and_capture_versions(cx: &mut 
             w.find_by_label("Las voces del puerto").selected(),
             Some(true)
         );
-        w.press("ctrl-alt-d", cx);
+        w.press("ctrl-shift-d", cx);
     })
     .unwrap();
     cx.run_until_parked();
     cx.update_window(window.into(), |_, w, cx| {
         w.render_frame(cx);
         assert_eq!(w.find_all("lock").len(), 2);
-        w.press("ctrl-alt-d", cx);
+        w.press("ctrl-shift-d", cx);
         w.press("ctrl-2", cx);
         w.press("right", cx);
         w.press("f9", cx);

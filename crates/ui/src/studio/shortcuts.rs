@@ -52,7 +52,7 @@ const ENTRIES: &[Entry] = &[
     shortcut!(0, ShowComments, "Comentarios", "ctrl-shift-m"),
     shortcut!(1, NewComment, "Comentar selección", "ctrl-alt-m"),
     shortcut!(0, ToggleContinuous, "Escritura continua", "f5"),
-    shortcut!(0, ToggleSplit, "Dividir editor", "ctrl-alt-d"),
+    shortcut!(0, ToggleSplit, "Dividir editor", "ctrl-shift-d"),
     shortcut!(0, OtherPane, "Cambiar de panel", "f8"),
     shortcut!(0, FocusMode, "Concentración", "f11"),
     shortcut!(0, ToggleTheme, "Cambiar tema", "ctrl-shift-l"),
@@ -182,7 +182,8 @@ fn migrate_new_keys(keys: &mut Arc<Keys>) {
     for &entry in ENTRIES.iter().filter(|e| {
         matches!(
             e.id,
-            "ReviewSpelling"
+            "ToggleSplit"
+                | "ReviewSpelling"
                 | "PreviousIssue"
                 | "ShowBackups"
                 | "OpenAtlas"
@@ -194,6 +195,10 @@ fn migrate_new_keys(keys: &mut Arc<Keys>) {
         )
     }) {
         if keys.contains_key(entry.id) || !keys.values().any(|s| s == entry.default) {
+            continue;
+        }
+        if entry.id == "ToggleSplit" && !keys.values().any(|s| s == "ctrl-alt-d") {
+            Arc::make_mut(keys).insert(entry.id.into(), "ctrl-alt-d".into());
             continue;
         }
         let free = ["ctrl-", "ctrl-shift-", "shift-"]
@@ -225,6 +230,13 @@ pub(crate) fn install(prefs: &mut Preferences, cx: &mut App) {
         .cloned()
         .collect::<Vec<_>>();
     let scope = std::rc::Rc::new(KeyBindingContextPredicate::parse("Studio").unwrap());
+    // Xfce and other desktops intercept Ctrl+Alt+D to show the desktop.
+    // Keep the former binding as an alias only until either key is customized.
+    if !prefs.shortcuts.contains_key("ToggleSplit")
+        && !prefs.shortcuts.values().any(|s| s == "ctrl-alt-d")
+    {
+        bindings.push(KeyBinding::new("ctrl-alt-d", ToggleSplit, Some("Studio")));
+    }
     for &entry in ENTRIES {
         let binding = KeyBinding::load(
             key(entry, &prefs.shortcuts),
@@ -308,7 +320,9 @@ impl Sheet {
             self.capture = None;
             self.issue = None;
         } else if let Some(new) = combination(k) {
-            if let Some(occupied) = ENTRIES
+            if new == "shift-f10" {
+                self.issue = Some("Mayús+F10 abre el menú de la palabra.".into());
+            } else if let Some(occupied) = ENTRIES
                 .iter()
                 .find(|&&e| e.id != ENTRIES[ix].id && key(e, &self.keys) == new)
             {
@@ -543,6 +557,17 @@ mod tests {
         assert_ne!(keys["ReviewSpelling"], keys["PreviousIssue"]);
     }
     #[test]
+    fn previously_customized_split_keys_stay_in_effect() {
+        let mut keys = Arc::new(Keys::from([("SaveCopy".into(), "ctrl-shift-d".into())]));
+        migrate_new_keys(&mut keys);
+        assert!(valid(&keys));
+        assert_eq!(keys["SaveCopy"], "ctrl-shift-d");
+        assert_eq!(keys["ToggleSplit"], "ctrl-alt-d");
+        Arc::make_mut(&mut keys).insert("ToggleSplit".into(), "f10".into());
+        migrate_new_keys(&mut keys);
+        assert_eq!(keys["ToggleSplit"], "f10");
+    }
+    #[test]
     fn default_bindings_are_valid_and_an_unsafe_or_duplicate_change_is_rejected() {
         let mut keys = Keys::new();
         assert!(valid(&keys));
@@ -551,7 +576,7 @@ mod tests {
             "escape",
             "f7",
             "ctrl-c",
-            "ctrl-alt-d",
+            "ctrl-shift-d",
             "ctrl-z",
             "ctrl-s",
             "f2",

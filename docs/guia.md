@@ -15,7 +15,7 @@ Puedes empezar con el ejemplo para probar los atajos y luego traer tu historia. 
 | Corkboard y Outliner | [**Fichas** y **Esquema**](#cambia-el-orden-de-dos-escenas) con **Ctrl+2** y **Ctrl+3**. Vuelve a escribir con **Ctrl+1**. |
 | Scrivenings | [**Escritura continua**](#lee-una-transición-y-escribe-sin-distracciones) con **F5**. |
 | Inspector y Snapshots | **F7** para el Inspector y **F9** para [las instantáneas de la escena](#ensaya-un-final-distinto). |
-| Split editor | [**Editor dividido**](#consulta-una-referencia-mientras-escribes) con **Ctrl+Alt+D**. Cambia de panel con **F8**. |
+| Split editor | [**Editor dividido**](#consulta-una-referencia-mientras-escribes) con **Ctrl+Mayús+D**. Cambia de panel con **F8**. |
 | Compile | [**Compilar manuscrito**](#comparte-tu-manuscrito) con **Ctrl+Mayús+E**. |
 
 **Para traer un proyecto de Scrivener 2 o 3**
@@ -120,7 +120,7 @@ La captura utiliza un historial de prueba. El reloj y el resumen de la última s
 
 ## Consulta una referencia mientras escribes
 
-Elige **Vista → Editor dividido** o pulsa **Ctrl+Alt+D**. Si el atajo oculta las ventanas en tu sistema, pulsa **F1** en Lunita para asignar otro. Aparecerá la misma escena en dos paneles. Abre *Mapa de la isla* desde **Investigación** en uno de ellos. Su candado permite dejarlo en modo de lectura. Cambia de panel con **F8** o haciendo clic en el texto.
+Elige **Vista → Editor dividido** o pulsa **Ctrl+Mayús+D**. También se mantiene Ctrl+Alt+D cuando está libre. Algunos escritorios usan esa combinación para mostrar el escritorio. Puedes elegir otra con **F1**. Aparecerá la misma escena en dos paneles. Abre *Mapa de la isla* desde **Investigación** en uno de ellos. Su candado permite dejarlo en modo de lectura. Cambia de panel con **F8** o haciendo clic en el texto.
 
 ![Dos paneles del editor en modo oscuro](img/division.png)
 

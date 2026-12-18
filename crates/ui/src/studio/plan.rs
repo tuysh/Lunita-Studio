@@ -262,7 +262,6 @@ impl Studio {
             .when(cards, |e| {
                 e.rounded_lg()
                     .border_1()
-                    .shadow_sm()
                     .border_color(if selected { t.primary } else { t.border })
                     .when(selected, |e| {
                         e.bg(t.background.blend(t.primary.opacity(0.055)))
@@ -371,6 +370,8 @@ impl Studio {
                         div()
                             .min_w_0()
                             .truncate()
+                            .font_family(crate::theme::PROSE)
+                            .text_size(rems(if layout.compact { 1.13 } else { 1.38 }))
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(title),
                     )

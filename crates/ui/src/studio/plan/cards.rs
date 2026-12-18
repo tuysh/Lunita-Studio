@@ -166,7 +166,13 @@ impl Board {
 
 impl Plan {
     pub(super) fn reflow(&mut self, width: f32, layout: CardLayout, rem: Pixels, b: &Workspace) {
-        let columns = (width / 16.2).floor().clamp(1., 6.) as usize;
+        // Give each synopsis space for a few sentences before adding a
+        // fourth column. Three still fit beside an open inspector.
+        let columns = (width / 16.2)
+            .min(3.)
+            .max(width / 20.)
+            .floor()
+            .clamp(1., 6.) as usize;
         let board = &mut self.board;
         if board.columns == columns && self.layout == layout && board.rem == rem {
             return;
@@ -284,7 +290,6 @@ impl Studio {
     pub(super) fn card(node: &Node, index: usize, layout: CardLayout, cx: &App) -> AnyElement {
         let t = cx.theme();
         let d = &node.details;
-        let color = theme::status(d.status, cx);
         let empty = d.synopsis.trim().is_empty();
         let summary = if empty {
             "Sin sinopsis".to_owned()
@@ -294,7 +299,7 @@ impl Studio {
         v_flex()
             .size_full()
             .when(layout.compact, |card| card.gap_0p5().px_2().py_1p5())
-            .when(!layout.compact, |card| card.gap_1().px_3().py_2p5())
+            .when(!layout.compact, |card| card.gap_1().px_4().py_2p5())
             .overflow_hidden()
             .child(
                 h_flex()
@@ -310,12 +315,9 @@ impl Studio {
                     .child(div().flex_1())
                     .child(
                         h_flex()
-                            .rounded_md()
-                            .px_2()
                             .line_height(rems(1.18))
                             .gap_1p5()
-                            .bg(color.opacity(0.12))
-                            .text_color(t.sidebar_foreground)
+                            .text_color(t.muted_foreground)
                             .child(status_dot(d.status, cx))
                             .child(d.status.label()),
                     ),
@@ -325,13 +327,13 @@ impl Studio {
                     .truncate()
                     .font_family(theme::PROSE)
                     .font_weight(FontWeight::SEMIBOLD)
-                    .text_size(rems(if layout.compact { 1.07 } else { 1.18 }))
+                    .text_size(rems(if layout.compact { 1.07 } else { 1.25 }))
                     .line_height(rems(if layout.compact { 1.34 } else { 1.5 }))
                     .child(node.title.clone()),
             )
             .child(
                 div()
-                    .text_size(rems(0.84))
+                    .text_size(rems(0.875))
                     .line_height(rems(1.2))
                     .line_clamp(layout.lines)
                     .text_ellipsis()
@@ -355,9 +357,6 @@ impl Studio {
                                 .min_w_0()
                                 .gap_1()
                                 .text_color(theme::tag(cx))
-                                .rounded_md()
-                                .bg(theme::tag(cx).opacity(0.09))
-                                .px_1p5()
                                 .line_height(rems(1.16))
                                 .child(icon("tag").size_3())
                                 .child(div().min_w_0().truncate().child(d.label.clone())),
