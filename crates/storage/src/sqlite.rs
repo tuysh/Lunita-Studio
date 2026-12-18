@@ -1,7 +1,7 @@
 mod atlas;
 mod comments;
 mod progress;
-use super::{disk, output, wire};
+use super::{disk, output, paths, wire};
 use lunita_application::{
     Edition, Failure, Header, Hit, Opened, Repository, Result, Snapshot, WriteBatch,
 };
@@ -28,7 +28,8 @@ pub(crate) struct FileStore {
 }
 
 pub(crate) fn temporary(path: &Path) -> Result<NamedTempFile> {
-    if path.try_exists().map_err(disk)? {
+    paths::require_folder_grant(path)?;
+    if path.try_exists().map_err(paths::access_error)? {
         return Err(Failure::Exists);
     }
     let parent = path.parent().ok_or(Failure::Foreign)?;
@@ -37,7 +38,7 @@ pub(crate) fn temporary(path: &Path) -> Result<NamedTempFile> {
     } else {
         parent
     })
-    .map_err(disk)
+    .map_err(paths::access_error)
 }
 
 pub(crate) fn publish(temp: NamedTempFile, path: &Path) -> Result<()> {
@@ -160,13 +161,13 @@ fn create_using(path: &Path, fill: impl FnOnce(&mut Connection) -> Result<()>) -
 }
 
 pub(crate) fn open(path: &Path, archive: PathBuf) -> Result<Opened> {
-    let path = path.canonicalize().map_err(disk)?;
-    super::paths::check_project_folder(&path)?;
+    let path = path.canonicalize().map_err(paths::access_error)?;
+    paths::check_project_folder(&path)?;
     let file = OpenOptions::new()
         .read(true)
         .write(true)
         .open(&path)
-        .map_err(disk)?;
+        .map_err(paths::access_error)?;
     if !file.metadata().map_err(disk)?.is_file() {
         return Err(Failure::Foreign);
     }

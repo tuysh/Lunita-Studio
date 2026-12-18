@@ -19,7 +19,7 @@ Si aún no tienes Flatpak, consulta las [instrucciones para tu distribución](ht
 
 Lunita funciona sin conexión. El paquete admite Wayland y X11, aceleración gráfica y acceso a Documentos. También utiliza los dos directorios de Lunita que guardan preferencias, recientes y copias. Evita abrir el mismo manuscrito en dos ediciones simultáneamente.
 
-Para historias fuera de Documentos, puedes permitir el acceso a una carpeta concreta. Cierra Lunita y sustituye la ruta de este ejemplo por la ubicación de tus historias. El permiso se mantiene entre sesiones.
+Si una historia aparece en **Recientes** y Flatpak no consigue abrirla, comprueba primero su ubicación en el gestor de archivos. Para historias fuera de Documentos, puedes permitir el acceso a una carpeta concreta. Cierra Lunita y sustituye la ruta de este ejemplo por la ubicación de tus historias. El permiso se mantiene entre sesiones.
 
 ```sh
 flatpak override --user --filesystem="$HOME/Mis novelas" me.lunita.Studio

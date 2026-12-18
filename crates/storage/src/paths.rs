@@ -1,8 +1,8 @@
 //! The native and sandboxed editions share only Lunita's two XDG subdirectories.
-use super::LocalLibrary;
+use super::{LocalLibrary, disk};
 use lunita_application::{Failure, Result};
 use std::{
-    env,
+    env, io,
     path::{Path, PathBuf},
 };
 
@@ -51,20 +51,41 @@ fn single_document(path: &Path, runtime: &Path) -> bool {
         .is_ok_and(|suffix| suffix.components().count() == 2)
 }
 
-pub(super) fn check_project_folder(path: &Path) -> Result<()> {
-    if !sandboxed() {
-        return Ok(());
+fn describe_access(error: io::Error, flatpak: bool) -> Failure {
+    use io::ErrorKind::{NotFound, PermissionDenied, ReadOnlyFilesystem};
+    match error.kind() {
+        // A native recent may be absent from the sandbox even if it still exists.
+        NotFound if flatpak => Failure::Message(
+            "No se ve el archivo o la carpeta. Revisa la ruta y el acceso de Flatpak a esa carpeta."
+                .into(),
+        ),
+        PermissionDenied | ReadOnlyFilesystem if flatpak => Failure::Message(
+            "Lunita necesita escribir en la carpeta. Usa Documentos o concede acceso de escritura en Flatpak.".into(),
+        ),
+        _ => disk(error),
     }
+}
+
+pub(super) fn access_error(error: io::Error) -> Failure {
+    describe_access(error, sandboxed())
+}
+
+pub(super) fn require_folder_grant(path: &Path) -> Result<()> {
     // DELETE journals must live beside the project. A portal grant for the
-    // file alone cannot guarantee recovery after the application is closed.
-    if dirs::runtime_dir().is_some_and(|dir| single_document(path, &dir))
-        || path
-            .parent()
-            .is_none_or(|dir| tempfile::NamedTempFile::new_in(dir).is_err())
-    {
+    // file alone also prevents atomic creation of projects and exports.
+    if sandboxed() && dirs::runtime_dir().is_some_and(|dir| single_document(path, &dir)) {
         return Err(Failure::Message(
-            "Lunita necesita guardar también en la carpeta de la historia. Copia el archivo .lun a Documentos o concede acceso a su carpeta en Flatpak.".into(),
+            "Lunita necesita acceso a la carpeta completa. Usa Documentos o concede acceso a la carpeta en Flatpak.".into(),
         ));
+    }
+    Ok(())
+}
+
+pub(super) fn check_project_folder(path: &Path) -> Result<()> {
+    require_folder_grant(path)?;
+    if sandboxed() {
+        let folder = path.parent().ok_or(Failure::Foreign)?;
+        tempfile::NamedTempFile::new_in(folder).map_err(access_error)?;
     }
     Ok(())
 }
@@ -100,5 +121,28 @@ mod tests {
             Path::new("/home/ana/doc/abcd/La isla.lun"),
             dir
         ));
+    }
+
+    #[test]
+    fn explain_hidden_recents_without_masking_unrelated_io_errors() {
+        use io::ErrorKind::{NotFound, PermissionDenied, ReadOnlyFilesystem, StorageFull};
+        for kind in [NotFound, PermissionDenied, ReadOnlyFilesystem] {
+            assert!(
+                describe_access(kind.into(), true)
+                    .to_string()
+                    .contains("Flatpak")
+            );
+            assert!(
+                !describe_access(kind.into(), false)
+                    .to_string()
+                    .contains("Flatpak")
+            );
+        }
+        let full = io::Error::new(StorageFull, "Disco lleno");
+        assert!(
+            describe_access(full, true)
+                .to_string()
+                .contains("Disco lleno")
+        );
     }
 }
