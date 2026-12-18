@@ -301,10 +301,10 @@ impl Heading {
             (m.rem * 1.48, 2, 2.4, 0.88)
         } else if room >= 22. && m.width / m.rem >= 27. {
             (
-                (m.font_size * 2.22).clamp(m.rem * 1.88, m.rem * 3.),
+                (m.font_size * 2.36).clamp(m.rem * 1.88, m.rem * 3.36),
                 3,
-                3.65,
-                1.85,
+                4.,
+                2.46,
             )
         } else if room >= 12. {
             (m.rem * 1.88, 2, 1.55, 1.12)
@@ -397,23 +397,24 @@ impl Frame {
         let single = placement == Placement::Single;
         let rem = w.rem_size();
         let font_size = rem * (page.prefs.font_size as f32 / 16.);
-        let width = (font_size * super::COLUMN_EM)
-            .min(
-                bounds.size.width
-                    - rem
-                        * if bounds.size.width / rem > 30. {
-                            4.
-                        } else {
-                            2.45
-                        },
-            )
-            .max(rem * 4.);
+        let window = crate::widgets::content_bounds(w);
+        let inset = (bounds.left() - window.left()) / rem;
+        let index = if inset >= 12.
+            && bounds.size.width > window.size.width * 0.5
+            && (window.right() - bounds.right()).abs() <= px(1.)
+        {
+            inset
+        } else {
+            0.
+        };
+        let (before, after) = super::margins(bounds.size.width / rem, page.prefs.font_size, index);
+        let width = (bounds.size.width - rem * (before + after)).max(rem * 4.);
         let m = Metrics {
             family: theme::family(page.prefs.typeface),
             font_size,
             line: font_size * page.prefs.line_spacing,
             width,
-            left: bounds.left() + (bounds.size.width - width) * 0.5,
+            left: bounds.left() + rem * before,
             rem,
             fg: cx.theme().foreground,
             marker: theme::marker(cx),
@@ -761,7 +762,7 @@ impl Frame {
         }
         if let Some(thumb) = self.thumb {
             window.paint_quad(
-                fill(thumb, cx.theme().muted_foreground.opacity(0.3)).corner_radii(m.rem * 0.2),
+                fill(thumb, cx.theme().muted_foreground.opacity(0.19)).corner_radii(m.rem * 0.2),
             );
         }
     }

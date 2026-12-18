@@ -1,6 +1,14 @@
 //! Manuscript input, independent viewport state and native text service bridge.
-/// Preferred measure of the shared reading column in body font units.
-pub(crate) const COLUMN_EM: f32 = 37.;
+/// Horizontal margins in rem. With the index open, shift the page gently
+/// toward the window centre. With two panels or no index, centre the prose.
+pub(crate) fn margins(width: f32, font_size: u8, index: f32) -> (f32, f32) {
+    let min = if width > 30. { 2. } else { 1.225 };
+    let measure = font_size as f32 * 33.7 / 16.;
+    let margin = ((width - measure) * 0.5).max(min);
+    let shift = (index * 0.38).min((margin - min) * 0.68);
+    (margin - shift, margin + shift)
+}
+
 mod clipboard;
 mod context;
 pub(crate) use context::Advice;

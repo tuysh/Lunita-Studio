@@ -76,6 +76,7 @@ impl Studio {
         let p = &self.prefs;
         let (dark, steady, typewriter, scale) = (p.dark, p.reduced_motion, p.typewriter, p.scale);
         let (spelling, automatic) = (p.spelling, p.autocorrect);
+        let show_bar = p.view_bar;
         let review_label = self.tip(super::ReviewSpelling);
         let can_review = !self.in_trash(cx) && !self.editor.read(cx).read_only(cx);
         tool("settings", "settings", "Preferencias")
@@ -88,6 +89,7 @@ impl Studio {
                             _ = owner.update(cx, |s, cx| s.preference(cx, f));
                         })
                 };
+                let bar = owner.clone();
                 let commands = owner.clone();
                 let keys = owner.clone();
                 let review = owner.clone();
@@ -110,6 +112,18 @@ impl Studio {
                     .separator()
                     .label("Escritura")
                     .item(toggle("Tema oscuro", dark, |p| p.dark = !p.dark))
+                    .item(
+                        PopupMenuItem::new("Barra de vistas")
+                            .checked(show_bar)
+                            .on_click(move |_, w, cx| {
+                                _ = bar.update(cx, |s, cx| {
+                                    s.preference(cx, |p| p.view_bar = !p.view_bar);
+                                    // This action relocates its own trigger. Send keyboard
+                                    // focus back to the page before the old bar disappears.
+                                    s.focus_content(w, cx);
+                                });
+                            }),
+                    )
                     .item(toggle("Máquina de escribir", typewriter, |p| {
                         p.typewriter = !p.typewriter
                     }))
@@ -297,6 +311,91 @@ impl Studio {
             .into_any_element()
     }
 
+    fn view_bar(&self, width: f32, cx: &Context<Self>) -> impl IntoElement {
+        let t = cx.theme();
+        let mut rail = v_flex()
+            .id("view-bar")
+            .role(Role::Group)
+            .aria_label("Vistas de la historia")
+            .test_support()
+            .flex_none()
+            .h_full()
+            .items_center()
+            .w(rems(width))
+            .pt(rems(2.58))
+            .pb(rems(0.72))
+            .gap(rems(1.03))
+            .bg(t.sidebar)
+            .border_r_1()
+            .border_color(t.border);
+        for (index, (mode, symbol, label)) in Mode::ALL.into_iter().enumerate() {
+            let active = self.plan.mode == mode;
+            let tip = match mode {
+                Mode::Write => self.tip(super::Write),
+                Mode::Cards => self.tip(super::Cards),
+                Mode::Outline => self.tip(super::Outline),
+                Mode::Atlas => self.tip(super::OpenAtlas),
+            };
+            let color = if active {
+                t.primary
+            } else {
+                t.muted_foreground
+            };
+            rail = rail.child(
+                h_flex()
+                    .relative()
+                    .w_full()
+                    .justify_center()
+                    .flex_none()
+                    .when(active, |v| {
+                        v.child(
+                            div()
+                                .absolute()
+                                .left_1()
+                                .top_0p5()
+                                .bottom_0p5()
+                                .w(rems(0.17))
+                                .rounded_full()
+                                .bg(t.primary),
+                        )
+                    })
+                    .child(
+                        Button::new(("mode", index))
+                            .ghost()
+                            .p_0()
+                            .size(rems(2.72))
+                            .accessibility_label(label)
+                            .tooltip(tip)
+                            .aria_selected(active)
+                            .child(icon(symbol).size(rems(1.43)).text_color(color))
+                            .on_click(cx.listener(move |s, _, w, cx| {
+                                if s.plan.mode != mode {
+                                    s.mode(mode, w, cx);
+                                } else {
+                                    s.focus_content(w, cx);
+                                }
+                            })),
+                    ),
+            );
+        }
+        rail.child(div().flex_1()).child(self.quick_prefs(cx))
+    }
+
+    fn home_link(&self, cx: &Context<Self>) -> Button {
+        Button::new("return-home")
+            .ghost()
+            .p_0()
+            .size(rems(2.18))
+            .accessibility_label("Volver a Inicio")
+            .tooltip(self.tip(super::ReturnHome))
+            .child(
+                icon("moon-star")
+                    .size(rems(1.5))
+                    .text_color(cx.theme().primary),
+            )
+            .on_click(cx.listener(|s, _, w, cx| s.home(w, cx)))
+    }
+
     pub(super) fn top(&self, w: &Window, panels: Panels, cx: &Context<Self>) -> AnyElement {
         let space = title_width(w);
         let trash = self.in_trash(cx);
@@ -353,6 +452,7 @@ impl Studio {
             return strip.child(animated).into_any_element();
         }
         let index = panels.left && panels.drawer.is_none();
+        let rail = panels.bar_width > 0.;
         let wide = space > 33.;
         let writing = !trash && self.plan.mode == Mode::Write;
         let content = h_flex()
@@ -360,6 +460,19 @@ impl Studio {
             .min_w_0()
             .h_full()
             .pr(rems(if wide { 1. } else { 0.35 }))
+            .when(rail, |v| {
+                v.child(
+                    h_flex()
+                        .flex_none()
+                        .h_full()
+                        .w(rems(panels.bar_width))
+                        .justify_center()
+                        .bg(t.sidebar)
+                        .border_r_1()
+                        .border_color(t.border)
+                        .child(self.home_link(cx)),
+                )
+            })
             .child(
                 h_flex()
                     .flex_none()
@@ -367,27 +480,22 @@ impl Studio {
                     .gap_0p5()
                     .when(index, |v| v.bg(t.sidebar).w(rems(self.prefs.left_width)))
                     .px(rems(if wide { 0.85 } else { 0.38 }))
-                    .when(wide, |v| {
-                        v.child(
-                            Button::new("return-home")
-                                .ghost()
-                                .p_0()
-                                .size(rems(1.9))
-                                .accessibility_label("Volver a Inicio")
-                                .tooltip(self.tip(super::ReturnHome))
-                                .child(icon("moon-star").size(rems(1.31)).text_color(t.primary))
-                                .on_click(cx.listener(|s, _, w, cx| s.home(w, cx))),
-                        )
-                    })
-                    .child(self.project_menu(space, index, cx))
+                    .when(wide && !rail, |v| v.child(self.home_link(cx)))
+                    .child(self.project_menu(space, index, rail, cx))
                     .when(index, |v| v.child(div().flex_1()))
                     .when(!atlas && (space > 20. || trash), |v| {
                         v.child(
-                            tool("binder", "panel-left", self.tip(super::ToggleBinder))
-                                .aria_expanded(panels.left)
-                                .on_click(
-                                    cx.listener(|s, _, w, cx| s.toggle_panel(Side::Left, w, cx)),
-                                ),
+                            tool(
+                                "binder",
+                                if index {
+                                    "chevrons-left"
+                                } else {
+                                    "chevrons-right"
+                                },
+                                self.tip(super::ToggleBinder),
+                            )
+                            .aria_expanded(panels.left)
+                            .on_click(cx.listener(|s, _, w, cx| s.toggle_panel(Side::Left, w, cx))),
                         )
                     }),
             )
@@ -423,7 +531,7 @@ impl Studio {
                                 ),
                         )
                     })
-                    .when(!index, |v| v.child(self.quick_prefs(cx))),
+                    .when(!index && !rail, |v| v.child(self.quick_prefs(cx))),
             );
         bar.h(rems(title_height(height)))
             .border_b_0()
@@ -464,7 +572,9 @@ impl Studio {
             .child(icon("chevron-down").size_3p5())
             .tooltip("Tamaño de la letra")
             .dropdown_menu(move |mut menu, w, _| {
-                for value in [12, 14, 16, 17, 18, 19, 20, 21, 22, 24, 26, 28, 32, 36, 38] {
+                for value in [
+                    12, 14, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 28, 32, 36, 38,
+                ] {
                     let owner = owner.clone();
                     menu = menu.item(
                         PopupMenuItem::new(value.to_string())
@@ -671,30 +781,38 @@ impl Studio {
             ))
             .on_click(cx.listener(|s, _, w, cx| s.save(w, cx)))
     }
-    fn footer(&self, width: f32, small: bool, cx: &Context<Self>) -> AnyElement {
+    fn footer(&self, panels: Panels, small: bool, cx: &Context<Self>) -> AnyElement {
+        let width = panels.center;
         let b = self.book.read(cx);
         let node = b.project().node(b.selected()).unwrap();
         let words = node.words;
         let chars = node.characters;
         let reading = words.div_ceil(220);
         let pane = self.split.as_ref().map(|p| p.active_left);
-        let margin = if pane.is_some() {
-            1.0
+        let (before, after) = if pane.is_some() {
+            (1., 1.)
         } else {
-            let column = self.prefs.font_size as f32 * crate::editor::COLUMN_EM / 16.;
-            ((width - column) * 0.5).max(if width > 30. { 2. } else { 1.22 }) - 0.38
+            let index = if panels.left && !panels.right && panels.drawer.is_none() {
+                self.prefs.left_width + panels.bar_width
+            } else {
+                0.
+            };
+            let (left, right) = crate::editor::margins(width, self.prefs.font_size, index);
+            (left - 0.38, right - 0.75)
         };
         let title_space = if width < 29. {
             0.
         } else {
             (width * 0.19).min(11.)
         };
-        let room = width - 2. * margin - if pane.is_some() { title_space + 3. } else { 0. };
+        let room = width - before - after - if pane.is_some() { title_space + 3. } else { 0. };
         h_flex()
             .w_full()
-            .h(rems(if small { 2.5 } else { 3.35 }))
+            .h(rems(if small { 2.75 } else { 4.0 }))
+            .pt(rems(if small { 0.25 } else { 0.65 }))
             .flex_none()
-            .px(rems(margin))
+            .pl(rems(before))
+            .pr(rems(after))
             .gap_2()
             .text_size(rems(0.84))
             .text_color(cx.theme().muted_foreground)
@@ -851,7 +969,7 @@ impl Studio {
                         .child(self.manuscripts(width, tight_split, cx)),
                 )
                 .when(!self.focus_mode && !(short && self.split.is_some()), |v| {
-                    v.child(self.footer(width, title_width(w) <= 72., cx))
+                    v.child(self.footer(panels, title_width(w) <= 72., cx))
                 })
                 .into_any_element()
         } else {
@@ -866,6 +984,9 @@ impl Studio {
             .flex_1()
             .min_h_0()
             .relative()
+            .when(panels.bar_width > 0., |r| {
+                r.child(self.view_bar(panels.bar_width, cx))
+            })
             .when(panels.left && panels.drawer.is_none(), |r| {
                 r.child(self.dock(Side::Left, w, cx))
             })

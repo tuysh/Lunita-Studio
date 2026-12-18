@@ -46,10 +46,10 @@ impl Mode {
             .2
     }
     pub(super) const ALL: [(Self, &'static str, &'static str); 4] = [
-        (Self::Write, "pen-line", "Escribir"),
+        (Self::Write, "pen-tool", "Escribir"),
         (Self::Cards, "layout-grid", "Fichas"),
-        (Self::Outline, "list", "Esquema"),
-        (Self::Atlas, "compass", "Atlas"),
+        (Self::Outline, "list-tree", "Esquema"),
+        (Self::Atlas, "map", "Atlas"),
     ];
 }
 pub(super) struct Plan {

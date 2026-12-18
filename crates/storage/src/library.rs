@@ -115,6 +115,8 @@ struct Settings {
     autocorrect: bool,
     #[serde(default)]
     backups: Option<bool>,
+    #[serde(default)]
+    view_bar: Option<bool>,
     binder: bool,
     inspector: bool,
     left_width: f32,
@@ -187,6 +189,7 @@ impl Library for LocalLibrary {
             value.spelling = settings.spelling.unwrap_or(value.spelling);
             value.autocorrect = settings.autocorrect;
             value.backups = settings.backups.unwrap_or(value.backups);
+            value.view_bar = settings.view_bar.unwrap_or(value.view_bar);
             value.binder = settings.binder;
             value.inspector = settings.inspector;
             value.left_width = settings.left_width.clamp(13., 24.);
@@ -226,6 +229,7 @@ impl Library for LocalLibrary {
             spelling: Some(p.spelling),
             autocorrect: p.autocorrect,
             backups: Some(p.backups),
+            view_bar: Some(p.view_bar),
             binder: p.binder,
             inspector: p.inspector,
             left_width: p.left_width,

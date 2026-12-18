@@ -709,7 +709,8 @@ fn story_words_follow_copies_and_retry_but_ignores_never_enter_the_file() {
 fn proofreading_preferences_preserve_old_files_and_require_opt_in_to_change_text() {
     let (dir, lib) = library();
     let mut preferences = lib.preferences().unwrap();
-    assert!(preferences.spelling);
+    assert!(preferences.spelling && preferences.view_bar && !preferences.inspector);
+    preferences.view_bar = false;
     assert!(!preferences.autocorrect);
     preferences.spelling = false;
     preferences.autocorrect = true;
@@ -718,9 +719,11 @@ fn proofreading_preferences_preserve_old_files_and_require_opt_in_to_change_text
     assert_eq!(lib.preferences().unwrap(), preferences);
     let path = dir.path().join("config/preferencias.json");
     let mut old: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    assert!(!lib.preferences().unwrap().view_bar);
+    old.as_object_mut().unwrap().remove("view_bar");
     old.as_object_mut().unwrap().remove("spelling");
     old.as_object_mut().unwrap().remove("autocorrect");
     fs::write(&path, serde_json::to_vec(&old).unwrap()).unwrap();
     let prefs = lib.preferences().unwrap();
-    assert!(prefs.dark && prefs.spelling && !prefs.autocorrect);
+    assert!(prefs.dark && prefs.spelling && !prefs.autocorrect && prefs.view_bar);
 }

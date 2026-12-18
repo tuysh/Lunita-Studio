@@ -373,7 +373,10 @@ impl Atlas {
 
 impl Render for Atlas {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let width = content_size(w).width / w.rem_size();
+        let width = self.studio.upgrade().map_or_else(
+            || content_size(w).width / w.rem_size(),
+            |s| s.read(cx).panels(w, cx).center,
+        );
         let narrow = width < 43.;
         let short = content_size(w).height / w.rem_size() < 21.;
         let show_index = !narrow || !self.detail || self.current.is_none();

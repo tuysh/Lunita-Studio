@@ -32,11 +32,13 @@ pub(super) struct Panels {
     pub(super) left: bool,
     pub(super) right: bool,
     pub(super) center: f32,
+    pub(super) bar_width: f32,
     pub(super) drawer: Option<Side>,
 }
 
 const MIN_PAGE: f32 = 30.;
 const BOTH: f32 = 34.;
+const VIEW_BAR: f32 = 4.25;
 
 impl Panels {
     fn layout(
@@ -90,14 +92,37 @@ impl Studio {
         } else {
             &self.prefs
         };
-        Panels::layout(
-            content_size(w).width / w.rem_size(),
-            settings,
-            if review { Side::Right } else { self.priority },
-            self.force_panel || review,
-            self.focus_mode || self.plan.mode == super::Mode::Atlas,
-            self.in_trash(cx),
-        )
+        let size = content_size(w);
+        let width = size.width / w.rem_size();
+        let trash = self.in_trash(cx);
+        let layout = |space| {
+            Panels::layout(
+                space,
+                settings,
+                if review { Side::Right } else { self.priority },
+                self.force_panel || review,
+                self.focus_mode || self.plan.mode == super::Mode::Atlas,
+                trash,
+            )
+        };
+        let plain = layout(width);
+        if !settings.view_bar
+            || self.focus_mode
+            || trash
+            || width < 53.
+            || size.height / w.rem_size() < 26.
+        {
+            return plain;
+        }
+        // The shortcut strip must never displace an explicitly opened panel.
+        let mut with_bar = layout(width - VIEW_BAR);
+        if (plain.left, plain.right, plain.drawer)
+            != (with_bar.left, with_bar.right, with_bar.drawer)
+        {
+            return plain;
+        }
+        with_bar.bar_width = VIEW_BAR;
+        with_bar
     }
     pub(super) fn dismiss_drawer(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         self.end_review(cx);
@@ -149,7 +174,7 @@ impl Studio {
     fn resize_panel(&mut self, side: Side, width: f32, w: &Window, cx: &mut Context<Self>) {
         let panels = self.panels(w, cx);
         let both = panels.left && panels.right;
-        let available = content_size(w).width / w.rem_size();
+        let available = content_size(w).width / w.rem_size() - panels.bar_width;
         let p = &mut self.prefs;
         let (target, other, min, max) = match side {
             Side::Left => (&mut p.left_width, p.right_width, 13., 24.),
@@ -207,7 +232,7 @@ impl Studio {
                         let x = ev.event.position.x;
                         let bounds = content_bounds(w);
                         let width = if side == Side::Left {
-                            x - bounds.left()
+                            x - bounds.left() - w.rem_size() * s.panels(w, cx).bar_width
                         } else {
                             bounds.right() - x
                         };

@@ -528,6 +528,7 @@ impl Studio {
         &self,
         space: f32,
         in_index: bool,
+        rail: bool,
         cx: &Context<Self>,
     ) -> AnyElement {
         let owner = cx.weak_entity();
@@ -553,7 +554,7 @@ impl Studio {
                         v.child(
                             div()
                                 .max_w(rems(if in_index {
-                                    self.prefs.left_width - 8.3
+                                    self.prefs.left_width - if rail { 5.95 } else { 8.3 }
                                 } else {
                                     (space * 0.26).min(18.)
                                 }))

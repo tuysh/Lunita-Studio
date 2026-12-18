@@ -72,3 +72,54 @@ fn type_controls_include_text_marks_on_a_small_window(cx: &mut TestAppContext) {
         lunita_application::Preferences::default().font_size + 1
     );
 }
+
+#[gpui_kit::test]
+fn view_bar_switches_modes_and_leaves_the_page_clear_in_focus_mode(cx: &mut TestAppContext) {
+    let story = Manuscript::open(cx, "La tarde.", 1.);
+    for (i, id) in [
+        (1usize, "planning-list"),
+        (2, "planning-list"),
+        (3, "atlas-map"),
+        (0, "typography"),
+    ] {
+        story.act(cx, |w, cx| {
+            assert!(w.find("view-bar").visible());
+            assert_eq!(w.find_all("settings").len(), 1);
+            w.click(("mode", i), cx);
+        });
+        story.act(cx, |w, _| {
+            assert!(w.find(id).visible());
+            assert_eq!(w.find(("mode", i)).selected(), Some(true));
+        });
+    }
+    story.act(cx, |w, cx| {
+        w.click("binder", cx);
+        w.render_frame(cx);
+        assert!(w.try_find("tree").is_none());
+        assert!(w.find("view-bar").visible());
+        assert_eq!(w.find_all("settings").len(), 1);
+        w.press("f11", cx);
+        w.render_frame(cx);
+        assert!(w.try_find("view-bar").is_none());
+        w.press("escape", cx);
+        w.render_frame(cx);
+        assert!(w.find("view-bar").visible());
+        w.click("settings", cx);
+    });
+    story.act(cx, |w, cx| {
+        use gpui_kit::test::TestQueryExt;
+        let field = w.find_by_label("Barra de vistas");
+        w.within("popup-menu")
+            .click(field.path().last().unwrap().clone(), cx);
+    });
+    story.act(cx, |w, cx| {
+        assert!(w.try_find("view-bar").is_none());
+        assert!(w.find("view").visible());
+        assert_eq!(w.find_all("settings").len(), 1);
+        assert!(w.focused(cx).is_some());
+        w.input(" La noche.", cx);
+    });
+    story.check_saved(cx, "La tarde. La noche.");
+    let saved = story.library.preferences().unwrap();
+    assert!(!saved.view_bar && !saved.binder);
+}

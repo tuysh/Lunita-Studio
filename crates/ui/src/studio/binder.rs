@@ -19,10 +19,13 @@ use lunita_application::{Result, Workspace};
 use lunita_domain::{Id, Kind, Location, Project, Status};
 use std::collections::BTreeSet;
 
-// One measured row height keeps uniform_list's scroll anchor stable while
-// expanding folders. Only the visible range creates controls or labels.
-fn row_height(window_height: f32) -> f32 {
-    if window_height < 32. { 2.16 } else { 2.54 }
+// Give short outlines the full line height. Reduce it only as far as
+// necessary to fit more entries, then let the virtual list scroll.
+fn row_height(height: f32, rows: usize) -> f32 {
+    let footer = if height < 32. { 3.4 } else { 5.84 };
+    // Allow for rounding to whole pixels at different display scales.
+    let space = height - title_height(height) - footer;
+    (space / rows.max(1) as f32 - 0.06).clamp(2.14, 2.78)
 }
 
 fn indentation(depth: usize, folder: bool) -> f32 {
@@ -448,13 +451,6 @@ impl Studio {
             .flex()
             .items_center()
             .justify_center()
-            .when(root_icon, |el| {
-                el.child(
-                    icon(if research { "book-open" } else { "trash" })
-                        .size(rems(1.06))
-                        .text_color(t.muted_foreground),
-                )
-            })
             .when(!node.children.is_empty(), |el| {
                 let action = if open { "Plegar" } else { "Desplegar" };
                 el.role(Role::Button)
@@ -463,16 +459,14 @@ impl Studio {
                     .cursor_pointer()
                     .rounded_sm()
                     .hover(|d| d.bg(t.primary.opacity(0.12)))
-                    .when(!root_icon, |el| {
-                        el.child(
-                            icon(if open {
-                                "chevron-down"
-                            } else {
-                                "chevron-right"
-                            })
-                            .size_4(),
-                        )
-                    })
+                    .child(
+                        icon(if open {
+                            "chevron-down"
+                        } else {
+                            "chevron-right"
+                        })
+                        .size_4(),
+                    )
                     .on_click(move |_, _, cx| {
                         cx.stop_propagation();
                         _ = toggle.update(cx, |s, cx| s.toggle_folder(id, cx));
@@ -498,7 +492,7 @@ impl Studio {
             .gap_1()
             .rounded_md()
             .cursor_pointer()
-            .text_size(rems(0.95))
+            .text_size(rems(1.0))
             .text_color(ink)
             .when(active, |e| {
                 e.bg(t.sidebar_accent).child(
@@ -515,6 +509,14 @@ impl Studio {
             .when(active && focused, |e| e.border_1().border_color(t.ring))
             .when(!active, |e| e.hover(|el| el.bg(t.list_hover)))
             .when(folder, |e| e.child(control))
+            .when(root_icon, |e| {
+                e.child(
+                    icon(if research { "book-open" } else { "trash" })
+                        .flex_none()
+                        .size(rems(1.06))
+                        .text_color(t.muted_foreground),
+                )
+            })
             .child(
                 div()
                     .pl_0p5()
@@ -612,10 +614,18 @@ impl Studio {
             });
         div()
             .w_full()
-            .h(rems(row_height(content_size(w).height / w.rem_size())))
-            .pl(rems(0.93 + indentation(depth, folder)))
+            .h(rems(row_height(
+                content_size(w).height / w.rem_size(),
+                this.binder.rows.len(),
+            )))
+            .pl(rems(if root_icon {
+                0.23
+            } else {
+                0.93 + indentation(depth, folder)
+            }))
             .pr(rems(0.9))
-            .py(rems(0.13))
+            .pb(rems(0.13))
+            .pt(rems(if research { 0.41 } else { 0.13 }))
             .child(visual)
             .into_any_element()
     }
@@ -626,12 +636,13 @@ impl Studio {
         let goal = p.goal() as usize;
         let summary = word_progress(p.words(), goal);
         let short = content_size(w).height / w.rem_size() < 32.;
+        let settings_here = self.panels(w, cx).bar_width == 0.;
         v_flex()
             .h_full()
             .w_full()
             .flex_none()
             .bg(t.sidebar)
-            .pt(rems(if short { 0.6 } else { 1.85 }))
+            .pt(rems(if short { 0.6 } else { 2.42 }))
             .child(
                 div()
                     .flex_1()
@@ -658,7 +669,7 @@ impl Studio {
                     .flex_none()
                     .px_4()
                     .gap_1()
-                    .child(self.quick_prefs(cx))
+                    .when(settings_here, |v| v.child(self.quick_prefs(cx)))
                     .child(div().flex_1())
                     .when(goal > 0, |v| {
                         v.child(
@@ -674,11 +685,7 @@ impl Studio {
                                         .truncate()
                                         .text_size(tiny())
                                         .text_color(t.muted_foreground)
-                                        .child(format!(
-                                            "{} de {}",
-                                            number(p.words()),
-                                            number(goal)
-                                        )),
+                                        .child(summary),
                                 )
                                 .on_click(
                                     cx.listener(|s, _, w, cx| s.prompt(Field::BookGoal, w, cx)),
@@ -720,6 +727,8 @@ mod tests {
         assert!(indentation(2, false) > indentation(1, false));
         assert_eq!(indentation(100, false), indentation(7, false));
         assert!(indentation(100, true) + 1.26 < 8.);
-        assert!(row_height(16.) < row_height(58.));
+        assert!(row_height(16., 11) < row_height(58., 11));
+        assert!(row_height(58., 19) * 19. < 48.5);
+        assert_eq!(row_height(58., 1_000), 2.14);
     }
 }
