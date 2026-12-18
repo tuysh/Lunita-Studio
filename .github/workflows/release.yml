@@ -43,12 +43,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Preparar Rust y herramientas de empaquetado en paralelo
+        run: |
+          bash scripts/linux_dependencies.sh release &
+          deps=$!
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
+          wait "$deps"
       - name: Comprobar versión y commit
         id: version
         shell: bash
         run: |
           set -euo pipefail
-          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
           version=$(cargo metadata --no-deps --format-version 1 --locked | jq -er '.packages[] | select(.name == "lunita-studio") | .version')
           tag="v$version"
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
@@ -58,8 +63,6 @@ jobs:
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-      - name: Dependencias de compilación y empaquetado
-        run: bash scripts/linux_dependencies.sh release
       - name: Reutilizar dependencias de Rust
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -69,7 +72,7 @@ jobs:
       - name: Generar paquetes y sumas SHA-256
         env:
           TAG: ${{ steps.version.outputs.tag }}
-        run: python3 scripts/package_linux.py --release --tag "$TAG"
+        run: python3 scripts/package_linux.py --release --tag "$TAG" --jobs 3
       - name: Verificar ejecutables y metadatos antes de transferirlos
         id: binary
         env:
@@ -112,7 +115,7 @@ jobs:
           BINARY_SHA: ${{ needs.linux.outputs.binary_sha }}
         run: |
           chmod +x dist/*.AppImage
-          python3 scripts/verify_linux.py --tag "$TAG" --reference-sha256 "$BINARY_SHA" --smoke
+          python3 scripts/verify_linux.py --tag "$TAG" --reference-sha256 "$BINARY_SHA" --smoke --smoke-jobs 4
 
   release:
     name: Publicar en GitHub Releases

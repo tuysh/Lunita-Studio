@@ -17,5 +17,11 @@ case ${1:-} in
           xvfb xauth xdotool xclip libxtst6 python3-xlib)
     ;;
 esac
+# GitHub discards its hosted VM after this job. Skip the daemon restart scan
+# there while keeping apt's normal behaviour on developer and self-hosted hosts.
+install_env=()
+if [[ ${RUNNER_ENVIRONMENT:-} == github-hosted ]]; then
+  install_env+=(NEEDRESTART_SUSPEND=1)
+fi
 sudo apt-get update
-sudo apt-get install -y --no-install-recommends "${deps[@]}"
+sudo "${install_env[@]}" apt-get install -y --no-install-recommends "${deps[@]}"

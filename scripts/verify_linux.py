@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check the exact three release packages without installing them on the host."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import re
@@ -15,7 +16,7 @@ def require(condition, message):
         raise RuntimeError(message)
 
 
-def smoke(executable, case, tmp):
+def smoke(executable, case, tmp, server):
     """Use a new private display, clipboard, HOME and project for each format."""
     env = dict(os.environ, LUNITA_PRIVATE_XVFB="1", XDG_RUNTIME_DIR=str(tmp),
                APPIMAGE_EXTRACT_AND_RUN="1")
@@ -27,14 +28,14 @@ def smoke(executable, case, tmp):
     env.pop("WAYLAND_DISPLAY", None)
     env.pop("WAYLAND_SOCKET", None)
     print(f"Starting {executable.name} on Xvfb for {case}", flush=True)
-    sp.run(["xvfb-run", "-a", "-e", "/dev/stderr", "-s", "-screen 0 1440x900x24", "python3",
+    sp.run(["xvfb-run", "-n", str(server), "-a", "-e", "/dev/stderr", "-s", "-screen 0 1440x900x24", "python3",
             ROOT / "scripts/measure_linux.py", executable,
             "--runs", "1", "--idle", "0", "--cases", case],
            check=True, timeout=120, env=env)
     print(f"{executable.name}: {case} OK", flush=True)
 
 
-def verify(directory, tag, graphical, reference=None):
+def verify(directory, tag, graphical, reference=None, jobs=1):
     require(re.fullmatch(r"v\d+\.\d+\.\d+", tag), f"Expected a release tag, got {tag!r}")
     version = tag[1:]
     deb = directory / f"{NAME}_{version}_amd64.deb"
@@ -99,12 +100,18 @@ def verify(directory, tag, graphical, reference=None):
                    env=dict(os.environ, XDG_DATA_HOME=str(share)))
             print(f"{base.name}: {wanted} SHA-256 {reference}", flush=True)
         if graphical:
-            smoke(debroot / "usr/bin" / NAME, "home", tmp)
-            smoke(rpmroot / "usr/bin" / NAME, "paste-12-50000", tmp)
-            smoke(image, "typing", tmp)
-            smoke(image, "spelling", tmp)
-            smoke(debroot / "usr/bin" / NAME, "editorial", tmp)
-            smoke(rpmroot / "usr/bin" / NAME, "x11-transfer", tmp)
+            debexe, rpmexe = (base / "usr/bin" / NAME for base in (debroot, rpmroot))
+            # Start longer cases first. Keep X11, clipboard and runtime sockets private.
+            cases = [(debexe, "home"), (debexe, "editorial"), (rpmexe, "x11-transfer"),
+                     (image, "typing"), (image, "spelling"), (rpmexe, "paste-12-50000")]
+            with ThreadPoolExecutor(max_workers=jobs) as pool:
+                futures = []
+                for i, (exe, case) in enumerate(cases):
+                    runtime = tmp / case
+                    runtime.mkdir(mode=0o700)
+                    futures.append(pool.submit(smoke, exe, case, runtime, 99 + 10 * i))
+                for future in futures:
+                    future.result()
 
 
 if __name__ == "__main__":
@@ -112,6 +119,8 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, default=DIST)
     parser.add_argument("--tag", required=True)
     parser.add_argument("--smoke", action="store_true", help="launch all formats on private Xvfb displays")
+    parser.add_argument("--smoke-jobs", type=int, choices=range(1, 7), default=1,
+                        help="number of independent Xvfb displays to run at once")
     parser.add_argument("--reference-sha256", help="compiled executable hash from a separate build job")
     args = parser.parse_args()
-    verify(args.output.resolve(), args.tag, args.smoke, args.reference_sha256)
+    verify(args.output.resolve(), args.tag, args.smoke, args.reference_sha256, args.smoke_jobs)

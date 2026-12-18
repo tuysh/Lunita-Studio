@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Package a native release. Use --release for AppImage, RPM, DEB and SHA256SUMS."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import gzip
 from hashlib import sha256
 import json
@@ -235,6 +236,8 @@ def main():
     parser.add_argument("--rpm", action="store_true", help="also produce an RPM")
     parser.add_argument("--appimage", action="store_true", help="also produce an AppImage")
     parser.add_argument("--release", action="store_true", help="only DEB, RPM, AppImage and hashes")
+    parser.add_argument("--jobs", type=int, choices=(1, 2, 3), default=1,
+                        help="number of package formats to build in parallel")
     parser.add_argument("--tag", help="require an exact vMAJOR.MINOR.PATCH match with Cargo")
     parser.add_argument("--output", type=Path, default=DIST)
     args = parser.parse_args()
@@ -280,9 +283,16 @@ def main():
         if args.release or args.deb or args.rpm or args.appimage:
             tree = tmp / "tree"
             install_tree(tree, files)
-            for build, enabled in [(debian, args.deb), (rpm, args.rpm), (appimage, args.appimage)]:
-                if args.release or enabled:
-                    artifacts.append(build(tmp, tree, dest, version, stamp))
+            # Builders only read the common tree. Collect in SHA256SUMS order.
+            formats = [(debian, args.deb), (rpm, args.rpm), (appimage, args.appimage)]
+            with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+                builds = []
+                for build, enabled in formats:
+                    if args.release or enabled:
+                        work = tmp / build.__name__
+                        work.mkdir()
+                        builds.append(pool.submit(build, work, tree, dest, version, stamp))
+                artifacts.extend(job.result() for job in builds)
     with (dest / "SHA256SUMS").open("w", encoding="utf-8") as checksums:
         for path in artifacts:
             path.chmod(0o755 if path.suffix == ".AppImage" else 0o644)

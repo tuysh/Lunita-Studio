@@ -8,6 +8,16 @@ En [GitHub Actions](https://github.com/tuysh/Lunita-Studio/actions/workflows/rel
 
 En un ensayo se compila y se comprueban los paquetes. La publicación se activa exclusivamente al enviar una etiqueta de versión. El [flujo de pruebas de Rust](../.github/workflows/checks.yml) también se puede ejecutar por separado.
 
+## Cuándo se reutiliza la compilación
+
+Cada flujo tiene su propia caché de dependencias de Cargo. Clippy y las pruebas usan el perfil de desarrollo. Los instaladores usan el de producción. Solo las ejecuciones sobre `main` guardan cachés. Las propuestas de cambio y las etiquetas pueden leer las de la rama predeterminada. Los módulos de Lunita se vuelven a compilar y los tres paquetes se generan y verifican en cada ensayo.
+
+La primera ejecución descarga y compila las dependencias. La clave de [rust-cache](https://github.com/Swatinem/rust-cache/tree/d1527c8f67ef9af357290475d4af4b0fab8f12e0) incluye el compilador y los archivos de Cargo. Si cambian las dependencias, la acción intenta recuperar una caché compatible y Cargo decide qué debe reconstruir. En el registro de **Reutilizar dependencias de Rust** se puede comprobar qué clave se recuperó. GitHub puede retirar cachés por espacio o inactividad.
+
+Al subir varios cambios seguidos a `main` o actualizar una misma propuesta de cambio, GitHub cancela las comprobaciones en curso que el nuevo envío sustituye. Las etiquetas y las ejecuciones manuales se mantienen separadas.
+
+Para reproducir el paralelismo de GitHub, añade `--jobs 3` al empaquetador y `--smoke-jobs 4` al verificador junto a `--smoke`. Sin esas opciones los dos scripts trabajan en serie. Cada prueba gráfica tiene su propia pantalla virtual, directorio temporal y portapapeles.
+
 ## Publicar una versión estable
 
 1. Actualiza el campo `version` de `[workspace.package]` en [Cargo.toml](../Cargo.toml). Regenera [Cargo.lock](../Cargo.lock) con `cargo metadata --format-version 1 --filter-platform x86_64-unknown-linux-gnu > /dev/null`. Revisa que los seis paquetes de Lunita compartan la nueva versión.
