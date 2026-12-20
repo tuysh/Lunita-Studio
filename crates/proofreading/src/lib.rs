@@ -6,28 +6,9 @@ use std::{
     sync::{Arc, LazyLock, OnceLock},
 };
 
-const AFFIXES: &str = include_str!("../assets/es.aff");
-const STEMS: &str = include_str!("../assets/es.dic");
+const AFFIXES: &str = include_str!(concat!(env!("OUT_DIR"), "/es.aff"));
+const STEMS: &str = include_str!(concat!(env!("OUT_DIR"), "/es.dic"));
 const RULES: &str = include_str!("automatic.tsv");
-
-// Spellbook represents a flag with a single u16. Some RLA-ES flags share
-// the first surrogate of their UTF-16 representation. Assign distinct BMP
-// values to those flags in both inputs to avoid mixing unrelated affixes.
-const FLAGS: &str = "🔭🔍💯📏🏅🥇🧠";
-fn compatible(data: &str) -> String {
-    data.chars()
-        .map(|c| {
-            if u32::from(c) <= 0xffff {
-                return c;
-            }
-            let index = FLAGS
-                .chars()
-                .position(|f| f == c)
-                .expect("known RLA-ES flag");
-            char::from_u32(0xe000 + index as u32).unwrap()
-        })
-        .collect()
-}
 
 static AUTOMATIC: LazyLock<BTreeMap<&str, &str>> = LazyLock::new(|| {
     RULES
@@ -47,8 +28,8 @@ impl Spanish {
     }
     fn dictionary(&self) -> &Dictionary {
         self.0.get_or_init(|| {
-            let mut dictionary = Dictionary::new(&compatible(AFFIXES), &compatible(STEMS))
-                .expect("tested bundled RLA-ES v2.9");
+            let mut dictionary =
+                Dictionary::new(AFFIXES, STEMS).expect("tested bundled RLA-ES v2.9");
             for entry in [
                 "Lunita",
                 "Íñigo",
@@ -293,10 +274,10 @@ mod tests {
     fn spanish_fiction_and_inflections() {
         assert_eq!(STEMS.lines().count() - 1, 71198);
         assert!(
-            !AFFIXES
+            AFFIXES
                 .chars()
                 .chain(STEMS.chars())
-                .any(|c| ('\u{e000}'..='\u{e006}').contains(&c))
+                .all(|c| u32::from(c) <= 0xffff)
         );
         for word in "México Inés Vera escribió contarías contándoselo había vos tenés ustedes bicicleta vergüenza pingüinos apareció mágica ángel facilísimo amabilísima amablemente minifalda kilómetro gigawatt gigavatio Íñigo".split_whitespace() {
             assert!(SPANISH.accepts(word),"{word}");

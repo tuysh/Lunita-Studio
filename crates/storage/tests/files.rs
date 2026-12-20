@@ -215,6 +215,36 @@ fn openwriting_import_is_read_only_and_translates_basic_marks() {
 }
 
 #[test]
+fn project_search_keeps_the_same_unicode_preview_after_saving() {
+    let (dir, lib) = library();
+    let mut opened = lib.create(&dir.path().join("Texto.lun"), "Texto").unwrap();
+    let id = opened.active;
+    let mut w = Workspace::new(opened.project, id, opened.body);
+    let prefix = "Un río 🌔.\n".repeat(500);
+    let passage = "İñigo cruzó\nel PUENTE";
+    w.edit(id, |d| {
+        d.insert(&format!("{prefix}{passage} al alba."), false)
+    });
+    let batch = w.pending();
+    let term = "i\u{307}ñigo cruzó\nel puente";
+    let pending = opened.repository.search_with(term, Some(&batch)).unwrap();
+    opened.repository.save(&batch).unwrap();
+    let stored = opened.repository.search(term).unwrap();
+    for hits in [&pending, &stored] {
+        assert_eq!(hits.len(), 1);
+        let hit = &hits[0];
+        assert_eq!(hit.id, id);
+        assert_eq!(hit.offset, Some(prefix.chars().count()));
+        assert_eq!(hit.length, passage.chars().count());
+        assert_eq!(
+            &hit.preview[hit.highlight.clone().unwrap()],
+            "İñigo cruzó el PUENTE"
+        );
+    }
+    assert_eq!(pending[0].preview, stored[0].preview);
+}
+
+#[test]
 fn project_search_overlays_unsaved_edits_and_tree_moves() {
     let (_dir, lib) = library();
     let opened = lib.example().unwrap();

@@ -516,8 +516,11 @@ impl Repository for FileStore {
             .db
             .prepare_cached("SELECT text FROM bodies WHERE id=?1")
             .map_err(disk)?;
-        lunita_application::search(&project, query, pending, |id| {
-            stmt.query_row([id.get()], |row| row.get(0)).map_err(disk)
+        lunita_application::search(&project, query, pending, |id, pattern| {
+            stmt.query_row([id.get()], |row| {
+                Ok(Hit::find_in_body(id, row.get_ref(0)?.as_str()?, pattern))
+            })
+            .map_err(disk)
         })
     }
 }

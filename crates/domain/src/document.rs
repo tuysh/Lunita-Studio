@@ -188,7 +188,17 @@ impl Document {
         &'a self,
         pattern: &'a crate::Pattern,
     ) -> impl Iterator<Item = Range<usize>> + 'a {
-        pattern.ranges(self.rope.chars())
+        self.matches_from(pattern, 0)
+    }
+    fn matches_from<'a>(
+        &'a self,
+        pattern: &'a crate::Pattern,
+        start: usize,
+    ) -> impl Iterator<Item = Range<usize>> + 'a {
+        let chars = self.rope.slice(start..).chunks().flat_map(str::chars);
+        pattern
+            .ranges(chars)
+            .map(move |r| start + r.start..start + r.end)
     }
     /// Borrow the UTF-8 fragments without flattening a full manuscript.
     pub fn chunks(&self) -> impl Iterator<Item = &str> {

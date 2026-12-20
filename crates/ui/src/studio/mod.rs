@@ -563,9 +563,9 @@ impl Render for Studio {
                 self.book.read(cx),
             );
         }
+        // The GPUI root paints the theme background behind Studio and both panes.
         v_flex()
             .size_full()
-            .bg(cx.theme().background)
             .text_color(cx.theme().foreground)
             .font_family(theme::UI)
             .key_context("Studio")

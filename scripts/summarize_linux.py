@@ -48,7 +48,7 @@ def show(path):
 
     print(f"## {path.name}\n")
     resources, pastes, timings, home, warm, planning = [], [], [], [], [], []
-    saving, reviews = [], []
+    saving, reviews, writing = [], [], []
     for case, trials in groups.items():
         value = reduce(trials)
         if case == "home":
@@ -65,8 +65,13 @@ def show(path):
         resources.append([
             case, len(trials), value("first_text_ms"), value("settled.rss"), value("settled.pss"),
             value("idle_percent_one_core") if "idle_percent_one_core" in trials[0] else "—",
+            value("idle_main_switches_s") if "idle_main_switches_s" in trials[0] else "—",
         ])
-        if case == "autosave":
+        if case == "writing":
+            writing.append([case, len(trials), value("typing_percent_one_core"),
+                            value("typing_rss"), value("typing_pss"), value("saved.rss"),
+                            value("saved_while_typing"), value("final_save_ms")])
+        elif case == "autosave":
             saving.append([case, value("typed"), value("maximum_gap_ms"),
                            value("saved_while_typing"), value("final_save_ms"),
                            value("typing_percent_one_core")])
@@ -92,7 +97,10 @@ def show(path):
                             value("typing_percent_one_core") if "typing_percent_one_core" in trials[0] else "—"])
     table(["Caso", "Procesos", "Palabras", "Sugerencia (ms)", "CPU (ms)", "RSS inicial (MiB)",
            "RSS sugerencia (MiB)", "Pico (MiB)"], reviews)
-    table(["Caso", "Procesos", "Primer texto (ms)", "RSS (MiB)", "PSS (MiB)", "CPU en reposo (%)"], resources)
+    table(["Caso", "Procesos", "Primer texto (ms)", "RSS (MiB)", "PSS (MiB)", "CPU en reposo (%)",
+           "Cambios voluntarios del hilo principal/s"], resources)
+    table(["Caso", "Procesos", "CPU al teclear (%)", "RSS al teclear (MiB)", "PSS al teclear (MiB)",
+           "RSS tras guardar (MiB)", "Guardadas en curso", "Última tecla a verificación (ms)"], writing)
     table(["Caso", "Visible (ms)", "Verificado (ms)", "Δ pico antes de guardar (MiB)",
            "Δ RSS al guardar (MiB)", "Pico total (MiB)"], pastes)
     table(["Caso", "Repeticiones", "Primero (ms)", "p50 (ms)", "p95 (ms)",

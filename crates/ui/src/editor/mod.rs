@@ -688,7 +688,6 @@ impl Render for Editor {
             .aria_label(format!("Texto de {}", self.title))
             .size_full()
             .overflow_hidden()
-            .bg(cx.theme().background)
             .track_focus(&self.focus)
             .key_context("Prose")
             .when(!locked, |region| region.cursor_text())

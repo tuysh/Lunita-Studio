@@ -11,7 +11,7 @@ avisos de terceros junto con el de Spellbook, que también usa MPL 2.0.
 - Paquete de datos en https://github.com/sbosio/rla-es/releases/download/v2.9/es.oxt
 - Motor de ortografía en https://crates.io/crates/spellbook/0.4.2
 
-Se conservaron los diccionarios originales sin modificaciones. Al cargarlos,
+Se conservaron los diccionarios originales sin modificaciones. Al compilar,
 Lunita reasigna siete identificadores internos de afijos para que quepan en
 16 bits sin colisiones. La transformación no afecta al manuscrito.
 

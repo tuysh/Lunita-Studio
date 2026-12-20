@@ -55,6 +55,24 @@ fn skip_and_replace_one_then_replace_the_rest_without_recursion() {
 }
 
 #[test]
+fn literal_search_resumes_after_edits_and_matches_across_rope_chunks() {
+    let phrase = "Árbol 🌔 ".repeat(180);
+    let text = format!("{}{phrase}", "mar ".repeat(501));
+    let doc = Document::from(text.as_str());
+    let long = matches(&doc, &phrase.to_lowercase(), SearchOptions::default());
+    assert_eq!(long.range(0), Some(501 * 4..doc.len()));
+
+    let mut pass = matches(&doc, "MAR", SearchOptions::default());
+    pass.replace_one(0, "océano").unwrap();
+    assert_eq!(pass.range(499), Some(2003..2006));
+    pass.replace_all("río").unwrap();
+    assert_eq!(
+        pass.body().text(),
+        format!("océano {}{phrase}", "río ".repeat(500))
+    );
+}
+
+#[test]
 fn every_occurrence_beyond_the_preview_window_is_replaced_in_one_undo_step() {
     let original = "Día de mar y sal. ".repeat(20_000);
     let mut draft = Draft::new(Document::from(original.as_str()));

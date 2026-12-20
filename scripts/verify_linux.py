@@ -115,7 +115,8 @@ def verify(directory, tag, graphical, reference=None, jobs=1):
             payload = flat / "bin" / NAME
             # Start longer cases first. Keep X11, clipboard and runtime sockets private.
             cases = [(payload, "home"), (payload, "editorial"), (payload, "x11-transfer"),
-                     (image, "typing"), (image, "spelling"), (payload, "paste-12-50000")]
+                     (image, "typing"), (image, "spelling"), (payload, "paste-12-50000"),
+                     (image, "wake")]
             with ThreadPoolExecutor(max_workers=jobs) as pool:
                 futures = []
                 for i, (exe, case) in enumerate(cases):

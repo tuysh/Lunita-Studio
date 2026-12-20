@@ -1,0 +1,174 @@
+--- a/src/linux/x11/client.rs
++++ b/src/linux/x11/client.rs
+@@ -115,5 +115,5 @@
+
+ enum RefreshState {
+-    Hidden {
++    Paused {
+         refresh_rate: Duration,
+     },
+@@ -185,4 +185,5 @@
+     /// A weak pointer to this state, for event-loop callbacks registered by its methods.
+     this: X11ClientStatePtr,
++    frame_ping: calloop::ping::Ping,
+     pub(crate) loop_handle: LoopHandle<'static, ()>,
+     /// Long-lived sources this client registered on the loop, removed when its
+@@ -501,7 +502,9 @@
+
+         let background_executor = common.borrow().background_executor.clone();
++        let (frame_ping, frame_source) = calloop::ping::make_ping()?;
+         let connection = X11Connection(X11Client(Rc::new_cyclic(|this| {
+             RefCell::new(X11ClientState {
+                 this: X11ClientStatePtr(this.clone()),
++                frame_ping,
+                 registrations: Vec::new(),
+                 graphical_environment: GraphicalEnvironment {
+@@ -561,4 +564,32 @@
+         // From here on, `Drop` removes whatever was registered if a later step fails.
+         connection.register_sources(&handle, background_executor)?;
++        // Lunita: wake a visible window after GPUI invalidates an idle frame.
++        // Defer to calloop so a wake during input never borrows the client twice.
++        let this = connection.0.0.borrow().this.clone();
++        let token = handle
++            .insert_source(frame_source, move |_, _, _| {
++                let Some(client) = this.get_client() else {
++                    return;
++                };
++                let mut state = client.0.borrow_mut();
++                let pending: Vec<_> = state
++                    .windows
++                    .iter()
++                    .filter(|(_, w)| {
++                        w.frame_requested.get()
++                            && w.visibility().is_visible()
++                            && !matches!(
++                                w.refresh_state,
++                                Some(RefreshState::PeriodicRefresh { .. })
++                            )
++                    })
++                    .map(|(&id, _)| id)
++                    .collect();
++                for id in pending {
++                    state.update_refresh_loop(id);
++                }
++            })
++            .map_err(|error| anyhow!("Frame source: {error:?}"))?;
++        connection.0.0.borrow_mut().registrations.push(token);
+         let xcb_connection = connection.0.0.borrow().xcb_connection.clone();
+         xcb_flush(&xcb_connection);
+@@ -1723,4 +1754,5 @@
+             handle,
+             X11ClientStatePtr(Rc::downgrade(&self.0)),
++            state.frame_ping.clone(),
+             state.common.borrow().foreground_executor.clone(),
+             state.gpu_context.clone(),
+@@ -1981,5 +2013,5 @@
+         let is_visible = window_ref.visibility().is_visible();
+         match (is_visible, window_ref.refresh_state.take()) {
+-            (false, refresh_state @ Some(RefreshState::Hidden { .. }))
++            (false, refresh_state @ Some(RefreshState::Paused { .. }))
+             | (false, refresh_state @ None)
+             | (true, refresh_state @ Some(RefreshState::PeriodicRefresh { .. })) => {
+@@ -1994,7 +2026,7 @@
+             ) => {
+                 self.loop_handle.remove(event_loop_token);
+-                window_ref.refresh_state = Some(RefreshState::Hidden { refresh_rate });
++                window_ref.refresh_state = Some(RefreshState::Paused { refresh_rate });
+             }
+-            (true, Some(RefreshState::Hidden { refresh_rate })) => {
++            (true, Some(RefreshState::Paused { refresh_rate })) => {
+                 let event_loop_token = self.start_refresh_loop(x_window, refresh_rate);
+                 let Some(window_ref) = self.windows.get_mut(&x_window) else {
+@@ -2061,4 +2093,6 @@
+         refresh_rate: Duration,
+     ) -> RegistrationToken {
++        // Always service the first frame after mapping or restoring a window.
++        self.windows[&x_window].frame_requested.set(true);
+         self.loop_handle
+             .insert_source(calloop::timer::Timer::immediate(), {
+@@ -2071,14 +2105,21 @@
+                         let mut state = client.0.borrow_mut();
+                         let xcb_connection = state.xcb_connection.clone();
+-                        if let Some(window) = state.windows.get_mut(&x_window) {
+-                            let window = window.window.clone();
+-                            drop(state);
+-                            window.refresh(RequestFrameOptions {
+-                                require_presentation: false,
+-                                force_render: false,
+-                                signal_at: PlatformFrameSignal::capture(|| instant),
+-                                signal_source: FrameRequestSource::LocalSchedule,
+-                            });
++                        let Some(window) = state.windows.get_mut(&x_window) else {
++                            return calloop::timer::TimeoutAction::Drop;
++                        };
++                        // Keep the next tick for input arriving within this refresh
++                        // interval. Stop the clock if GPUI requested no more work.
++                        if !window.frame_requested.replace(false) {
++                            window.refresh_state = Some(RefreshState::Paused { refresh_rate });
++                            return calloop::timer::TimeoutAction::Drop;
+                         }
++                        let window = window.window.clone();
++                        drop(state);
++                        window.refresh(RequestFrameOptions {
++                            require_presentation: false,
++                            force_render: false,
++                            signal_at: PlatformFrameSignal::capture(|| instant),
++                            signal_source: FrameRequestSource::LocalSchedule,
++                        });
+                         xcb_connection
+                     };
+--- a/src/linux/x11/window.rs
++++ b/src/linux/x11/window.rs
+@@ -314,4 +314,6 @@
+ #[derive(Clone)]
+ pub(crate) struct X11WindowStatePtr {
++    pub(crate) frame_requested: Rc<std::cell::Cell<bool>>,
++    wake: Rc<dyn Fn()>,
+     pub state: Rc<RefCell<X11WindowState>>,
+     pub(crate) callbacks: Rc<RefCell<Callbacks>>,
+@@ -926,4 +928,5 @@
+         handle: AnyWindowHandle,
+         client: X11ClientStatePtr,
++        frame_ping: calloop::ping::Ping,
+         executor: ForegroundExecutor,
+         gpu_context: gpui_renderer_wgpu::GpuContext,
+@@ -941,5 +944,13 @@
+         is_bgr: bool,
+     ) -> anyhow::Result<Self> {
++        // Lunita: coalesce frame requests, including those from GPU recovery.
++        let requested = Rc::new(std::cell::Cell::new(false));
+         let ptr = X11WindowStatePtr {
++            frame_requested: Rc::clone(&requested),
++            wake: Rc::new(move || {
++                if !requested.replace(true) {
++                    frame_ping.ping();
++                }
++            }),
+             state: Rc::new(RefCell::new(X11WindowState::new(
+                 handle,
+@@ -1728,4 +1739,8 @@
+     }
+
++    fn frame_waker(&self) -> Option<Rc<dyn Fn()>> {
++        Some(Rc::clone(&self.0.wake))
++    }
++
+     fn on_request_frame(&self, callback: Box<dyn FnMut(RequestFrameOptions)>) {
+         self.0.callbacks.borrow_mut().request_frame = Some(callback);
+@@ -1799,8 +1814,10 @@
+                 Err(err) => {
+                     log::warn!("GPU recovery failed, will retry on next frame: {err}");
++                    (self.0.wake)();
+                 }
+             }
+
+             inner.force_render_after_recovery = true;
++            (self.0.wake)();
+             return;
+         }
+@@ -1810,4 +1827,5 @@
+         if renderer.needs_redraw() {
+             inner.force_render_after_recovery = true;
++            (self.0.wake)();
+         }
+     }

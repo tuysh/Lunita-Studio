@@ -119,21 +119,28 @@ impl Document {
     /// Never flatten a long shared prefix or suffix. Keep a whole token of
     /// context at both edges so a correction to a suffix marks the whole word.
     fn changed_area(&self, old: &Self) -> Option<PassageChange> {
+        if self.rope.is_instance(&old.rope) {
+            return None;
+        }
         let shared = self.len().min(old.len());
         let prefix = self
-            .rope
-            .chars()
-            .zip(old.rope.chars())
+            .chunks()
+            .flat_map(str::chars)
+            .zip(old.chunks().flat_map(str::chars))
             .take_while(|(a, b)| a == b)
             .count();
         if prefix == self.len() && prefix == old.len() {
             return None;
         }
-        let suffix = self
-            .rope
-            .chars_at(self.len())
-            .reversed()
-            .zip(old.rope.chars_at(old.len()).reversed())
+        fn backwards(doc: &Document) -> impl Iterator<Item = char> + '_ {
+            doc.rope
+                .chunks_at_char(doc.len())
+                .0
+                .reversed()
+                .flat_map(|s| s.chars().rev())
+        }
+        let suffix = backwards(self)
+            .zip(backwards(old))
             .take(shared - prefix)
             .take_while(|(a, b)| a == b)
             .count();

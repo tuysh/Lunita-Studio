@@ -25,6 +25,7 @@ struct Entry {
     group: usize,
     title: &'static str,
     default: &'static str,
+    action_type: std::any::TypeId,
     action: fn() -> Box<dyn Action>,
 }
 
@@ -35,6 +36,7 @@ macro_rules! shortcut {
             group: $group,
             title: $name,
             default: $key,
+            action_type: std::any::TypeId::of::<$action>(),
             action: || Box::new($action),
         }
     };
@@ -96,18 +98,21 @@ const FIXED: &[(&str, &str)] = &[
 ];
 
 fn text(shortcut: &str) -> String {
-    shortcut
-        .split('-')
-        .map(|k| match k {
-            "ctrl" => "Ctrl".into(),
-            "alt" => "Alt".into(),
-            "shift" => "Mayús".into(),
-            "pageup" => "Re Pág".into(),
-            "pagedown" => "Av Pág".into(),
-            _ => k.to_uppercase(),
-        })
-        .collect::<Vec<String>>()
-        .join("+")
+    let mut label = String::with_capacity(shortcut.len() + 2);
+    for (i, key) in shortcut.split('-').enumerate() {
+        if i > 0 {
+            label.push('+');
+        }
+        match key {
+            "ctrl" => label.push_str("Ctrl"),
+            "alt" => label.push_str("Alt"),
+            "shift" => label.push_str("Mayús"),
+            "pageup" => label.push_str("Re Pág"),
+            "pagedown" => label.push_str("Av Pág"),
+            _ => label.extend(key.chars().flat_map(char::to_uppercase)),
+        }
+    }
+    label
 }
 
 fn key(entry: Entry, keys: &Keys) -> &str {
@@ -220,7 +225,7 @@ pub(crate) fn install(prefs: &mut Preferences, cx: &mut App) {
     // component bindings registered after initialization, in the same order.
     let owned = ENTRIES
         .iter()
-        .map(|e| (e.action)().as_any().type_id())
+        .map(|e| e.action_type)
         .collect::<HashSet<_>>();
     let mut bindings = cx
         .key_bindings()
@@ -257,7 +262,7 @@ impl Studio {
     fn shortcut(&self, action: impl Action) -> (&'static str, String) {
         let entry = ENTRIES
             .iter()
-            .find(|e| (e.action)().as_any().type_id() == std::any::Any::type_id(&action))
+            .find(|e| e.action_type == std::any::Any::type_id(&action))
             .unwrap();
         (entry.title, text(key(*entry, &self.prefs.shortcuts)))
     }
@@ -534,6 +539,16 @@ pub(crate) fn dialog(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn shortcut_labels_and_action_types_match_the_bindings() {
+        for entry in ENTRIES {
+            assert_eq!(entry.action_type, (entry.action)().as_any().type_id());
+        }
+        assert_eq!(text("ctrl-shift-d"), "Ctrl+Mayús+D");
+        assert_eq!(text("alt-pageup"), "Alt+Re Pág");
+        assert_eq!(text("pagedown"), "Av Pág");
+        assert_eq!(text("f11"), "F11");
+    }
     #[test]
     fn adding_review_keeps_previously_assigned_function_keys() {
         let mut keys = Arc::new(Keys::from([

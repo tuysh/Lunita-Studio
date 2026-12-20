@@ -8,7 +8,7 @@ pub fn search(
     stored: &Project,
     pattern: &Query,
     pending: Option<&WriteBatch>,
-    mut read: impl FnMut(Id) -> Result<String>,
+    mut find_stored: impl FnMut(Id, &Query) -> Result<Option<Hit>>,
 ) -> Result<Vec<Hit>> {
     if pattern.is_empty() {
         return Ok(vec![]);
@@ -26,12 +26,18 @@ pub fn search(
             continue;
         };
         stack.extend(node.children.iter().rev().copied());
-        let text = match bodies.get(&id) {
-            Some(doc) => doc.text(),
-            None => read(id)?,
+        let hit = match bodies.get(&id) {
+            Some(doc) => match pattern {
+                Query::Literal(literal) => doc
+                    .matches(literal)
+                    .next()
+                    .map(|r| Hit::in_scene(id, doc, r)),
+                Query::Expression { .. } => Hit::find_in_body(id, &doc.text(), pattern),
+            },
+            None => find_stored(id, pattern)?,
         };
-        if let Some(range) = pattern.find(&text) {
-            hits.push(Hit::in_text(id, &text, range, true));
+        if let Some(hit) = hit {
+            hits.push(hit);
         } else if let Some((field, range)) = [
             &node.title,
             &node.details.synopsis,
@@ -51,6 +57,14 @@ pub fn search(
 }
 
 impl Hit {
+    /// Search while the storage adapter still owns the row. Only the
+    /// preview needs to survive the next database read.
+    pub fn find_in_body(id: Id, text: &str, query: &Query) -> Option<Self> {
+        query
+            .find(text)
+            .map(|range| Self::in_text(id, text, range, true))
+    }
+
     pub fn in_scene(id: Id, doc: &lunita_domain::Document, range: std::ops::Range<usize>) -> Self {
         let start = range.start.saturating_sub(32);
         let text = doc.slice(start..(start + 112).min(doc.len()));

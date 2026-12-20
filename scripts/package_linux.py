@@ -27,6 +27,25 @@ def output(*command, cwd=ROOT):
     return subprocess.check_output(command, cwd=cwd, text=True).strip()
 
 
+def build_linux(meta):
+    """Apply Lunita's X11 frame scheduling change only to this Linux build."""
+    backend = next(p for p in meta["packages"] if p["name"] == "gpui_platform_linux")
+    if backend["version"] != "0.3.0":
+        raise RuntimeError("Review the X11 frame patch before updating GPUI")
+    patch = LINUX / "gpui-0.3.0-x11.patch"
+    # Cargo's path override keeps the locked dependency graph and the original
+    # license inventory. Never modify the shared registry or the user's config.
+    with tempfile.TemporaryDirectory(prefix="lunita-gpui-") as tmp:
+        local = Path(tmp) / "gpui_platform_linux"
+        shutil.copytree(Path(backend["manifest_path"]).parent, local)
+        subprocess.run(["patch", "--batch", "--fuzz=0", "-p1", "-i", patch],
+                       cwd=local, check=True)
+        paths = "paths=" + json.dumps([str(local)], ensure_ascii=False)
+        subprocess.run(["cargo", "build", "--release", "--locked", "-p", NAME,
+                        "--config", paths], cwd=ROOT, check=True)
+    return Path(meta["target_directory"]) / "release" / NAME
+
+
 def notices(meta, path):
     """Group the actual dependency notices by content, never by file name."""
     packages = {p["id"]: p for p in meta["packages"]}
@@ -82,6 +101,10 @@ def notices(meta, path):
 
 
 def archive(files, destination, stamp):
+    launcher = files / "Iniciar.sh"
+    shutil.copyfile(LINUX / "AppRun", launcher)
+    launcher.chmod(0o755)
+
     def normalize(info):
         info.uid = info.gid = 0
         info.uname = info.gname = "root"
@@ -304,6 +327,7 @@ def main():
     parser.add_argument("--deb", action="store_true", help="also produce a Debian package")
     parser.add_argument("--rpm", action="store_true", help="also produce an RPM")
     parser.add_argument("--appimage", action="store_true", help="also produce an AppImage")
+    parser.add_argument("--build-only", action="store_true", help="build the Linux executable without packaging")
     parser.add_argument("--flatpak", action="store_true", help="also produce a Flatpak bundle")
     parser.add_argument("--release", action="store_true", help="only Flatpak, AppImage and hashes")
     parser.add_argument("--jobs", type=int, choices=(1, 2, 3), default=1,
@@ -311,6 +335,8 @@ def main():
     parser.add_argument("--tag", help="require an exact vMAJOR.MINOR.PATCH match with Cargo")
     parser.add_argument("--output", type=Path, default=DIST)
     args = parser.parse_args()
+    if args.build_only and (args.release or args.deb or args.rpm or args.appimage or args.flatpak):
+        parser.error("--build-only cannot be combined with a package format")
     if args.release and (args.deb or args.rpm):
         parser.error("Use --deb or --rpm without --release for local builds")
     host = output("rustc", "--print", "host-tuple")
@@ -326,14 +352,15 @@ def main():
         parser.error("All Lunita crates must share the same stable release version")
     if args.tag is not None and args.tag != "v" + version:
         parser.error(f"Expected v{version} from Cargo, got {args.tag!r}")
+    binary = build_linux(meta)
+    if output(binary, "--version") != f"Lunita Studio {version}":
+        raise RuntimeError("Wrong binary version")
+    if args.build_only:
+        print(binary)
+        return
     stamp = int(os.environ.get("SOURCE_DATE_EPOCH", 0))
     if not stamp and (ROOT / ".git").exists():
         stamp = int(output("git", "log", "-1", "--format=%ct"))
-    subprocess.run(["cargo", "build", "--release", "--locked", "-p", NAME],
-                   cwd=ROOT, check=True)
-    binary = Path(meta["target_directory"]) / "release" / NAME
-    if output(binary, "--version") != f"Lunita Studio {version}":
-        raise RuntimeError("Wrong binary version")
     dest = args.output.resolve()
     dest.mkdir(exist_ok=True, parents=True)
     artifacts = []

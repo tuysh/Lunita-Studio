@@ -1,5 +1,106 @@
 # Medir el editor en Linux
 
+## Actividad de GPUI en X11
+
+Se usó como referencia la compilación de Lunita 1.3.0 con los cambios de texto, dibujo y memoria descritos en el [ensayo de escritura](#reposo-y-escritura-en-lunita-studio-130). Tanto la referencia como la versión nueva usaron la misma configuración de glibc. Los dos ejecutables se alternaron en la misma máquina virtual con Debian 13, Rust 1.100.1, Xvfb a 1440 × 900 y Mesa 25.0.7 con Vulkan por software. Se conservó el corrector activo, el autoguardado y la resolución original.
+
+Se alternaron primero tres rondas y luego dos con el orden inicial invertido. Cada ronda usó procesos independientes para dos casos. En `writing` se midieron 10 segundos de reposo con una escena de 50 000 palabras y se tecleó una frase de 62 caracteres a cinco pulsaciones por segundo, con autoguardado. En `typing-5hz` se midieron 36 teclas a la misma velocidad, muestreando la pantalla. La CPU se expresa como porcentaje de un núcleo y los percentiles se calculan por proceso.
+
+| Medianas de cinco rondas | [Antes](performance/x11-antes.jsonl) | [Después](performance/x11-despues.jsonl) |
+| --- | ---: | ---: |
+| CPU en reposo | 1,30 % | 0,00 % |
+| Cambios de contexto por segundo en reposo | 62,50 | 0,00 |
+| RAM en reposo, RSS | 161,18 MiB | 162,86 MiB |
+| RAM al escribir, RSS | 161,29 MiB | 163,01 MiB |
+| CPU al escribir la frase | 28,99 % | 30,23 % |
+| Última tecla hasta verificar el guardado | 515 ms | 529 ms |
+| Tecla a pantalla, mediana | 43,69 ms | 39,42 ms |
+| Tecla a pantalla, percentil 95 | 98,46 ms | 83,82 ms |
+| CPU en la prueba de latencia | 33,56 % | 31,60 % |
+
+El beneficio consistente fue el reposo. Durante las cinco pausas el consumo con el parche osciló entre 0 y 0,1 % de un núcleo. El tiempo mediano hasta el primer texto en `writing` pasó de 3,16 a 3,29 s. La memoria residente aumentó unos 1,7 MiB de mediana, con intervalos solapados. La CPU al escribir subió en la prueba de texto con autoguardado y bajó en la de latencia. La variación entre rondas fue mayor que esas diferencias. No hay evidencia de una reducción sostenida de RAM o CPU al escribir. Se conservaron entre 49 y 51 caracteres en el guardado intermedio y se comprobó el texto final completo en todos los casos.
+
+En una prueba adicional de 30 segundos con un documento corto, la CPU pasó de 1,20 % a 0,033 % y el hilo principal pasó de 62,23 a 0 cambios de contexto voluntarios por segundo. En ambos casos se dibujó y guardó la primera tecla, se ocultó y restauró la ventana y se verificó otra tecla. La comparación de ocho estados gráficos estabilizados produjo imágenes idénticas, incluidos los temas claro y oscuro, el editor dividido y el texto en negrita.
+
+En X11, GPUI 0.3.0 consultaba si había trabajo en cada intervalo de refresco, incluso con la ventana quieta. El [parche para Linux](../packaging/linux/gpui-0.3.0-x11.patch) reúne las peticiones de cada ventana. El primer cambio despierta el bucle de eventos. Si llegan más peticiones se mantiene el ritmo de pantalla, y si no llega ninguna al siguiente intervalo se retira el temporizador. Se conservan los eventos de exposición, la reanudación tras restaurar y los reintentos del controlador. Wayland usa su propio mecanismo.
+
+La medida de cambios de contexto cuenta las veces que el hilo principal cedió voluntariamente el procesador por segundo según `/proc/PID/status`. Incluye esperas ajenas al dibujo. El tiempo de CPU de todo el proceso se mide en intervalos de 10 ms. Un resultado del 0 % indica que no se acumuló un incremento visible en ese contador.
+
+### Compilador y renderizado
+
+Se hicieron tres pruebas de 36 teclas por variante, alternando el orden. Cambiar solo `lunita-ui` de `opt-level="s"` a `opt-level=2` y `codegen-units=1` aumentó el ejecutable en 789 248 bytes. El consumo al teclear pasó del [30,49 %](performance/x11-ensayo-referencia.jsonl) al [32,18 %](performance/x11-ensayo-opt2.jsonl) de un núcleo y la mediana de la latencia pasó de 38,69 a 39,51 ms. Se mantuvo el perfil de compilación anterior.
+
+También se probó limitar Mesa a un hilo mediante `LP_NUM_THREADS=1` en un prototipo que detenía el temporizador inmediatamente después de pintar. La CPU bajó del [31,33 %](performance/x11-ensayo-prototipo.jsonl) al [28,40 %](performance/x11-ensayo-prototipo-1h.jsonl), pero la mediana de latencia subió de 38,73 a 50,54 ms. Se dejó la elección de hilos al controlador. La comparación principal utiliza el temporizador definitivo, que mantiene la cadencia de pantalla durante ráfagas de eventos.
+
+### Repetir la comparación
+
+Usa una pantalla virtual privada. El primer paso conserva el ejecutable original antes de compilar el que utiliza el empaquetador. La prueba `wake` verifica la primera tecla después de un periodo de reposo y otra después de ocultar y restaurar la ventana. Comprueba el cambio visible y los caracteres guardados en SQLite.
+
+```sh
+cargo build --release --locked -p lunita-studio
+lab=$(mktemp -d)
+cp target/release/lunita-studio "$lab/base"
+python3 scripts/package_linux.py --build-only
+export LUNITA_PRIVATE_XVFB=1 GPUI_X11_SCALE_FACTOR=1
+export GLIBC_TUNABLES='glibc.malloc.arena_max=2:glibc.malloc.trim_threshold=131072:glibc.malloc.tcache_count=2'
+xvfb-run -a -s '-screen 0 1440x900x24' python3 scripts/measure_linux.py \
+  target/release/lunita-studio --compare "$lab/base" --comparison-output "$lab/antes.jsonl" \
+  --runs 5 --idle 10 --cases writing typing-5hz > "$lab/despues.jsonl"
+xvfb-run -a -s '-screen 0 1440x900x24' python3 scripts/measure_linux.py \
+  target/release/lunita-studio --compare "$lab/base" --comparison-output "$lab/ocultar-antes.jsonl" \
+  --runs 1 --idle 30 --cases wake > "$lab/ocultar-despues.jsonl"
+python3 scripts/summarize_linux.py "$lab"/*.jsonl
+```
+
+## Reposo y escritura en Lunita Studio 1.3.0
+
+Se midió una escena de **50 000 palabras** con la ventana enfocada, corrección ortográfica activa y preferencias predeterminadas. La comparación usa dos compilaciones `release` de la misma copia de trabajo a partir de `e749de4`. Ambas incluyen los cambios de búsqueda y persistencia descritos [más abajo](#búsqueda-y-revisión-de-escenas-largas). Se alternó el orden de ejecución entre rondas, con un proceso nuevo por prueba. Las cifras de la tabla son medianas de tres procesos por columna.
+
+| Prueba `writing` | [Antes](performance/escritura-base.jsonl) | [Después con el ajuste de Linux](performance/escritura-linux.jsonl) |
+| --- | ---: | ---: |
+| RAM al acabar 10 s de reposo, RSS | 172,15 MiB | 162,10 MiB |
+| RAM en reposo, PSS | 162,08 MiB | 152,04 MiB |
+| CPU en reposo, un núcleo | 1,00 % | 1,10 % |
+| RAM al escribir, RSS | 172,23 MiB | 162,33 MiB |
+| RAM al escribir, PSS | 162,16 MiB | 152,27 MiB |
+| CPU al escribir, un núcleo | 30,45 % | 22,55 % |
+| RAM tras guardar, RSS | 173,03 MiB | 162,46 MiB |
+| Última tecla hasta verificar el texto | 518 ms | 509 ms |
+
+La RAM bajó en las tres rondas. Al escribir, la CPU osciló entre el 27,94 % y el 30,99 % antes, y entre el 22,15 % y el 27,69 % después. La primera pareja apenas se diferenció. No se observó un ahorro de CPU en reposo. El autoguardado intermedio conservó 50 o 51 caracteres de la frase de 62 y el texto final coincidió en todos los procesos.
+
+El [ejecutable directo anterior](performance/escritura-base-directa.jsonl) y el [nuevo sin ajuste de glibc](performance/escritura-directa.jsonl) se compararon en otra serie de tres rondas. El RSS en reposo pasó de 173,13 a 175,08 MiB y al escribir de 173,22 a 175,18 MiB. La CPU en reposo pasó de 1,30 % a 1,10 % y al escribir de 34,47 % a 29,40 %. El ahorro de memoria sostenido solo apareció con el ajuste del asignador. Las dos series se ejecutaron en momentos distintos y cada una tiene su propia referencia.
+
+La latencia se midió por separado con `typing-5hz`, tres rondas y otras cuatro con el orden inicial invertido. En cada una se verificaron 36 pulsaciones por versión. La mediana de las siete medianas de tecla a pantalla pasó de 46,79 a 44,27 ms y la mediana de los percentiles 95 de 144,04 a 87,15 ms. Hubo variaciones grandes entre procesos. El tiempo hasta el primer texto visible en los diez arranques de cada versión pasó de 3,07 a 3,23 s de mediana. Se compararon además ocho estados de la ventana una vez estabilizados, incluidos los dos temas, la vista dividida, la selección y la negrita. Los píxeles coincidieron en los ocho.
+
+### Qué se cambió y cómo repetir la prueba
+
+El editor aprovecha el fondo de la ventana, prepara el texto sin formato con un único tramo y pinta los subrayados sin crear una lista por palabra. Los atajos reutilizan los identificadores de las acciones. El diccionario reasigna siete marcas al compilar. Se evitan 1 006 824 bytes de cadenas temporales al cargarlo, aunque el motor sigue construyendo su índice al usarlo por primera vez.
+
+AppImage y Flatpak configuran glibc para limitar a dos las áreas de asignación, devolver bloques libres a partir de un umbral de 128 KiB y guardar hasta dos bloques por clase de tamaño en la caché de cada hilo. AppImage respeta ajustes explícitos del usuario. El ejecutable directo conserva la configuración del sistema. Para usar el mismo ajuste en un ejecutable local de Linux con glibc basta con aplicarlo al proceso de Lunita.
+
+```sh
+GLIBC_TUNABLES='glibc.malloc.arena_max=2:glibc.malloc.trim_threshold=131072:glibc.malloc.tcache_count=2' \
+  target/release/lunita-studio
+```
+
+Para repetir la serie con el ajuste de los paquetes, apunta `antes` al ejecutable de referencia y ejecuta desde la raíz del proyecto.
+
+```sh
+cargo build --release --locked
+export LUNITA_PRIVATE_XVFB=1 GPUI_X11_SCALE_FACTOR=1
+prueba=$(mktemp -d)
+mkdir -p "$prueba/usr/bin"
+ln -s "$PWD/target/release/lunita-studio" "$prueba/usr/bin/lunita-studio"
+cp packaging/linux/AppRun "$prueba/AppRun"
+xvfb-run -a -s '-screen 0 1440x900x24' python3 scripts/measure_linux.py \
+  "$prueba/AppRun" --compare "$antes" --comparison-output antes.jsonl \
+  --runs 3 --idle 10 --cases writing typing-5hz > despues.jsonl
+python3 scripts/summarize_linux.py antes.jsonl despues.jsonl
+```
+
+Para ampliar la medición de latencia, intercambia los ejecutables y usa `--runs 4 --idle 0 --cases typing-5hz` con archivos de salida nuevos. Para medir el ejecutable sin el ajuste, sustituye `"$prueba/AppRun"` por `target/release/lunita-studio` y usa nombres de salida nuevos. Se usó Debian 13 x86-64 con glibc 2.41, Rust 1.100.1, Xvfb a 1440 × 900 y Vulkan por software con Mesa 25.0.7 y LLVM 19.1.7. La primera serie usó el ejecutable con las variables de memoria de los paquetes y la ampliación usó el lanzador AppRun. Ambas se ejecutaron directamente en el sistema anfitrión. El controlador gráfico trabaja en la CPU de la máquina virtual. Los resultados no predicen el consumo de una GPU física ni el de otro entorno de ejecución.
+
 ## Lunita Studio 1.2.0
 
 Con el subrayado ortográfico activo y **1 000 escenas**, Lunita 1.2.0 usó **172,05 MiB de RAM** al abrir el proyecto y **172,20 MiB** tras 400 cambios de escena. La CPU en reposo fue del **0,37 % de un núcleo**, medida durante 30 segundos. En Inicio, sin proyectos recientes, la ilustración apareció a los 1 733 ms y el proceso ocupaba 178,36 MiB.
@@ -297,6 +398,7 @@ Puedes limitar los casos con `--cases paste-12-50000 paste-100-50000 paste-50000
 
 - **Pegado**. XTest envía Ctrl+V y se muestrea una zona vacía del editor hasta que aparecen píxeles de texto. Luego se guarda, se lee el cuerpo en SQLite y se compara con el texto completo más el contenido previo. Se deshace, se guarda de nuevo y se verifica el original.
 - **Escritura**. Se insertan 36 letras en una escena de 50 000 palabras y se comprueba su persistencia. Se informa el tiempo desde la tecla hasta el primer cambio en el renglón. El caso `typing` espera otros 18 ms tras cada cambio. El caso `typing-5hz` inicia una pulsación cada 200 ms. La CPU al teclear abarca los 36 intervalos e incluye el dibujado en software del proceso, hasta justo antes de guardar.
+- **Reposo y escritura con autoguardado**. El caso `writing` espera 2,7 s desde que aparece el texto, mide la CPU durante `--idle` segundos y registra la RAM al terminar el reposo. Después escribe una frase de 62 caracteres a cinco pulsaciones por segundo en la misma escena de 50 000 palabras. Muestra la mediana de 12 lecturas de RAM realizadas 100 ms después de cada quinta tecla. La CPU incluye el autoguardado intermedio. Se comprueban en SQLite tanto el prefijo guardado mientras se escribía como el texto final completo.
 - **Navegación**. Se recorre el manuscrito dos veces, hasta 100 escenas hacia delante y otras tantas hacia atrás en cada vuelta. La sonda observa el número de escena impreso en la primera línea del texto. El caso `scenes-1000-blob` añade 64 MiB de datos inertes en una tabla ajena al formato para detectar lecturas del archivo completo. Es una prueba de E/S, sin decodificación de adjuntos.
 - **Inicio**. Se mide desde la creación del proceso hasta el primer texto del cuerpo, incluido el ajuste de la ventana a 1440 × 900. El caso `home` mide la primera ilustración en su lugar y observa el reposo antes de abrir el ejemplo. La primera ejecución puede aprovechar la caché del sistema. La prueba no vacía la caché del kernel.
 - **Memoria y CPU**. Las cifras en MiB proceden de `/proc/PID/status` y `smaps_rollup`. RSS incluye páginas compartidas, PSS prorratea su coste y el pico es VmHWM. El coste de CPU se calcula respecto a un único núcleo a partir de utime y stime durante el intervalo indicado. Se mide el proceso que posee la ventana. Si el AppImage crea un proceso aparte para lanzarla, su memoria se registra por separado en `launcher`. Ni el servidor X ni la memoria de una GPU externa forman parte de esos contadores.
@@ -310,6 +412,26 @@ cargo run --release --locked -p lunita-domain --example latency
 ```
 
 Este ensayo separa la inserción y la escritura en memoria del trabajo del sistema gráfico, el portapapeles y el almacenamiento. Muestra los percentiles 50 y 95 de las muestras individuales.
+
+## Búsqueda y revisión de escenas largas
+
+El [ensayo del motor de texto](../crates/storage/examples/measure_text.rs) crea un proyecto temporal de 1 960 000 palabras en una escena de 9,8 MB. Se comparó `e749de4` con la versión que busca directamente en la fila de SQLite y recorre por bloques el texto en memoria. Ambas compilaciones usaron el mismo programa de medición con Rust 1.100.1 en Linux x86-64. Para repetir la prueba en la versión anterior, copia el ejemplo en la misma ruta antes de compilar.
+
+```sh
+cargo run --release --locked -p lunita-storage --example measure_text
+```
+
+Las tres búsquedas literales recorren la escena completa. Buscan «puerta» en un texto que contiene «puerto». El reemplazo cambia «puerto» por «muelle» en 140 000 lugares. La comparación detecta un párrafo añadido al principio y recorre el resto del texto para comprobar que coincide.
+
+| Operación | CPU anterior | CPU actual | Pico RSS anterior | Pico RSS actual |
+| --- | ---: | ---: | ---: | ---: |
+| Buscar en el proyecto guardado | 270,50 ms | 63,64 ms | 33,28 MiB | 24,10 MiB |
+| Buscar en el proyecto con cambios pendientes | 211,58 ms | 147,73 ms | 31,72 MiB | 23,85 MiB |
+| Buscar en la escena | 293,93 ms | 62,40 ms | 23,73 MiB | 23,78 MiB |
+| Buscar y reemplazar todo | 859,91 ms | 271,06 ms | 25,38 MiB | 25,32 MiB |
+| Comparar con la versión anterior | 155,98 ms | 76,81 ms | 23,78 MiB | 23,80 MiB |
+
+Cada cifra es la mediana de [cinco procesos por caso y versión](performance/busqueda-e749de4.jsonl). Se alternó el orden de las dos compilaciones en cada ronda. La CPU es el tiempo medio del hilo por operación en cinco repeticiones, leído de `/proc/thread-self/schedstat`. El pico de memoria residente (`VmHWM`) incluye abrir la historia. El tiempo de CPU varió entre rondas en el equipo compartido. Por ejemplo, la búsqueda en el proyecto guardado pasó de 200–296 ms a 44–75 ms. La prueba se ejecuta sin interfaz y excluye la espera del buscador, el dibujo, la ortografía y el guardado del reemplazo. Las expresiones regulares sobre texto pendiente de guardar todavía necesitan una copia continua de la escena.
 
 ## Inicio y consumo de la ilustración
 

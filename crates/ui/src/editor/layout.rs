@@ -119,11 +119,8 @@ fn run(len: usize, face: Font, color: Hsla) -> TextRun {
 }
 
 impl Fragment {
-    fn new(page: &Page, at: usize, m: &Metrics, window: &Window) -> Self {
+    fn styled_runs(page: &Page, range: Range<usize>, m: &Metrics) -> Vec<TextRun> {
         let doc = &page.doc;
-        let (range, next) = segment(doc, at);
-        let text = doc.slice(range.clone());
-        let mut runs = Vec::new();
         let spans = if let Some(mark) = &page.marked {
             // Keep the IME underline local even when the rest of the
             // paragraph is a single unformatted run.
@@ -135,8 +132,9 @@ impl Fragment {
                 .flat_map(|r| doc.runs(r))
                 .collect()
         } else {
-            doc.runs(range.clone())
+            doc.runs(range)
         };
+        let mut runs = Vec::with_capacity(spans.len());
         for span in spans {
             let style = span.style();
             let mut face = font(m.family);
@@ -171,12 +169,30 @@ impl Fragment {
             }
             runs.push(r);
         }
+        runs
+    }
+
+    fn new(page: &Page, at: usize, m: &Metrics, window: &Window) -> Self {
+        let doc = &page.doc;
+        let (range, next) = segment(doc, at);
+        let text = doc.slice(range.clone());
         let shaped = if text.is_empty() {
             WrappedLine::default()
         } else {
+            // Plain prose is a single UTF-8 run. Avoid rebuilding spans and
+            // translating character offsets for every visible paragraph.
+            let plain;
+            let styled;
+            let runs: &[TextRun] = if doc.spans().is_empty() && page.marked.is_none() {
+                plain = [run(text.len(), font(m.family), m.fg)];
+                &plain
+            } else {
+                styled = Self::styled_runs(page, range.clone(), m);
+                &styled
+            };
             window
                 .text_system()
-                .shape_text(text.into(), m.font_size, &runs, Some(m.width), None)
+                .shape_text(text.into(), m.font_size, runs, Some(m.width), None)
                 .ok()
                 .and_then(|mut l| l.pop())
                 .unwrap_or_default()
@@ -186,7 +202,8 @@ impl Fragment {
         } else {
             shaped.size(m.line).height
         };
-        let mut breaks = vec![0];
+        let mut breaks = Vec::with_capacity(shaped.wrap_boundaries().len() + 1);
+        breaks.push(0);
         for wrap in shaped.wrap_boundaries() {
             breaks.push(shaped.runs()[wrap.run_ix].glyphs[wrap.glyph_ix].index);
         }
@@ -239,10 +256,19 @@ impl Fragment {
             .floor_char_boundary(byte.min(self.shaped.text.len()));
         self.range.start + self.shaped.text[..byte].chars().count()
     }
-    fn rectangles(&self, doc: &Document, range: &Range<usize>, m: &Metrics) -> Vec<Bounds<Pixels>> {
-        let mut rects = Vec::new();
-        if range.start >= self.next.unwrap_or(self.range.end) || range.end <= self.range.start {
-            return rects;
+    // Paint underlines and highlights directly without a Vec per marked word.
+    fn for_each_rect(
+        &self,
+        doc: &Document,
+        range: &Range<usize>,
+        m: &Metrics,
+        mut visit: impl FnMut(Bounds<Pixels>),
+    ) {
+        if range.is_empty()
+            || range.start >= self.next.unwrap_or(self.range.end)
+            || range.end <= self.range.start
+        {
+            return;
         }
         let base = doc.byte(self.range.start);
         let from = doc.byte(range.start.max(self.range.start)) - base;
@@ -266,13 +292,12 @@ impl Fragment {
                     } else {
                         Pixels::ZERO
                     };
-                rects.push(Bounds::new(
+                visit(Bounds::new(
                     point(m.left + x, self.y + m.line * ix),
                     size(w, m.line.min(self.height)),
                 ));
             }
         }
-        rects
     }
 }
 
@@ -614,10 +639,10 @@ impl Frame {
                     }),
                     wavy: !repeated,
                 };
-                for rect in block.rectangles(doc, &issue.range, m) {
+                block.for_each_rect(doc, &issue.range, m, |rect| {
                     let y = rect.top() + m.line * 0.5 + m.font_size * 0.59;
                     w.paint_underline(point(rect.left(), y), rect.size.width, &line);
-                }
+                });
             }
         }
     }
@@ -701,7 +726,7 @@ impl Frame {
                     if range.is_empty() {
                         continue;
                     }
-                    for mut rect in block.rectangles(&page.doc, range, m) {
+                    block.for_each_rect(&page.doc, range, m, |mut rect| {
                         rect.origin.y += m.line * 0.065;
                         rect.size.height *= 0.87;
                         window.paint_quad(fill(rect, marks.tint).corner_radii(m.rem * 0.18));
@@ -723,12 +748,12 @@ impl Frame {
                             );
                             window.paint_quad(fill(tick, marks.ink).corner_radii(m.rem * 0.08));
                         }
-                    }
+                    });
                 }
             }
-            for rect in block.rectangles(&page.doc, &page.selected.range(), m) {
+            block.for_each_rect(&page.doc, &page.selected.range(), m, |rect| {
                 window.paint_quad(fill(rect, cx.theme().selection));
-            }
+            });
             let _ = block
                 .shaped
                 .paint(origin, m.line, TextAlign::Left, None, window, cx);
@@ -833,10 +858,11 @@ impl Frame {
                 .into_iter()
                 .collect();
         }
-        self.blocks
-            .iter()
-            .flat_map(|b| b.rectangles(doc, &range, &self.metrics))
-            .collect()
+        let mut rects = Vec::new();
+        for block in &self.blocks {
+            block.for_each_rect(doc, &range, &self.metrics, |rect| rects.push(rect));
+        }
+        rects
     }
 }
 

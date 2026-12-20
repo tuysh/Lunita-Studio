@@ -8,6 +8,12 @@ En [GitHub Actions](https://github.com/tuysh/Lunita-Studio/actions/workflows/rel
 
 Solo el envío de una etiqueta de versión activa la publicación. El [flujo de pruebas de Rust](../.github/workflows/checks.yml) también se puede ejecutar por separado.
 
+## Refresco de la ventana en X11
+
+El empaquetador aplica el [ajuste de X11](../packaging/linux/gpui-0.3.0-x11.patch) a una copia temporal de `gpui_platform_linux` 0.3.0, bajo licencia Apache 2.0. Cargo usa esa copia solo para la compilación solicitada mediante `--config paths`. Se conservan el índice local de Cargo, el árbol de dependencias y los créditos originales. El parche necesita `patch` y se aplica con coincidencia estricta. Una actualización de GPUI requiere comprobar si el gestor de ventanas ya implementa `frame_waker` en X11 y retirar o revisar el parche antes de empaquetar.
+
+Para compilar solo el ejecutable se usa `python3 scripts/package_linux.py --build-only`. El caso `wake` del verificador comprueba que la primera tecla se dibuja y se guarda después de un periodo de inactividad y de ocultar y restaurar la ventana. La [prueba de rendimiento](mediciones.md) mide también la CPU y los cambios de contexto del hilo principal.
+
 ## Cuándo se reutiliza la compilación
 
 Cada flujo tiene su propia caché de dependencias de Cargo. Clippy y las pruebas usan el perfil de desarrollo. Los instaladores usan el de producción. Solo las ejecuciones sobre `main` guardan cachés. Las propuestas de cambio y las etiquetas pueden leer las de la rama predeterminada. Los módulos de Lunita se vuelven a compilar y los dos paquetes se generan y verifican en cada ensayo.

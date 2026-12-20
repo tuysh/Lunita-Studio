@@ -2,7 +2,7 @@
 # Build dependencies on GitHub-hosted Ubuntu. This is not part of the app installer.
 set -euo pipefail
 deps=(
-  build-essential pkg-config cmake clang libfontconfig1-dev libfreetype6-dev
+  build-essential patch pkg-config cmake clang libfontconfig1-dev libfreetype6-dev
   libx11-dev libxcb1-dev libxcb-xkb-dev libxkbcommon-dev libxkbcommon-x11-dev
   libwayland-dev libasound2-dev libvulkan-dev fonts-dejavu-core
 )

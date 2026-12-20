@@ -2,11 +2,9 @@
 
 Un editor de escritorio en español para planear, escribir y revisar historias en Linux. Cada proyecto es un archivo local `.lun`. Puedes trabajar sin conexión.
 
-[Descargas para Linux](https://github.com/tuysh/Lunita-Studio/releases/latest) · [Instalar la versión estable](https://github.com/tuysh/Lunita-Studio/blob/v1.2.1/packaging/linux/LEEME.md) · [Rendimiento](docs/mediciones.md)
+[Descargas para Linux](https://github.com/tuysh/Lunita-Studio/releases/latest) · [Instalar la versión estable](https://github.com/tuysh/Lunita-Studio/blob/v1.3.0/packaging/linux/LEEME.md) · [Rendimiento](docs/mediciones.md)
 
-**1.3.0 en preparación** · Prueba [Flatpak y AppImage en GitHub Actions](https://github.com/tuysh/Lunita-Studio/actions/workflows/release.yml). Las dos ediciones comparten las preferencias, los proyectos recientes y las copias de seguridad. Consulta la [guía de instalación y permisos](packaging/linux/LEEME.md) si vienes de DEB o RPM o si guardas tus historias fuera de Documentos.
-
-**[Lunita 1.2.1](https://github.com/tuysh/Lunita-Studio/releases/tag/v1.2.1)** corrige la alineación de la cabecera con los [botones de ventana a la izquierda](docs/img/cerrar-izquierda.png) y el tamaño del engranaje de Preferencias.
+**[Lunita Studio 1.3.0](https://github.com/tuysh/Lunita-Studio/releases/tag/v1.3.0)** reduce la actividad de la CPU en reposo en X11 y acelera la búsqueda en escenas largas. Ahora puedes elegir entre **Flatpak y AppImage**. Las dos ediciones comparten las preferencias, los proyectos recientes y las copias de seguridad. Consulta la [guía de instalación y permisos](packaging/linux/LEEME.md) si vienes de DEB o RPM o si guardas tus historias fuera de Documentos.
 
 Revisa en español sin conexión, comenta pasajes, vincula personajes con escenas y comparte el libro en Word o EPUB. Si vienes de Scrivener, consulta la [guía para traer tu historia](docs/guia.md#si-vienes-de-scrivener).
 
@@ -98,20 +96,23 @@ Lunita 1.3.0 abre directamente los archivos `.lun` de las versiones 1.0.0, 1.1.0
 
 ## Consumo de recursos
 
-En la [prueba de rendimiento en Linux](docs/mediciones.md#lunita-studio-120) con renderizado por software, Lunita 1.2.0 usó **172 MiB de RAM** con 1 000 escenas y el **0,37 % de un núcleo en reposo**. Con el subrayado desactivado desde el arranque usó 162 MiB. Al pegar dos millones de palabras en párrafos cortos, la mediana hasta ver el texto fue de 175 ms. Guardarlo y comprobarlo llevó 442 ms desde Ctrl+V. Los resultados dependen del equipo y del controlador gráfico.
+En una [prueba en X11 con renderizado por software](docs/mediciones.md#actividad-de-gpui-en-x11), Lunita 1.3.0 usó **163 MiB de RAM** al escribir en una escena de 50 000 palabras con el corrector activo. Durante las pausas, el consumo de CPU osciló entre **0 y 0,1 % de un núcleo**. Los resultados dependen del equipo y del controlador gráfico.
 
 ## Compilar y ejecutar en Linux
 
 Se usa Rust estable con edición 2024. El mínimo declarado es 1.95 y se ha probado con 1.100.1. Hace falta una sesión gráfica X11 o Wayland, un controlador Vulkan u OpenGL compatible y las bibliotecas de desarrollo de la plataforma. En Debian o Ubuntu, una base para compilar es la siguiente.
 
 ```sh
-sudo apt install build-essential pkg-config cmake clang libfontconfig1-dev \
+sudo apt install build-essential patch python3 pkg-config cmake clang libfontconfig1-dev \
   libx11-dev libxcb1-dev libxcb-xkb-dev libwayland-dev libxkbcommon-dev \
   libxkbcommon-x11-dev libasound2-dev libvulkan-dev
-cargo run --locked --release
+python3 scripts/package_linux.py --build-only
+./target/release/lunita-studio
 ```
 
-Si falla el controlador Vulkan, usa **Abrir con OpenGL** en el menú contextual del lanzador o añade `--opengl` antes de la ruta del proyecto. Para abrir una historia directamente, ejecuta `cargo run --locked --release -- "Mi historia.lun"`. El selector de archivos utiliza el portal del escritorio. También se pueden pegar rutas completas.
+El comando anterior utiliza el mismo ajuste de GPUI que los paquetes para Linux. En X11 el temporizador de dibujo se detiene cuando la ventana está en reposo y vuelve a arrancar al recibir trabajo. Para comparar con GPUI original se puede usar `cargo run --locked --release`, que vuelve a generar el ejecutable en la misma ruta.
+
+Si falla el controlador Vulkan, usa **Abrir con OpenGL** en el menú contextual del lanzador o añade `--opengl` antes de la ruta del proyecto. Para abrir una historia directamente, ejecuta `./target/release/lunita-studio "Mi historia.lun"`. El selector de archivos utiliza el portal del escritorio. También se pueden pegar rutas completas.
 
 ### Paquetes
 
@@ -121,7 +122,7 @@ python3 scripts/package_linux.py --release --tag v1.3.0 --jobs 2 --output dist/v
 python3 scripts/verify_linux.py --tag v1.3.0 --output dist/v1.3.0 --smoke --smoke-jobs 4
 ```
 
-El primer comando crea un archivo `.tar.gz` para la arquitectura del equipo. El segundo genera Flatpak y AppImage para Linux x86-64 con sus sumas SHA-256. El tercero compara los dos ejecutables y realiza pruebas gráficas en pantallas virtuales. En Ubuntu consulta los grupos `release` y `smoke` del [script de dependencias](scripts/linux_dependencies.sh). La [guía de publicación](docs/publicacion.md) explica cómo ensayar los paquetes y cómo funciona la publicación automática al subir una etiqueta.
+El primer comando crea un archivo `.tar.gz` para la arquitectura del equipo. Una vez extraído, `./Iniciar.sh` aplica los ajustes de memoria de AppImage. El segundo genera Flatpak y AppImage para Linux x86-64 con sus sumas SHA-256. El tercero compara los dos ejecutables y realiza pruebas gráficas en pantallas virtuales. En Ubuntu consulta los grupos `release` y `smoke` del [script de dependencias](scripts/linux_dependencies.sh). La [guía de publicación](docs/publicacion.md) explica cómo ensayar los paquetes y cómo funciona la publicación automática al subir una etiqueta.
 
 ## Desarrollo
 

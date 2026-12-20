@@ -120,12 +120,9 @@ impl Replacements {
     fn rest(&self) -> Box<dyn Iterator<Item = Occurrence> + '_> {
         match self.query.as_ref() {
             Query::Literal(pattern) => Box::new(
-                pattern
-                    .ranges(self.doc.rope.chars_at(self.tail))
-                    .map(|r| Occurrence {
-                        range: self.tail + r.start..self.tail + r.end,
-                        bytes: 0..0,
-                    }),
+                self.doc
+                    .matches_from(pattern, self.tail)
+                    .map(|range| Occurrence { range, bytes: 0..0 }),
             ),
             Query::Expression { expression, .. } => {
                 let text = self.source.as_ref().unwrap();
@@ -272,7 +269,7 @@ impl Replacements {
         let mut output = Assembly::default();
         let mut last = 0;
         let mut caret = None;
-        let mut chars = self.doc.rope.chars();
+        let mut chars = self.doc.chunks().flat_map(str::chars);
         let mut bytes = 0usize;
         for hit in self
             .page
@@ -308,6 +305,7 @@ impl Replacements {
         }
         let inserted = output.len - first;
         output.keep(&self.doc, last..self.doc.len(), &mut chars);
+        drop(chars);
         let after = output.finish();
         let changed = !self.doc.same_source(&after);
         let tracked = tracked.map_or(CommentMapping::Empty, |(notes, projection)| {
@@ -372,7 +370,7 @@ impl Assembly {
     fn finish(self) -> Document {
         let rope = self.rope.finish();
         Document {
-            words: starts(rope.chars(), false),
+            words: starts(rope.chunks().flat_map(str::chars), false),
             rope,
             spans: Arc::new(self.spans),
         }

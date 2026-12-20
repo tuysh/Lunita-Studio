@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 import signal
 import sqlite3
+from statistics import median
 import subprocess as sp
 import tempfile
 import time
@@ -129,7 +130,7 @@ class Display:
         if not self.handle:
             raise RuntimeError("XOpenDisplay failed")
         self.codes = {}
-        for name in ["Control_L", "v", "z", "s", "q", "a", "x", "e", "1", "2", "3", "Next", "Prior", "Home", "End"]:
+        for name in ["Control_L", *"abcdefghijklmnopqrstuvwxyz", "space", "1", "2", "3", "Next", "Prior", "Home", "End"]:
             self.codes[name] = self.x.XKeysymToKeycode(self.handle, self.x.XStringToKeysym(name.encode()))
 
     def key(self, name, ctrl=True):
@@ -428,11 +429,21 @@ def plan(display, path, pid, count, cards, legacy):
 def idle_usage(pid, seconds):
     if seconds <= 0:
         return {}
+    # The main thread blocks between X11 events. Count voluntary context
+    # switches independently of the process-wide CPU tick resolution.
+    def main_switches():
+        status = Path(f"/proc/{pid}/status").read_text()
+        return int(next(line.split()[1] for line in status.splitlines()
+                        if line.startswith("voluntary_ctxt_switches:")))
+
+    switches = main_switches()
     before = cpu_seconds(pid)
     begin = NOW()
     time.sleep(seconds)
-    percent = 100 * (cpu_seconds(pid) - before) / (NOW() - begin)
-    return dict(idle_seconds=seconds, idle_percent_one_core=round(percent, 3))
+    elapsed = NOW() - begin
+    percent = 100 * (cpu_seconds(pid) - before) / elapsed
+    return dict(idle_seconds=seconds, idle_percent_one_core=round(percent, 3),
+                idle_main_switches_s=round((main_switches() - switches) / elapsed, 2))
 
 
 def typing(display, path, pid, legacy, paced):
@@ -454,17 +465,42 @@ def typing(display, path, pid, legacy, paced):
                 typing_cpu_seconds=round(used, 3), typing_percent_one_core=round(100 * used / elapsed, 3))
 
 
-def uninterrupted_typing(display, path, pid):
+def wake_editor(display, path, pid, legacy, idle):
+    """Exercise frame requests after inactivity and after hiding the window."""
+    box = typing_box(legacy)
+    window = str(display.win)
+    time.sleep(1)
+    result = idle_usage(pid, idle)
+    result["first_key_ms"] = round(display.timed_key(box, "x", False), 2)
+    verify(path, "xOriginal.")
+    before = display.region(box)
+    sp.run(["xdotool", "windowunmap", "--sync", window], check=True, timeout=5)
+    time.sleep(.25)
+    sp.run(["xdotool", "windowmap", "--sync", window, "windowfocus", window],
+           check=True, timeout=5)
+    display.wait(box, lambda pixels: pixels == before)
+    time.sleep(.5)
+    result["restored_key_ms"] = round(display.timed_key(box, "y", False), 2)
+    verify(path, "xyOriginal.")
+    result.update(exact=True, restored=True)
+    return result
+
+
+def uninterrupted_typing(display, path, pid, phrase="x"*60, sample_memory=False):
     """Keep every gap below the debounce time. Read the persisted text before stopping."""
+    memory = []
     before = cpu_seconds(pid)
     start = NOW()
     last = start
     longest = 0
-    for _ in range(60):
+    for i, char in enumerate(phrase, 1):
         now = NOW()
         longest = max(longest, now - last)
         last = now
-        display.key("x", False)
+        display.key("space" if char == " " else char, False)
+        if sample_memory and i % 5 == 0:
+            time.sleep(max(0, now + .1 - NOW()))
+            memory.append(proc_memory(pid))
         time.sleep(max(0, now + .2 - NOW()))
     elapsed = NOW() - start
     used = cpu_seconds(pid) - before
@@ -477,12 +513,17 @@ def uninterrupted_typing(display, path, pid):
         db.close()
     original = "0001 · " + manuscript(50_000, 100)
     committed = len(text) - len(original)
-    if not (0 < committed < 60 and text == "x"*committed + original):
+    if not (0 < committed < len(phrase) and text == phrase[:committed] + original):
         raise AssertionError("No consistent intermediate save while typing")
-    verify(path, "x"*60+original)
-    return dict(typed=60, maximum_gap_ms=round(longest*1000, 2),
-                saved_while_typing=committed, final_save_ms=round((NOW()-last)*1000, 2),
-                typing_percent_one_core=round(100*used/elapsed, 3), exact=True)
+    verify(path, phrase + original)
+    result = dict(typed=len(phrase), maximum_gap_ms=round(longest*1000, 2),
+                  saved_while_typing=committed, final_save_ms=round((NOW()-last)*1000, 2),
+                  typing_percent_one_core=round(100*used/elapsed, 3), exact=True)
+    if memory:
+        result.update(typing_seconds=round(elapsed, 3), typing_cpu_seconds=round(used, 3),
+                      typing_rss=round(median(m["rss"] for m in memory), 3),
+                      typing_pss=round(median(m["pss"] for m in memory), 3), saved=proc_memory(pid))
+    return result
 
 
 def welcome_regions(legacy):
@@ -534,7 +575,7 @@ def run(binary, case, display, idle, cycle, without_spelling=False):
         count = int(case.split("-")[1]) if planning or case.startswith("scenes-") else 1
         path = folder/"Test.lun"
         fixture(path, count, inert_mib=64 if case.endswith("-blob") else 0,
-                long=case in ("typing", "typing-5hz", "autosave"), planning=planning)
+                long=case in ("typing", "typing-5hz", "autosave", "writing"), planning=planning)
         legacy = legacy_page(binary)
         if planning or without_spelling or case in ("spelling", "editorial"):
             config = folder / "lunita-studio"
@@ -562,7 +603,8 @@ def run(binary, case, display, idle, cycle, without_spelling=False):
                 record.update(welcome(display, pid, start, idle, legacy))
             else:
                 record["first_text_ms"] = round((located-start)*1000, 2)
-                time.sleep(.7)
+                # Let initial spell checking and shader compilation finish before measuring idle.
+                time.sleep(2.7 if case == "writing" else .7)
                 record["settled"] = proc_memory(pid)
             if case.startswith("paste-"):
                 width, total = map(int, case.split("-")[-2:])
@@ -582,6 +624,13 @@ def run(binary, case, display, idle, cycle, without_spelling=False):
                 record.update(editorial_workflow(display, path))
             elif case == "spelling":
                 record.update(proofreading(display, path))
+            elif case == "wake":
+                record.update(wake_editor(display, path, pid, legacy, idle))
+            elif case == "writing":
+                record.update(idle_usage(pid, idle))
+                record["settled"] = proc_memory(pid)
+                phrase = "al caer la noche los barcos llegan al puerto y vuelven a casa "
+                record.update(uninterrupted_typing(display, path, pid, phrase, sample_memory=True))
             elif case == "autosave":
                 record.update(uninterrupted_typing(display, path, pid))
             elif case in ("typing", "typing-5hz"):

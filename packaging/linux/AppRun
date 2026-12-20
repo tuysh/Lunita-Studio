@@ -1,8 +1,17 @@
 #!/bin/sh
 set -eu
+# Bound retained glibc arenas and per-thread caches after graphics startup.
+# Respect explicit allocator settings, including an empty GLIBC_TUNABLES.
+if [ -z "${GLIBC_TUNABLES+x}${MALLOC_ARENA_MAX+x}${MALLOC_TRIM_THRESHOLD_+x}" ]; then
+    export GLIBC_TUNABLES="glibc.malloc.arena_max=2:glibc.malloc.trim_threshold=131072:glibc.malloc.tcache_count=2"
+fi
 # The runtime sets APPDIR. Running an extracted AppDir works as well.
-if [ -z "${APPDIR:-}" ]; then
+if [ "${0##*/}" = Iniciar.sh ] || [ -z "${APPDIR:-}" ]; then
     APPDIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+    # The portable archive contains the same executable with no bundled XKB.
+    if [ -x "$APPDIR/lunita-studio" ]; then
+        exec "$APPDIR/lunita-studio" "$@"
+    fi
 fi
 # Compose tables belong to the host. Older bundled XKB libraries may not
 # recognize every key defined by a newer desktop. Keep the bundled trio as

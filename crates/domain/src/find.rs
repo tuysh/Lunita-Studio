@@ -40,10 +40,18 @@ impl Pattern {
         text.enumerate()
             .take_while(move |_| len > 0)
             .filter_map(move |(index, c)| {
+                // Most characters in prose cannot start a match. Skip the
+                // Unicode expansion and origin ring for these ASCII misses.
+                if matched == 0 && c.is_ascii() && c.to_ascii_lowercase() != self.symbols[0] {
+                    return None;
+                }
                 let mut found = None;
                 for symbol in c.to_lowercase() {
                     origins[slot] = index;
-                    slot = (slot + 1) % len;
+                    slot += 1;
+                    if slot == len {
+                        slot = 0;
+                    }
                     while matched > 0 && symbol != self.symbols[matched] {
                         matched = self.fallback[matched - 1];
                     }

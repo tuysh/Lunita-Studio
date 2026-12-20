@@ -1,6 +1,6 @@
 # Lunita Studio 1.3.0 para Linux
 
-Cada historia es un archivo local `.lun`. Los proyectos de 1.0.0, 1.1.0, 1.1.1 y 1.2.0 se pueden abrir directamente. Conserva una copia independiente de tus textos importantes.
+Cada historia es un archivo local `.lun`. Los proyectos de 1.0.0, 1.1.0, 1.1.1, 1.2.0 y 1.2.1 se pueden abrir directamente. Conserva una copia independiente de tus textos importantes.
 
 ## Instalación
 
@@ -41,6 +41,10 @@ Si falta FUSE, añade `--appimage-extract-and-run`. En ambos formatos puedes añ
 ### Si venías de un DEB o RPM
 
 Cierra la aplicación antigua. Abre el nuevo formato y comprueba primero tus historias y copias. Si quieres quitar la versión anterior, desinstala el paquete `lunita-studio` con el gestor de software de tu distribución. Vuelve a anclar la entrada de Lunita y, si es necesario, elígela como aplicación predeterminada para los archivos `.lun`.
+
+### Archivo portátil
+
+Si compilaste o recibiste el archivo `.tar.gz`, extrae la carpeta completa y ejecuta `./Iniciar.sh` desde ella. Este lanzador aplica los mismos ajustes de memoria que AppImage. También puedes ejecutar `./lunita-studio` directamente con la configuración de memoria del sistema.
 
 ## Primera sesión
 
