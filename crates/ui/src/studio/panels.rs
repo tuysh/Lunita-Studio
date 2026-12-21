@@ -3,16 +3,28 @@
 use super::Studio;
 use crate::widgets::{content_bounds, content_size};
 use gpui_kit::{
-    AnyElement, App, Axis, DragMoveEvent, MouseButton, Window,
+    AnyElement, App, Axis, Div, DragMoveEvent, MouseButton, Window,
     component::{
         ActiveTheme,
         resizable::{HandleEdge, resize_handle},
+        v_flex,
     },
     div,
     prelude::*,
     rems,
 };
 use lunita_application::Preferences;
+
+// The title bar, Inspector and spelling review share one continuous surface.
+pub(super) fn inspector_surface(cx: &App) -> Div {
+    let t = cx.theme();
+    v_flex()
+        .h_full()
+        .flex_none()
+        .bg(t.sidebar.opacity(0.63))
+        .border_l_1()
+        .border_color(t.border)
+}
 
 #[derive(Default, Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Side {

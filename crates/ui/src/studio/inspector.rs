@@ -3,6 +3,7 @@ use super::{
     Studio,
     binder::{meter, status_dot},
     forms::Field,
+    panels::inspector_surface,
 };
 use crate::{editor::Comparison, theme, widgets::*};
 use gpui_kit::{
@@ -687,13 +688,8 @@ impl Studio {
                     number(count)
                 })
         };
-        v_flex()
-            .h_full()
-            .flex_none()
+        inspector_surface(cx)
             .w_full()
-            .bg(t.sidebar.opacity(0.63))
-            .border_l_1()
-            .border_color(t.border)
             .child(
                 h_flex()
                     .h_12()

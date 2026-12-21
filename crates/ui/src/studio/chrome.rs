@@ -1,7 +1,7 @@
 //! Keep editing tools close to the page and project controls above all views.
 use super::{
     Studio,
-    panels::{Panels, Side},
+    panels::{Panels, Side, inspector_surface},
     plan::Mode,
     selection::character_label,
 };
@@ -520,6 +520,7 @@ impl Studio {
             return strip.child(animated).into_any_element();
         }
         let index = panels.left && panels.drawer.is_none();
+        let inspector = panels.right && panels.drawer.is_none();
         let rail = panels.bar_width > 0.;
         let header = Header::layout(
             panels.bar_width,
@@ -631,7 +632,19 @@ impl Studio {
                         )
                     })
                     .when(index, |v| {
-                        v.child(div().h_full().w(rems(self.prefs.left_width)).bg(t.sidebar))
+                        v.child(
+                            div()
+                                .flex_none()
+                                .h_full()
+                                .w(rems(self.prefs.left_width))
+                                .bg(t.sidebar)
+                                .border_r_1()
+                                .border_color(t.border),
+                        )
+                    })
+                    .when(inspector, |v| {
+                        v.child(div().flex_1())
+                            .child(inspector_surface(cx).w(rems(self.prefs.right_width)))
                     }),
             )
             .child(

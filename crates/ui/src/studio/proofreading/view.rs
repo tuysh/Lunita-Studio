@@ -1,6 +1,6 @@
 //! The inspector dock also serves as a drawer in a small window.
 use super::{
-    super::{PreviousIssue, ReviewSpelling},
+    super::{PreviousIssue, ReviewSpelling, panels::inspector_surface},
     *,
 };
 use crate::{theme, widgets::*};
@@ -343,16 +343,12 @@ impl Studio {
                 .child(self.spelling_settings(count, cx))
                 .into_any_element()
         };
-        v_flex()
+        inspector_surface(cx)
             .id("proofreading")
             .test_support()
             .track_focus(&r.focus)
             .on_key_down(cx.listener(Self::review_key))
-            .size_full()
-            .flex_none()
-            .bg(t.sidebar.opacity(0.63))
-            .border_l_1()
-            .border_color(t.border)
+            .w_full()
             .child(header)
             .child(
                 div()
