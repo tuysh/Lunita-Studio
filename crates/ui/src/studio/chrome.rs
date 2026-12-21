@@ -380,6 +380,7 @@ impl Studio {
 
     fn view_bar(&self, width: f32, cx: &Context<Self>) -> impl IntoElement {
         let t = cx.theme();
+        let trash = self.in_trash(cx);
         let mut rail = v_flex()
             .id("view-bar")
             .role(Role::Group)
@@ -396,7 +397,7 @@ impl Studio {
             .border_r_1()
             .border_color(t.border);
         for (index, (mode, symbol, label)) in Mode::ALL.into_iter().enumerate() {
-            let active = self.plan.mode == mode;
+            let active = !trash && self.plan.mode == mode;
             let tip = match mode {
                 Mode::Write => self.tip(super::Write),
                 Mode::Cards => self.tip(super::Cards),
@@ -429,13 +430,17 @@ impl Studio {
                     .child(
                         view_button(("mode", index), symbol, color)
                             .accessibility_label(label)
-                            .tooltip(tip)
+                            .tooltip(if trash {
+                                format!("Volver al proyecto · {tip}")
+                            } else {
+                                tip
+                            })
                             .aria_selected(active)
                             .on_click(cx.listener(move |s, _, w, cx| {
-                                if s.plan.mode != mode {
-                                    s.mode(mode, w, cx);
-                                } else {
+                                if active {
                                     s.focus_content(w, cx);
+                                } else {
+                                    s.open_view(mode, w, cx);
                                 }
                             })),
                     ),

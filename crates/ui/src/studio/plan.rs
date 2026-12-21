@@ -160,6 +160,15 @@ impl Plan {
 }
 
 impl Studio {
+    // Only explicit view navigation leaves the bin. Internal mode changes
+    // (e.g. a search hit in a read-only preview) must keep the selection.
+    pub(super) fn open_view(&mut self, mode: Mode, w: &mut Window, cx: &mut Context<Self>) {
+        if self.in_trash(cx) {
+            self.select(self.project_return_target(cx), w, cx);
+        }
+        self.mode(mode, w, cx);
+    }
+
     pub(super) fn mode(&mut self, mode: Mode, w: &mut Window, cx: &mut Context<Self>) {
         if self.in_trash(cx) {
             return;

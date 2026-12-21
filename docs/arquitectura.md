@@ -44,7 +44,9 @@ El adaptador de almacenamiento obtiene una imagen SQLite cerrada, crea un ZIP te
 
 ## Página de escritura y navegación
 
-El [cálculo de paneles](../crates/ui/src/studio/panels.rs) decide primero si caben el índice, el texto y el Inspector. Vuelve a calcularlo con los 4,25 rem de la barra de vistas y solo reserva ese ancho si se mantienen los paneles elegidos. Una ventana de menos de 53 rem de ancho o 26 rem de alto, la concentración y la Papelera prescinden de la barra. Estos ajustes de espacio no modifican la preferencia guardada. La barra, el menú superior y los atajos usan los mismos modos.
+El [cálculo de paneles](../crates/ui/src/studio/panels.rs) decide primero si caben el índice, el texto y el Inspector. Vuelve a calcularlo con los 4,25 rem de la barra de vistas y solo reserva ese ancho si se mantienen los paneles elegidos. La barra se oculta en concentración y en ventanas de menos de 53 rem de ancho o 26 rem de alto. Estos ajustes de espacio no modifican la preferencia guardada.
+
+En la Papelera, la barra conserva su posición sin marcar ninguna vista como activa. Al elegir una vista desde la barra, los atajos o la paleta de comandos, Lunita usa el mismo destino que «Volver al proyecto» y abre la vista solicitada. Desde una vista previa, **Esc** sigue volviendo primero a la lista.
 
 Las [herramientas de selección](../crates/ui/src/editor/selection_bar.rs) usan los rectángulos que ya calcula el editor para las líneas visibles. Se colocan dentro del panel activo, fuera del fragmento seleccionado, con preferencia por un hueco entre párrafos. Durante un arrastre, la composición de texto del sistema o la lectura de una referencia bloqueada permanecen ocultas. Las acciones conservan el foco del editor. [Las pruebas de página](../crates/app/tests/page.rs) verifican el formato, el efecto de Esc y la navegación con y sin la barra de vistas.
 

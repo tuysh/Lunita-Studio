@@ -142,17 +142,20 @@ impl Studio {
         book.project().in_trash(book.selected())
     }
 
+    pub(super) fn project_return_target(&self, cx: &App) -> Id {
+        let p = self.book.read(cx).project();
+        self.trash
+            .back
+            .filter(|id| p.root(*id).is_some_and(|root| root != Id::TRASH))
+            .or_else(|| p.text_neighbors(Id::MANUSCRIPT, true).next())
+            .unwrap_or(Id::MANUSCRIPT)
+    }
+
     pub(super) fn trash_back(&mut self, w: &mut Window, cx: &mut Context<Self>) {
-        let b = self.book.read(cx);
-        let p = b.project();
-        let id = if b.selected() != Id::TRASH {
+        let id = if self.book.read(cx).selected() != Id::TRASH {
             Id::TRASH
         } else {
-            self.trash
-                .back
-                .filter(|id| p.root(*id).is_some_and(|root| root != Id::TRASH))
-                .or_else(|| p.text_neighbors(Id::MANUSCRIPT, true).next())
-                .unwrap_or(Id::MANUSCRIPT)
+            self.project_return_target(cx)
         };
         self.select(id, w, cx);
     }

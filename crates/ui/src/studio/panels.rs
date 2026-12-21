@@ -106,11 +106,7 @@ impl Studio {
             )
         };
         let plain = layout(width);
-        if !settings.view_bar
-            || self.focus_mode
-            || trash
-            || width < 53.
-            || size.height / w.rem_size() < 26.
+        if !settings.view_bar || self.focus_mode || width < 53. || size.height / w.rem_size() < 26.
         {
             return plain;
         }

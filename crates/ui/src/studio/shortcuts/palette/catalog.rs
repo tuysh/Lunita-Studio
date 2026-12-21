@@ -182,8 +182,9 @@ fn available(s: &Studio, entry: Entry, cx: &App) -> bool {
     match entry.id {
         "GoToDocument" | "ShowCommands" => false,
         "OtherPane" => s.split.is_some(),
-        "Write" | "Outline" | "Cards" | "OpenAtlas" | "FocusMode" | "ShowVersions"
-        | "ToggleInspector" | "ToggleContinuous" | "ToggleSplit" => !trash,
+        "FocusMode" | "ShowVersions" | "ToggleInspector" | "ToggleContinuous" | "ToggleSplit" => {
+            !trash
+        }
         "ReviewSpelling" | "PreviousIssue" | "ReplaceText" => !trash && !e.read_only(cx),
         "NewComment" => {
             s.plan.mode == Mode::Write && !trash && !e.read_only(cx) && !e.position().is_empty()

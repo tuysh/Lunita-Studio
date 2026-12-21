@@ -107,6 +107,110 @@ impl Story {
 }
 
 #[gpui_kit::test]
+fn view_bar_keeps_its_place_and_returns_to_the_previous_scene(cx: &mut TestAppContext) {
+    let story = Story::new(cx, false);
+    for (index, surface) in [
+        (0usize, "typography"),
+        (1, "planning-list"),
+        (2, "planning-list"),
+        (3, "atlas-map"),
+    ] {
+        story.act(cx, |w, cx| {
+            let bar = w.find("view-bar").bounds();
+            let tree_left = w.find(("tree-item", story.trash)).bounds().left();
+            w.click(("tree-item", story.trash), cx);
+            w.render_frame(cx);
+            assert!(w.find("trash").visible());
+            assert_eq!(w.find("view-bar").bounds(), bar);
+            assert_eq!(
+                w.find(("tree-item", story.trash)).bounds().left(),
+                tree_left
+            );
+            assert_eq!(w.find_all("settings").len(), 1);
+            for i in 0usize..4 {
+                assert_eq!(w.find(("mode", i)).selected(), Some(false));
+            }
+            w.click(("mode", index), cx);
+        });
+        story.act(cx, |w, _| {
+            assert!(w.find(surface).visible());
+            assert_eq!(w.find(("mode", index)).selected(), Some(true));
+            if index != 3 {
+                assert_eq!(w.find(("tree-item", story.scene)).selected(), Some(true));
+            }
+        });
+    }
+    story.close(cx);
+    let prefs = story.library.preferences().unwrap();
+    assert_eq!(prefs.bookmarks[0].active.get(), story.scene);
+}
+
+#[gpui_kit::test]
+fn view_shortcuts_leave_previews_without_restoring_deleted_scenes(cx: &mut TestAppContext) {
+    let story = Story::new(cx, false);
+    story.act(cx, |w, cx| {
+        w.click(("tree-item", story.scene), cx);
+        w.press("delete", cx);
+    });
+    for (i, key) in ["ctrl-1", "ctrl-2", "ctrl-3", "ctrl-4"]
+        .into_iter()
+        .enumerate()
+    {
+        story.act(cx, |w, cx| {
+            if i != 0 {
+                w.click(("tree-item", story.trash), cx);
+            }
+            w.click(("trash-item", story.scene), cx);
+        });
+        story.act(cx, |w, cx| {
+            assert!(w.find("purge-item").visible());
+            assert!(w.find("view-bar").visible());
+            w.press(key, cx);
+        });
+        story.act(cx, |w, _| {
+            assert!(w.try_find("purge-item").is_none());
+            assert_eq!(w.find(("mode", i)).selected(), Some(true));
+        });
+    }
+    story.close(cx);
+    let file = story.library.example().unwrap();
+    let prefs = story.library.preferences().unwrap();
+    let active = prefs.bookmark(&file.path).unwrap().active;
+    assert_eq!(
+        Some(active),
+        file.project
+            .text_neighbors(lunita_domain::Id::MANUSCRIPT, true)
+            .next()
+    );
+    assert!(
+        file.project
+            .nodes()
+            .any(|n| n.id.get() == story.scene && file.project.in_trash(n.id))
+    );
+}
+
+#[gpui_kit::test]
+fn command_palette_can_leave_trash_when_the_bar_does_not_fit(cx: &mut TestAppContext) {
+    let story = Story::new(cx, true);
+    story.act(cx, |w, cx| w.press("ctrl-shift-p", cx));
+    story.act(cx, |w, cx| w.input("Abrir la papelera", cx));
+    story.act(cx, |w, cx| w.press("enter", cx));
+    story.act(cx, |_, _| {});
+    story.act(cx, |w, cx| {
+        assert!(w.find("trash").visible());
+        assert!(w.try_find("view-bar").is_none());
+        w.press("ctrl-shift-p", cx);
+    });
+    story.act(cx, |w, cx| w.input("Esquema", cx));
+    story.act(cx, |w, cx| w.press("enter", cx));
+    story.act(cx, |_, _| {});
+    story.act(cx, |w, _| assert!(w.find("planning-list").visible()));
+    story.close(cx);
+    let prefs = story.library.preferences().unwrap();
+    assert_eq!(prefs.bookmarks[0].active.get(), story.scene);
+}
+
+#[gpui_kit::test]
 fn trash_root_is_a_list_and_preview_is_read_only_until_restore(cx: &mut TestAppContext) {
     let story = Story::new(cx, false);
     story.act(cx, |w, cx| {
@@ -140,17 +244,7 @@ fn trash_root_is_a_list_and_preview_is_read_only_until_restore(cx: &mut TestAppC
             "discarded titles cannot be changed"
         );
         assert!(w.find(("restore-trash", story.scene)).visible());
-        for key in [
-            "f11",
-            "f9",
-            "f5",
-            "ctrl-alt-d",
-            "f7",
-            "ctrl-2",
-            "ctrl-3",
-            "ctrl-a",
-            "ctrl-c",
-        ] {
+        for key in ["f11", "f9", "f5", "ctrl-alt-d", "f7", "ctrl-a", "ctrl-c"] {
             w.press(key, cx);
         }
         assert_eq!(

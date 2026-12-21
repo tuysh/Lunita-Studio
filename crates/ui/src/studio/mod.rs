@@ -630,11 +630,11 @@ impl Render for Studio {
             .on_action(
                 cx.listener(|s, _: &ToggleInspector, w, cx| s.toggle_panel(Side::Right, w, cx)),
             )
-            .on_action(cx.listener(|s, _: &Write, w, cx| s.mode(Mode::Write, w, cx)))
-            .on_action(cx.listener(|s, _: &Cards, w, cx| s.mode(Mode::Cards, w, cx)))
-            .on_action(cx.listener(|s, _: &Outline, w, cx| s.mode(Mode::Outline, w, cx)))
+            .on_action(cx.listener(|s, _: &Write, w, cx| s.open_view(Mode::Write, w, cx)))
+            .on_action(cx.listener(|s, _: &Cards, w, cx| s.open_view(Mode::Cards, w, cx)))
+            .on_action(cx.listener(|s, _: &Outline, w, cx| s.open_view(Mode::Outline, w, cx)))
             .on_action(cx.listener(|s, _: &Progress, w, cx| s.progress(w, cx)))
-            .on_action(cx.listener(|s, _: &OpenAtlas, w, cx| s.mode(Mode::Atlas, w, cx)))
+            .on_action(cx.listener(|s, _: &OpenAtlas, w, cx| s.open_view(Mode::Atlas, w, cx)))
             .on_action(cx.listener(|s, _: &ZoomIn, _, cx| s.adjust_size(1, cx)))
             .on_action(cx.listener(|s, _: &ZoomOut, _, cx| s.adjust_size(-1, cx)))
             .on_action(cx.listener(|s, _: &ZoomReset, _, cx| {

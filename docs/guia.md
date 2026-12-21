@@ -97,6 +97,8 @@ Selecciona *La casa azul* en el árbol **Proyecto** y pulsa **Supr**. También p
 2. Abre una escena para leerla. Puedes buscar con **Ctrl+F** o seleccionar un pasaje y copiarlo con **Ctrl+C**. **Esc** vuelve a la lista. Si pulsas **Esc** de nuevo, regresas al proyecto.
 3. Pulsa **Restaurar** para volver a escribir. Al restaurar una carpeta recuperas también su contenido. Si prefieres rescatar una sola escena, pulsa **Restaurar** en su fila. Pasa el puntero por el botón para consultar el destino. Si la ubicación original ya no existe, Lunita usa **Manuscrito**.
 
+Para salir de la Papelera sin restaurar nada, elige **Escribir**, **Fichas**, **Esquema** o **Atlas** en la barra de vistas. También puedes usar **Ctrl+1** a **Ctrl+4**. Volverás al documento anterior en la vista elegida. Si ese documento ya no está disponible, Lunita seleccionará el primer texto del manuscrito o la carpeta **Manuscrito** si está vacía.
+
 ![Vista previa de la escena La casa azul en modo de solo lectura](img/papelera-lectura.png)
 
 **Eliminar…** actúa sobre el elemento abierto. **Vaciar papelera…** afecta a todos los elementos de la papelera de esa historia. Ambas acciones piden confirmación e indican cuántos elementos, instantáneas, comentarios y vínculos del Atlas se perderán. Pulsa **Cancelar** o **Esc** para conservarlos. El borrado definitivo no se puede deshacer.
