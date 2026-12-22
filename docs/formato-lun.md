@@ -10,7 +10,7 @@ Un proyecto de Lunita Studio es un archivo SQLite. La extensión es `.lun`. Se p
 | `user_version` | `1` |
 | Tipo MIME en Linux | `application/x-lunita-studio` |
 
-El [esquema SQL](../crates/storage/src/schema.sql) y la [codificación de campos](../crates/storage/src/wire.rs) son las referencias de esta versión. La apertura verifica la firma, la codificación UTF-8 de la base y la versión antes de leer el contenido. Una versión posterior se rechaza. OpenWriting usa otra firma y se convierte por separado.
+El [esquema SQL](../crates/storage/src/schema.sql) y la [codificación de campos](../crates/storage/src/wire.rs) son las referencias de esta versión. La apertura verifica la firma, la codificación UTF-8 de la base y la versión antes de leer el contenido. Una versión posterior se rechaza.
 
 ## Contenido
 
@@ -82,7 +82,6 @@ En Inicio elige **Importar manuscrito**. Selecciona el original e indica un dest
 | DOCX de Word y LibreOffice | Texto visible, títulos jerárquicos, énfasis, subrayado, tachado, resaltado, tabuladores, saltos y texto de tablas | Las tablas pasan a párrafos. No se trasladan objetos, maquetación, numeración automática, comentarios, encabezados de página ni notas al pie. Se importa la versión con las inserciones aceptadas y los borrados descartados. |
 | TXT en UTF-8 | Un documento de texto. Normaliza saltos de línea. | Sin formato |
 | RTF | Texto, estilos básicos y caracteres Unicode | Sin tipografías ni maquetación originales. Los campos y recursos incrustados se omiten o se representan mediante un marcador. |
-| OpenWriting, `.lun` con firma `LUNA` | Estructura, texto, sinopsis, notas, etiquetas, metas e instantáneas | Versiones de base 1 y 2, con registros en formato 1. Los adjuntos permanecen en el original. Los estados se aproximan a los cuatro de Lunita. |
 | Scrivener 2 o 3, `.scrivx` | Orden, estructura, texto RTF, sinopsis, notas, metas en palabras, etiquetas y estados aproximados | Importación parcial y experimental. Sin imágenes, PDF, instantáneas, comentarios ni ajustes de compilación. Probada con datos sintéticos. |
 
 Para **DOCX** se leen `word/document.xml` y, si está disponible, `word/styles.xml` en UTF-8. Lunita reconoce títulos de nivel 1 a 9, incluidos estilos basados en esos niveles. Un título con subtítulos subordinados forma una carpeta. Los demás se convierten en escenas. Si hay una portada de texto con estilos *Título* y *Subtítulo*, el primero da nombre a la historia y el segundo queda en las notas de Manuscrito. Sin títulos se crea una escena. Los enlaces se importan como texto visible.

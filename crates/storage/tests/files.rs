@@ -172,45 +172,21 @@ fn empty_and_large_imports_are_safe_and_preserve_encoding() {
 }
 
 #[test]
-fn openwriting_import_is_read_only_and_translates_basic_marks() {
+fn foreign_database_is_rejected_without_modifying_the_original() {
     let (dir, lib) = library();
-    let source = dir.path().join("origen.lun");
-    let manifest = serde_json::json!({"formatVersion":1,"format":"openwriting.project","title":"Agua","roots":[
-        {"id":"d","rootRole":"draft","kind":"folder","children":[
-            {"id":"a","kind":"text","title":"Noche","metadata":{"notes":"Prueba"},"children":[]}]},
-        {"id":"r","rootRole":"research","kind":"folder","children":[]},
-        {"id":"t","rootRole":"trash","kind":"folder","children":[]}]});
-    let delta = serde_json::json!({"formatVersion":1,"itemId":"a","ops":[{"insert":"Río","attributes":{"italic":true}},{"insert":"\n"}]});
-    {
-        let db = Connection::open(&source).unwrap();
-        db.execute_batch(
-            "PRAGMA application_id=0x4c554e41; PRAGMA user_version=2;
-            CREATE TABLE manifest(id INTEGER PRIMARY KEY,json TEXT);
-            CREATE TABLE documents(item_id TEXT PRIMARY KEY,json TEXT);
-            CREATE TABLE snapshots(item_id TEXT,json TEXT);",
-        )
+    let source = dir.path().join("original.lun");
+    let destination = dir.path().join("destino.lun");
+    Connection::open(&source)
+        .unwrap()
+        .execute_batch("PRAGMA application_id=1234;")
         .unwrap();
-        db.execute("INSERT INTO manifest VALUES(1,?1)", [manifest.to_string()])
-            .unwrap();
-        db.execute("INSERT INTO documents VALUES('a',?1)", [delta.to_string()])
-            .unwrap();
-    }
     let before = fs::read(&source).unwrap();
-    assert!(matches!(lib.open(&source), Err(Failure::Legacy)));
-    let imported = lib
-        .import(&source, &dir.path().join("destino.lun"))
-        .unwrap();
-    assert_eq!(imported.body.text(), "Río");
-    assert!(imported.body.style_at(1).has(Mark::Italic));
-    assert_eq!(
-        imported
-            .project
-            .node(imported.active)
-            .unwrap()
-            .details
-            .notes,
-        "Prueba"
-    );
+    assert!(matches!(lib.open(&source), Err(Failure::Foreign)));
+    assert!(matches!(
+        lib.import(&source, &destination),
+        Err(Failure::Foreign)
+    ));
+    assert!(!destination.exists());
     assert_eq!(fs::read(&source).unwrap(), before);
 }
 

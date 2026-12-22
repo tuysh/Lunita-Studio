@@ -227,10 +227,7 @@ fn describe(entry: Entry) -> (&'static str, &'static str) {
         "ReturnHome" => ("house", "historias recientes cerrar proyecto"),
         "NewProject" => ("book-plus", "crear proyecto plantilla novela relato"),
         "OpenProject" => ("folder", "proyecto lun archivo"),
-        "ImportBook" => (
-            "file-input",
-            "abrir convertir word docx txt rtf scrivener openwriting",
-        ),
+        "ImportBook" => ("file-input", "abrir convertir word docx txt rtf scrivener"),
         "Save" => ("save", "escribir disco"),
         "SaveCopy" => ("save", "duplicar guardar como proyecto"),
         "ShowBackups" => (

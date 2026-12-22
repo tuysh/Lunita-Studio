@@ -394,7 +394,7 @@ LUNITA_PRIVATE_XVFB=1 xvfb-run -a -s '-screen 0 1440x900x24' \
   --runs 3 --idle 30 > mediciones.jsonl
 ```
 
-Puedes limitar los casos con `--cases paste-12-50000 paste-100-50000 paste-50000-50000`. Cada sufijo indica palabras por párrafo y palabras totales. El caso `paste-12-500000` comprueba un pegado diez veces mayor. Se usa el mismo patrón de 50 000 palabras y 264 530 caracteres que en las mediciones anteriores de OpenWriting.
+Puedes limitar los casos con `--cases paste-12-50000 paste-100-50000 paste-50000-50000`. Cada sufijo indica palabras por párrafo y palabras totales. El caso `paste-12-500000` comprueba un pegado diez veces mayor. El patrón de referencia contiene 50 000 palabras y 264 530 caracteres.
 
 - **Pegado**. XTest envía Ctrl+V y se muestrea una zona vacía del editor hasta que aparecen píxeles de texto. Luego se guarda, se lee el cuerpo en SQLite y se compara con el texto completo más el contenido previo. Se deshace, se guarda de nuevo y se verifica el original.
 - **Escritura**. Se insertan 36 letras en una escena de 50 000 palabras y se comprueba su persistencia. Se informa el tiempo desde la tecla hasta el primer cambio en el renglón. El caso `typing` espera otros 18 ms tras cada cambio. El caso `typing-5hz` inicia una pulsación cada 200 ms. La CPU al teclear abarca los 36 intervalos e incluye el dibujado en software del proceso, hasta justo antes de guardar.

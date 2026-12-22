@@ -62,7 +62,7 @@ Si compilaste o recibiste el archivo `.tar.gz`, extrae la carpeta completa y eje
 - **Preferencias** reúne el tema oscuro, la escala y la reducción de movimiento. Pulsa **F1** para consultar o cambiar atajos.
 - El logotipo de la luna o **Ctrl+Mayús+W** te devuelven a Inicio. Usa la **X de la ventana** o **Ctrl+Q** para salir. Lunita espera a guardar los cambios pendientes. Si el guardado falla, reinténtalo o elige **Guardar una copia** en otra ubicación.
 
-**Importar manuscrito** crea un proyecto nuevo a partir de DOCX, texto UTF-8, RTF, OpenWriting o Scrivener. Para Word se convierten el texto, los títulos y los estilos básicos. Los comentarios y el diseño de página se quedan en el original. Para Scrivener, elige el archivo `.scrivx` de la carpeta completa y guarda el `.lun` fuera de ella. Esta conversión es parcial y experimental. Revisa el resultado y conserva los originales con sus adjuntos.
+**Importar manuscrito** crea un proyecto nuevo a partir de DOCX, texto UTF-8, RTF o Scrivener. Para Word se convierten el texto, los títulos y los estilos básicos. Los comentarios y el diseño de página se quedan en el original. Para Scrivener, elige el archivo `.scrivx` de la carpeta completa y guarda el `.lun` fuera de ella. Esta conversión es parcial y experimental. Revisa el resultado y conserva los originales con sus adjuntos.
 
 **Compilar manuscrito** (**Ctrl+Mayús+E**) permite preparar un DOCX para Word o LibreOffice, un EPUB 3 con índice, HTML, Markdown o texto. Puedes indicar tu nombre o seudónimo y ocultar los títulos de trabajo. Revisa el índice antes de guardar. Las notas, comentarios, elementos de Investigación y documentos en la Papelera se quedan en el proyecto.
 

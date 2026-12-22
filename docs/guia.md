@@ -267,4 +267,4 @@ Desde Inicio, elige **Nueva historia** o pulsa **Ctrl+N**. Escribe el título y 
 
 Elige una carpeta de tu equipo en **Guardar en**. Debajo aparece el nombre del archivo con la extensión `.lun`. Pulsa **Crear historia** para entrar en el editor.
 
-Si ya tienes un proyecto de Scrivener o de OpenWriting, revisa la [guía de importación](formato-lun.md#importar-una-historia) antes de convertirlo.
+Si ya tienes un proyecto de Scrivener, revisa la [guía de importación](formato-lun.md#importar-una-historia) antes de convertirlo.

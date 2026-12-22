@@ -26,10 +26,6 @@ pub enum Failure {
     Future,
     #[error("Este archivo no es un proyecto de Lunita Studio.")]
     Foreign,
-    #[error(
-        "Este proyecto pertenece a OpenWriting. Impórtalo en un archivo nuevo para conservar el original."
-    )]
-    Legacy,
     #[error("El proyecto está dañado o incompleto.")]
     Corrupt,
     #[error("El almacenamiento dejó de responder. Conserva esta ventana abierta.")]

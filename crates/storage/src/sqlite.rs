@@ -15,7 +15,6 @@ use std::{
 };
 use tempfile::NamedTempFile;
 
-pub(crate) const LEGACY: i32 = 0x4c554e41;
 const ID: i32 = 0x4c554e53;
 const VERSION: i32 = 1;
 
@@ -83,16 +82,14 @@ fn configure(db: &Connection) -> Result<()> {
         .map_err(disk)
 }
 
-pub(crate) fn signature(db: &Connection) -> Result<i32> {
+fn signature(db: &Connection) -> Result<i32> {
     db.pragma_query_value(None, "application_id", |r| r.get(0))
         .map_err(|_| Failure::Foreign)
 }
 
 fn verify(db: &Connection) -> Result<()> {
-    match signature(db)? {
-        ID => (),
-        LEGACY => return Err(Failure::Legacy),
-        _ => return Err(Failure::Foreign),
+    if signature(db)? != ID {
+        return Err(Failure::Foreign);
     }
     let encoding: String = db
         .pragma_query_value(None, "encoding", |r| r.get(0))

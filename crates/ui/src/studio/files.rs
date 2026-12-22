@@ -50,7 +50,7 @@ impl Operation {
             ),
             Self::Import => (
                 "Importar manuscrito",
-                "Elige DOCX, TXT, RTF, OpenWriting o el .scrivx de Scrivener 2 o 3. Se importan texto y formato básico en una historia nueva. Los adjuntos quedan en el original.",
+                "Elige DOCX, TXT, RTF o el .scrivx de Scrivener 2 o 3. Se importan texto y formato básico en una historia nueva. Los adjuntos quedan en el original.",
                 "Importar",
             ),
             Self::Compile => (
@@ -280,7 +280,7 @@ fn path_dialog(
             .default_value(clean)
     });
     let source = (operation == Operation::Import)
-        .then(|| cx.new(|cx| InputState::new(w, cx).placeholder("DOCX, TXT, RTF, .lun o .scrivx")));
+        .then(|| cx.new(|cx| InputState::new(w, cx).placeholder("DOCX, TXT, RTF o .scrivx")));
     let focus = source.clone().unwrap_or_else(|| target.clone());
     let error = cx.new(|_| None::<String>);
     let submit = Rc::new(submit);
