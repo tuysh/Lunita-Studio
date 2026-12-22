@@ -47,8 +47,8 @@ El archivo `.flatpak` se distribuye directamente desde GitHub. Flathub proporcio
 El [script de dependencias](../scripts/linux_dependencies.sh) contiene los grupos `release` y `smoke` para Ubuntu. El empaquetado usa `curl`, `flatpak`, `ostree`, `appstream`, `librsvg2-bin`, `librsvg2-common`, `desktop-file-utils` y `shared-mime-info`. Con las dependencias y Rust instalados, ejecuta desde la raíz del proyecto lo siguiente.
 
 ```sh
-python3 scripts/package_linux.py --release --tag v1.6.0 --jobs 2 --output dist/v1.6.0
-python3 scripts/verify_linux.py --tag v1.6.0 --output dist/v1.6.0 --smoke --smoke-jobs 4
+python3 scripts/package_linux.py --release --tag v1.6.1 --jobs 2 --output dist/v1.6.1
+python3 scripts/verify_linux.py --tag v1.6.1 --output dist/v1.6.1 --smoke --smoke-jobs 4
 ```
 
 Sin `--jobs` y `--smoke-jobs` los scripts trabajan en serie. Las pruebas usan pantallas Xvfb privadas, directorios temporales y portapapeles independientes. Estos dos comandos permiten comprobar los archivos sin instalar el paquete ni el SDK de Flatpak.
@@ -59,13 +59,13 @@ Para repetir también la prueba de intercambio en una cuenta de pruebas, [instal
 
 ```sh
 LUNITA_PRIVATE_XVFB=1 xvfb-run -a -s '-screen 0 1440x900x24' \
-  dbus-run-session -- python3 scripts/smoke_flatpak.py --tag v1.6.0 dist/v1.6.0/*.AppImage
+  dbus-run-session -- python3 scripts/smoke_flatpak.py --tag v1.6.1 dist/v1.6.1/*.AppImage
 ```
 
 Para probar el pegado de Unicode en Wayland, instala también Cage, `wtype` y `wl-clipboard`. La [prueba local](../scripts/smoke_wayland.py) abre un compositor privado y compara el texto guardado antes y después de deshacer.
 
 ```sh
-python3 scripts/smoke_wayland.py dist/v1.6.0/*.AppImage
+python3 scripts/smoke_wayland.py dist/v1.6.1/*.AppImage
 python3 scripts/smoke_wayland.py --flatpak
 ```
 
@@ -83,7 +83,7 @@ for tag in v1.0.0 v1.1.0 v1.1.1 v1.2.0; do
   (cd "$dir" && sha256sum --check --ignore-missing SHA256SUMS && chmod +x ./*.AppImage)
 done
 LUNITA_PRIVATE_XVFB=1 xvfb-run -a -s '-screen 0 1440x900x24' \
-  python3 scripts/smoke_upgrade.py dist/v1.6.0/*.AppImage \
+  python3 scripts/smoke_upgrade.py dist/v1.6.1/*.AppImage \
   dist/github-v1.0.0/*.AppImage dist/github-v1.1.0/*.AppImage \
   dist/github-v1.1.1/*.AppImage dist/github-v1.2.0/*.AppImage
 ```
@@ -92,11 +92,11 @@ LUNITA_PRIVATE_XVFB=1 xvfb-run -a -s '-screen 0 1440x900x24' \
 
 1. Actualiza `version` de `[workspace.package]` en [Cargo.toml](../Cargo.toml). Regenera [Cargo.lock](../Cargo.lock) con `cargo metadata --format-version 1 --filter-platform x86_64-unknown-linux-gnu > /dev/null`. Revisa que los seis paquetes de Lunita compartan la nueva versión.
 2. Revisa las [notas](../packaging/linux/RELEASE.md), los ejemplos de instalación y los enlaces a la versión estable. Sube el commit a `main` y comprueba el resultado del ensayo.
-3. En el commit que quieres distribuir crea y envía una etiqueta anotada. Para la versión 1.6.0 los comandos son los siguientes.
+3. En el commit que quieres distribuir crea y envía una etiqueta anotada. Para la versión 1.6.1 los comandos son los siguientes.
 
 ```sh
-git tag -a v1.6.0 -m "Lunita Studio 1.6.0"
-git push origin refs/tags/v1.6.0
+git tag -a v1.6.1 -m "Lunita Studio 1.6.1"
+git push origin refs/tags/v1.6.1
 ```
 
 El formato admitido es `vMAYOR.MENOR.PARCHE`. La etiqueta tiene que coincidir con la versión exacta en Cargo. Para corregir una versión ya publicada se crea una versión nueva.

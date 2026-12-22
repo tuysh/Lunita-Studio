@@ -2,9 +2,9 @@
 
 Un editor de escritorio en español para planear, escribir y revisar historias en Linux. Cada proyecto es un archivo local `.lun`. Puedes trabajar sin conexión.
 
-[Descargas para Linux](https://github.com/tuysh/Lunita-Studio/releases/latest) · [Instalar la versión estable](https://github.com/tuysh/Lunita-Studio/blob/v1.6.0/packaging/linux/LEEME.md) · [Rendimiento](docs/mediciones.md)
+[Descargas para Linux](https://github.com/tuysh/Lunita-Studio/releases/latest) · [Instalar la versión estable](https://github.com/tuysh/Lunita-Studio/blob/v1.6.1/packaging/linux/LEEME.md) · [Rendimiento](docs/mediciones.md)
 
-**[Lunita Studio 1.6.0](https://github.com/tuysh/Lunita-Studio/releases/tag/v1.6.0)** reúne los [ajustes](docs/guia.md#personaliza-lunita) en una ventana propia. Abre el engranaje o pulsa **Ctrl + coma** para probar la letra, cambiar el tema o ajustar la ortografía. En el índice, una pluma identifica el manuscrito y los iconos distinguen las carpetas de los escritos.
+**[Lunita Studio 1.6.1](https://github.com/tuysh/Lunita-Studio/releases/tag/v1.6.1)** corrige un fallo que ocultaba líneas al seguir desplazándote hacia arriba después de llegar al inicio del documento. El texto permanece visible incluso con gestos rápidos del panel táctil o giros de la rueda del ratón.
 
 Lunita está disponible en **Flatpak y AppImage**. Las dos ediciones comparten las preferencias, los proyectos recientes y las copias de seguridad. Consulta la [guía de instalación y permisos](packaging/linux/LEEME.md) si vienes de DEB o RPM o si guardas tus historias fuera de Documentos.
 
@@ -88,7 +88,7 @@ Pulsa **F3** para revisar una escena o el manuscrito entero. El panel muestra ca
 
 ## Archivos y compatibilidad
 
-Lunita 1.6.0 abre directamente los archivos `.lun` de las versiones 1.0.0, 1.1.0, 1.1.1, 1.2.0, 1.2.1, 1.3.0, 1.3.1, 1.3.2, 1.4.0 y 1.5.0. Conserva una copia independiente de tus manuscritos. El guardado automático se activa al hacer una pausa de medio segundo, al cambiar de ventana o cada diez segundos si sigues escribiendo. **Guardar una copia** permite elegir otro archivo sin interrumpir la edición del original.
+Lunita 1.6.1 abre directamente los archivos `.lun` de las versiones 1.0.0, 1.1.0, 1.1.1, 1.2.0, 1.2.1, 1.3.0, 1.3.1, 1.3.2, 1.4.0, 1.5.0 y 1.6.0. Conserva una copia independiente de tus manuscritos. El guardado automático se activa al hacer una pausa de medio segundo, al cambiar de ventana o cada diez segundos si sigues escribiendo. **Guardar una copia** permite elegir otro archivo sin interrumpir la edición del original.
 
 **[Copias de seguridad](docs/guia.md#recupera-una-historia-completa)** se abre con Ctrl+Alt+B desde Inicio o desde el editor. Lunita conserva las diez últimas copias automáticas de cada historia en este equipo. Puedes crear y conservar copias manuales, buscar por título o ruta y recuperar la historia en un archivo nuevo.
 
@@ -120,8 +120,8 @@ Si falla el controlador Vulkan, usa **Abrir con OpenGL** en el menú contextual 
 
 ```sh
 python3 scripts/package_linux.py
-python3 scripts/package_linux.py --release --tag v1.6.0 --jobs 2 --output dist/v1.6.0
-python3 scripts/verify_linux.py --tag v1.6.0 --output dist/v1.6.0 --smoke --smoke-jobs 4
+python3 scripts/package_linux.py --release --tag v1.6.1 --jobs 2 --output dist/v1.6.1
+python3 scripts/verify_linux.py --tag v1.6.1 --output dist/v1.6.1 --smoke --smoke-jobs 4
 ```
 
 El primer comando crea un archivo `.tar.gz` para la arquitectura del equipo. Una vez extraído, `./Iniciar.sh` aplica los ajustes de memoria de AppImage. El segundo genera Flatpak y AppImage para Linux x86-64 con sus sumas SHA-256. El tercero compara los dos ejecutables y realiza pruebas gráficas en pantallas virtuales. En Ubuntu consulta los grupos `release` y `smoke` del [script de dependencias](scripts/linux_dependencies.sh). La [guía de publicación](docs/publicacion.md) explica cómo ensayar los paquetes y cómo funciona la publicación automática al subir una etiqueta.

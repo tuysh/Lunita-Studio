@@ -482,8 +482,8 @@ impl Frame {
         first.y = top;
         blocks.push_back(first);
         let margin = m.line.min(bounds.size.height * 0.12);
-        for pass in 0..2 {
-            // Fill below the anchor. Stop at the first off-screen neighbor.
+        // Fill below the anchor. Stop at the first off-screen neighbor.
+        let fill_below = |blocks: &mut VecDeque<Fragment>| {
             while let Some(last) = blocks.back() {
                 let Some(next) = last.next else {
                     break;
@@ -495,6 +495,9 @@ impl Frame {
                 below.y = last.end();
                 blocks.push_back(below);
             }
+        };
+        for pass in 0..2 {
+            fill_below(&mut blocks);
             let last = blocks.back().unwrap();
             let limit = bounds.bottom()
                 - if page.prefs.typewriter {
@@ -521,6 +524,9 @@ impl Frame {
                 for b in &mut blocks {
                     b.y -= dy;
                 }
+                // Clamping the start can bring more paragraphs into view at
+                // the bottom. Measure them before painting this same frame.
+                fill_below(&mut blocks);
             }
             if pass != 0 || !scroll.reveal {
                 break;

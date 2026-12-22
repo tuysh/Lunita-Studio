@@ -1,11 +1,66 @@
 use super::*;
 use gpui_kit::{
-    TestAppContext,
+    ScrollDelta, TestAppContext,
     base::Root,
     size,
     test::{TestInput, TestWindowExt},
 };
 use lunita_domain::{Kind, Project};
+
+#[gpui_kit::test]
+fn scrolling_past_the_top_keeps_the_whole_viewport_filled(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let mut view = None;
+    let text = "Vuelven los barcos al puerto.\n".repeat(80);
+    let window = cx.open_window(size(px(950.), px(720.)), |w, cx: &mut Context<Root>| {
+        let mut p = Project::new("La costa").unwrap();
+        let id = p.add(Id::MANUSCRIPT, Kind::Text, "El puerto").unwrap();
+        let book = cx.new(|_| Workspace::new(p, id, Document::from(text.as_str())));
+        let editor = cx.new(|cx| {
+            Editor::new(
+                book,
+                lunita_proofreading::Spanish::shared(),
+                Preferences::default(),
+                cx,
+            )
+        });
+        view = Some(editor.clone());
+        Root::new(editor, w, cx)
+    });
+    let editor = view.unwrap();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.render_frame(cx);
+        let visible = |cx: &App| editor.read(cx).frame.as_ref().unwrap().visible_range();
+        let top = visible(cx);
+        assert!(top.start == 0 && top.end > 100);
+        let mut scroll = |delta, cx: &mut App| {
+            editor.update(cx, |e, cx| {
+                e.scroll(
+                    &ScrollEvent {
+                        delta,
+                        ..Default::default()
+                    },
+                    w,
+                    cx,
+                );
+            });
+            // A second paint would hide a gap left by the scroll event.
+            w.render_frame(cx);
+            visible(cx)
+        };
+        let pixels = |y| ScrollDelta::Pixels(point(px(0.), px(y)));
+        let wheel = ScrollDelta::Lines(point(0., 3.));
+        for delta in [wheel, pixels(0.5), pixels(320.), pixels(1500.), wheel] {
+            assert_eq!(scroll(delta, cx), top, "{delta:?}");
+        }
+        assert!(scroll(pixels(-380.), cx).start > 0);
+        assert_eq!(scroll(pixels(1500.), cx), top);
+        let bottom = scroll(pixels(-5000.), cx);
+        assert_eq!(bottom.end, text.chars().count());
+        assert_eq!(scroll(pixels(-320.), cx), bottom);
+    })
+    .unwrap();
+}
 
 #[gpui_kit::test]
 fn keyboard_clipboard_and_marked_ranges(cx: &mut TestAppContext) {
