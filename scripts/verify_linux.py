@@ -37,6 +37,49 @@ def smoke(executable, case, tmp, server):
     print(f"{executable.name}: {case} OK", flush=True)
 
 
+def unpack_flatpak(tmp, bundle, checkout, version):
+    repo = tmp / "repo"
+    sp.run(["ostree", f"--repo={repo}", "init", "--mode=bare-user-only"], check=True)
+    sp.run(["flatpak", "build-import-bundle", repo, bundle], check=True)
+    ref = f"app/{APP_ID}/x86_64/stable"
+    sp.run(["ostree", f"--repo={repo}", "checkout", "--user-mode", ref, checkout], check=True)
+    packaged = configparser.ConfigParser()
+    packaged.read(checkout / "metadata")
+    declared = configparser.ConfigParser()
+    declared.read(ROOT / "packaging/linux/flatpak.ini")
+    require(packaged == declared, "Unexpected runtime, command or Flatpak permissions")
+    require(packaged["Application"]["name"] == APP_ID and
+            packaged["Application"]["command"] == NAME, "Wrong Flatpak application ID or command")
+    flat = checkout / "files"
+    export = checkout / "export/share"
+    for relative in (f"applications/{APP_ID}.desktop", f"mime/packages/{APP_ID}.xml",
+                     f"icons/hicolor/scalable/apps/{APP_ID}.svg"):
+        require((export / relative).is_file(), f"Missing desktop export: {relative}")
+    meta = flat / f"share/metainfo/{APP_ID}.metainfo.xml"
+    component = ET.parse(meta).getroot()
+    require(component.findtext("id") == APP_ID and
+            component.findtext("launchable") == APP_ID + ".desktop" and
+            component.find("releases/release").get("version") == version,
+            "Flatpak installer metadata mismatch")
+
+
+def unpack_appimage(tmp, image, app, wanted):
+    require(output(image, "--appimage-extract-and-run", "--version", cwd=tmp) == wanted,
+            "AppImage runtime failed")
+    sp.run([image, "--appimage-extract"], cwd=tmp, check=True, stdout=sp.DEVNULL)
+    require(output(app / "AppRun", "--version", cwd=tmp) == wanted, "Broken AppRun")
+    # A runner with native XKB would otherwise pass even if a fallback
+    # library were accidentally omitted from the AppImage.
+    for soname in ("libxkbcommon.so.0", "libxkbcommon-x11.so.0", "libxcb-xkb.so.1"):
+        library = app / "usr/lib" / soname
+        require(library.is_file() and library.stat().st_size > 0, f"Missing {soname}")
+    env = dict(os.environ, LD_LIBRARY_PATH=str(app / "usr/lib"))
+    fallback = sp.check_output([app / "AppRun", "--version"], env=env, cwd=tmp, text=True)
+    require(fallback.strip() == wanted, "Bundled XKB failed to load")
+    require((app / ".DirIcon").is_file(), "Missing AppImage icon")
+    sp.run(["desktop-file-validate", app / f"{APP_ID}.desktop"], check=True)
+
+
 def verify(directory, tag, graphical, reference=None, jobs=1):
     require(re.fullmatch(r"v\d+\.\d+\.\d+", tag), f"Expected a release tag, got {tag!r}")
     version = tag[1:]
@@ -49,43 +92,11 @@ def verify(directory, tag, graphical, reference=None, jobs=1):
     with tempfile.TemporaryDirectory(prefix="lunita-verify-") as tmp:
         tmp = Path(tmp)
         checkout, app = tmp / "flatpak", tmp / "squashfs-root"
-        repo = tmp / "repo"
-        sp.run(["ostree", f"--repo={repo}", "init", "--mode=archive-z2"], check=True)
-        sp.run(["flatpak", "build-import-bundle", repo, bundle], check=True)
-        ref = f"app/{APP_ID}/x86_64/stable"
-        sp.run(["ostree", f"--repo={repo}", "checkout", "--user-mode", ref, checkout], check=True)
-        packaged = configparser.ConfigParser()
-        packaged.read(checkout / "metadata")
-        declared = configparser.ConfigParser()
-        declared.read(ROOT / "packaging/linux/flatpak.ini")
-        require(packaged == declared, "Unexpected runtime, command or Flatpak permissions")
-        require(packaged["Application"]["name"] == APP_ID and
-                packaged["Application"]["command"] == NAME, "Wrong Flatpak application ID or command")
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            flatpak = pool.submit(unpack_flatpak, tmp, bundle, checkout, version)
+            unpack_appimage(tmp, image, app, wanted)
+            flatpak.result()
         flat = checkout / "files"
-        export = checkout / "export/share"
-        for relative in (f"applications/{APP_ID}.desktop", f"mime/packages/{APP_ID}.xml",
-                         f"icons/hicolor/scalable/apps/{APP_ID}.svg"):
-            require((export / relative).is_file(), f"Missing desktop export: {relative}")
-        meta = flat / f"share/metainfo/{APP_ID}.metainfo.xml"
-        component = ET.parse(meta).getroot()
-        require(component.findtext("id") == APP_ID and
-                component.findtext("launchable") == APP_ID + ".desktop" and
-                component.find("releases/release").get("version") == version,
-                "Flatpak installer metadata mismatch")
-        require(output(image, "--appimage-extract-and-run", "--version", cwd=tmp) == wanted,
-                "AppImage runtime failed")
-        sp.run([image, "--appimage-extract"], cwd=tmp, check=True, stdout=sp.DEVNULL)
-        require(output(app / "AppRun", "--version", cwd=tmp) == wanted, "Broken AppRun")
-        # A runner with native XKB would otherwise pass even if a fallback
-        # library were accidentally omitted from the AppImage.
-        for soname in ("libxkbcommon.so.0", "libxkbcommon-x11.so.0", "libxcb-xkb.so.1"):
-            library = app / "usr/lib" / soname
-            require(library.is_file() and library.stat().st_size > 0, f"Missing {soname}")
-        env = dict(os.environ, LD_LIBRARY_PATH=str(app / "usr/lib"))
-        fallback = sp.check_output([app / "AppRun", "--version"], env=env, cwd=tmp, text=True)
-        require(fallback.strip() == wanted, "Bundled XKB failed to load")
-        require((app / ".DirIcon").is_file(), "Missing AppImage icon")
-        sp.run(["desktop-file-validate", app / f"{APP_ID}.desktop"], check=True)
         if reference is None:
             reference = checksum(Path(os.getenv("CARGO_TARGET_DIR", ROOT / "target")) / "release" / NAME)
         require(re.fullmatch(r"[0-9a-f]{64}", reference), "Invalid executable SHA-256")
@@ -115,8 +126,8 @@ def verify(directory, tag, graphical, reference=None, jobs=1):
             payload = flat / "bin" / NAME
             # Start longer cases first. Keep X11, clipboard and runtime sockets private.
             cases = [(payload, "home"), (payload, "editorial"), (payload, "x11-transfer"),
-                     (image, "typing"), (image, "spelling"), (payload, "paste-12-50000"),
-                     (image, "wake")]
+                     (image, "typing"), (image, "wake"), (image, "spelling"),
+                     (payload, "paste-12-50000")]
             with ThreadPoolExecutor(max_workers=jobs) as pool:
                 futures = []
                 for i, (exe, case) in enumerate(cases):

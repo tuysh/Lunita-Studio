@@ -48,7 +48,7 @@ El [cálculo de paneles](../crates/ui/src/studio/panels.rs) decide primero si ca
 
 En la Papelera, la barra conserva su posición sin marcar ninguna vista como activa. Al elegir una vista desde la barra, los atajos o la paleta de comandos, Lunita usa el mismo destino que «Volver al proyecto» y abre la vista solicitada. Desde una vista previa, **Esc** sigue volviendo primero a la lista.
 
-Las [herramientas de selección](../crates/ui/src/editor/selection_bar.rs) usan los rectángulos que ya calcula el editor para las líneas visibles. Se colocan dentro del panel activo, fuera del fragmento seleccionado, con preferencia por un hueco entre párrafos. Durante un arrastre, la composición de texto del sistema o la lectura de una referencia bloqueada permanecen ocultas. Las acciones conservan el foco del editor. [Las pruebas de página](../crates/app/tests/page.rs) verifican el formato, el efecto de Esc y la navegación con y sin la barra de vistas.
+Las [herramientas de selección](../crates/ui/src/editor/selection_bar.rs) usan los rectángulos que ya calcula el editor para las líneas visibles. Se colocan dentro del panel activo, fuera del fragmento seleccionado, con preferencia por un hueco entre párrafos. Durante un arrastre, la composición de texto del sistema o la lectura de una referencia bloqueada permanecen ocultas. Las acciones conservan el foco del editor. [Las pruebas de página](../crates/app/tests/suite/page.rs) verifican el formato, el efecto de Esc y la navegación con y sin la barra de vistas.
 
 La [bienvenida](../crates/ui/src/home.rs) elige la resolución de la ilustración según el tamaño real que ocupará en pantalla. Al abrir una historia se libera la imagen. La lista de recientes se dibuja sin decodificarla. Los fundidos de entrada duran 230 ms en Inicio y 145 ms al cambiar de vista. Se omiten cuando el usuario activa **Reducir movimiento**.
 
@@ -122,4 +122,6 @@ cargo clippy --workspace --all-targets --features driver --locked -- -D warnings
 cargo test --workspace --locked
 ```
 
-Las [pruebas de escritorio](../crates/app/tests/desktop.rs) ejecutan el adaptador GPUI y el repositorio real con archivos temporales. Los ensayos del [núcleo](../crates/domain/examples/latency.rs) y de [la ventana bajo X11](../scripts/measure_linux.py) separan el coste de edición del de presentación.
+En `app`, `domain` y `storage` se compila un ejecutable de integración por paquete. Para añadir un módulo a la batería, decláralo en `tests/suite/main.rs`. Cargo también descubre los archivos independientes que se añadan directamente a `tests/`. Para ejecutar solo las pruebas de página usa `cargo test --locked -p lunita-studio --test suite page::`.
+
+Las [pruebas de escritorio](../crates/app/tests/suite/desktop.rs) ejecutan el adaptador GPUI y el repositorio real con archivos temporales. Los ensayos del [núcleo](../crates/domain/examples/latency.rs) y de [la ventana bajo X11](../scripts/measure_linux.py) separan el coste de edición del de presentación.

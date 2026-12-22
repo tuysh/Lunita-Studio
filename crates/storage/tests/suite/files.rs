@@ -105,7 +105,8 @@ fn reject_foreign_and_future_files_without_touching_them() {
     let wrong_encoding = dir.path().join("utf16.lun");
     let db = Connection::open(&wrong_encoding).unwrap();
     db.execute_batch("PRAGMA encoding='UTF-16le';").unwrap();
-    db.execute_batch(include_str!("../src/schema.sql")).unwrap();
+    db.execute_batch(include_str!("../../src/schema.sql"))
+        .unwrap();
     drop(db);
     let before = fs::read(&wrong_encoding).unwrap();
     assert!(matches!(lib.open(&wrong_encoding), Err(Failure::Corrupt)));

@@ -17,11 +17,45 @@ case ${1:-} in
           xvfb xauth xdotool xclip libxtst6 python3-xlib)
     ;;
 esac
-# GitHub discards its hosted VM after this job. Skip the daemon restart scan
-# there while keeping apt's normal behaviour on developer and self-hosted hosts.
-install_env=()
-if [[ ${RUNNER_ENVIRONMENT:-} == github-hosted ]]; then
-  install_env+=(NEEDRESTART_SUSPEND=1)
+# Keep normal apt behaviour for developers. Hosted runners already provide
+# a compiler and some of the desktop libraries. Only install missing packages.
+if [[ ${RUNNER_ENVIRONMENT:-} != github-hosted ]]; then
+  sudo apt-get update
+  sudo apt-get install -y --no-install-recommends "${deps[@]}"
+  exit 0
 fi
-sudo apt-get update
-sudo "${install_env[@]}" apt-get install -y --no-install-recommends "${deps[@]}"
+
+declare -A installed=()
+while read -r package status; do
+  if [[ "$status" == installed ]]; then
+    installed[$package]=1
+  fi
+done < <(dpkg-query -W -f='${Package} ${db:Status-Status}\n')
+missing=()
+for package in "${deps[@]}"; do
+  if [[ -z ${installed[$package]:-} ]]; then
+    missing+=("$package")
+  fi
+done
+if (( ${#missing[@]} )); then
+  sudo apt-get update -o Acquire::Languages=none \
+    -o Acquire::IndexTargets::deb::DEP-11::DefaultEnabled=false \
+    -o Acquire::IndexTargets::deb::CNF::DefaultEnabled=false
+  sudo NEEDRESTART_SUSPEND=1 DEBIAN_FRONTEND=noninteractive \
+    apt-get install -y --no-install-recommends "${missing[@]}"
+fi
+
+# yeslogic-fontconfig-sys 6.0.2 tracks the entire system library directory.
+# On the stock Ubuntu builder, use Cargo's links override only when pkg-config
+# confirms the exact same dynamic link flags. Leave other configurations alone.
+if [[ ${1:-} != smoke && ! -e .cargo/config.toml && ! -e .cargo/config &&
+      -z ${RUST_FONTCONFIG_DLOPEN:-} && $(uname -m) == x86_64 ]] &&
+   grep -A1 -Fx 'name = "yeslogic-fontconfig-sys"' Cargo.lock | grep -Fxq 'version = "6.0.2"'; then
+  read -ra flags <<< "$(pkg-config --libs fontconfig)"
+  if [[ "${flags[*]}" == '-lfontconfig -lfreetype' ]]; then
+    mkdir -p .cargo
+    printf '%s\n' '[target.x86_64-unknown-linux-gnu.fontconfig]' \
+      'rustc-link-lib = ["fontconfig", "freetype"]' > .cargo/config.toml
+    echo 'Using verified system Fontconfig linkage'
+  fi
+fi

@@ -1,0 +1,12 @@
+mod atlas;
+mod backups;
+mod comments;
+mod desktop;
+mod finder;
+mod page;
+mod palette;
+mod progress;
+mod proofreading;
+mod publication;
+mod support;
+mod trash;

@@ -102,17 +102,32 @@ def internal_copy(ui, path, verify):
 
 def external_text(ui, path, verify):
     """xclip may return a type different from the requested UTF8_STRING."""
+    with closing(display.Display()) as screen:
+        clipboard = screen.intern_atom("CLIPBOARD")
+        check_formats(screen, clipboard, ui, path, verify)
+
+
+def check_formats(screen, clipboard, ui, path, verify):
     for mime, text, encoding in [
         ("text/plain", "La niña miró la luna. 🌙 ", "utf-8"),
         ("text/plain;charset=utf-8", "Llovió. ", "utf-8"),
         ("STRING", "Volvió al café. ", "latin-1"),
     ]:
+        previous = screen.get_selection_owner(clipboard)
         source = sp.Popen(["xclip", "-quiet", "-selection", "clipboard", "-target", mime],
                           stdin=sp.PIPE, stderr=sp.DEVNULL)
         try:
             source.stdin.write(text.encode(encoding))
             source.stdin.close()
-            time.sleep(.15)
+            # The old owner can still answer immediately after starting xclip.
+            deadline = time.monotonic() + 5
+            while True:
+                owner = screen.get_selection_owner(clipboard)
+                if source.poll() is not None or time.monotonic() >= deadline:
+                    raise RuntimeError(f"xclip did not acquire the clipboard for {mime}")
+                if owner and owner != previous:
+                    break
+                time.sleep(.01)
             ui.key("Home")
             ui.key("v")
             ui.key("s")

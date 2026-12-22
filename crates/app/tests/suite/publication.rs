@@ -1,12 +1,11 @@
 //! Compile directly from the editor with dirty text. Reopen the Word output
 //! through the real importer, without relying on a desktop document viewer.
-mod support;
+use crate::support::Manuscript;
 use gpui_kit::{
     TestAppContext,
     test::{TestQueryExt, TestWindowExt},
 };
 use lunita_application::Library;
-use support::Manuscript;
 
 #[gpui_kit::test]
 fn publication_switches_formats_and_compiles_pending_changes(cx: &mut TestAppContext) {

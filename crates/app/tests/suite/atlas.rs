@@ -1,9 +1,8 @@
 //! Test the alternate view, not a second copy of the research document.
-mod support;
+use crate::support::Manuscript;
 use gpui_kit::{TestAppContext, test::TestWindowExt};
 use lunita_application::Library;
 use lunita_domain::{Category, Id};
-use support::Manuscript;
 
 #[gpui_kit::test]
 fn a_character_created_from_the_editor_is_shared_with_research(cx: &mut TestAppContext) {

@@ -1,11 +1,10 @@
 //! Native routes for review, word menus, saving and the app's actual dictionary.
-mod support;
+use crate::support::Manuscript;
 use gpui_kit::{
     TestAppContext,
     test::{TestQueryExt, TestWindowExt},
 };
 use lunita_application::Library;
-use support::Manuscript;
 
 #[gpui_kit::test]
 fn review_replaces_in_order_removes_duplicates_and_can_undo(cx: &mut TestAppContext) {

@@ -1,9 +1,8 @@
 //! Production keyboard and pointer paths through the uncluttered page.
-mod support;
+use crate::support::Manuscript;
 use gpui_kit::{TestAppContext, test::TestWindowExt};
 use lunita_application::Library;
 use lunita_domain::Mark;
-use support::Manuscript;
 
 #[gpui_kit::test]
 fn floating_format_keeps_the_selection_and_never_edits_nearby_letters(cx: &mut TestAppContext) {

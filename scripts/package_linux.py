@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+from time import monotonic
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -304,13 +305,20 @@ def flatpak(tmp, tree, dest, version, stamp):
         path.chmod(0o755 if path.is_dir() or path.name == NAME else 0o644)
     subprocess.run(["flatpak", "build-finish", "--no-inherit-permissions",
                     f"--command={NAME}", app], check=True)
+    # This repository lives only until build-bundle finishes. Publishing a
+    # repository summary or compressing each file twice just slows the bundle.
+    start = monotonic()
+    subprocess.run(["ostree", f"--repo={repo}", "init", "--mode=bare-user-only"], check=True)
     timestamp = datetime.fromtimestamp(stamp, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    subprocess.run(["flatpak", "build-export", f"--timestamp={timestamp}", repo, app, "stable"],
-                   check=True)
+    subprocess.run(["flatpak", "build-export", "--no-update-summary", "--disable-fsync",
+                    f"--timestamp={timestamp}", repo, app, "stable"], check=True)
+    print(f"Flatpak export: {monotonic() - start:.2f}s", flush=True)
+    start = monotonic()
     package = dest / f"Lunita-Studio-{version}-x86_64.flatpak"
     subprocess.run(["flatpak", "build-bundle",
                     "--runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo",
                     repo, package, APP_ID, "stable"], check=True)
+    print(f"Flatpak bundle: {monotonic() - start:.2f}s", flush=True)
     return package
 
 

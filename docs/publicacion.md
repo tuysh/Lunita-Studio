@@ -1,12 +1,12 @@
 # Publicar Lunita Studio para Linux
 
-El [flujo de publicación](../.github/workflows/release.yml) compila Lunita una vez y distribuye el mismo ejecutable en **Flatpak** y **AppImage** para Linux x86-64. Ambos contienen las tipografías, la ilustración, el icono, la guía y los avisos de terceros. Cada publicación adjunta los dos paquetes y `SHA256SUMS`.
+El [flujo de empaquetado](../.github/workflows/release.yml) compila Lunita una vez y distribuye el mismo ejecutable en **Flatpak** y **AppImage** para Linux x86-64. Ambos contienen las tipografías, la ilustración, el icono, la guía y los avisos de terceros. Cada publicación adjunta los dos paquetes y `SHA256SUMS`.
 
 ## Ensayar una versión
 
-En [GitHub Actions](https://github.com/tuysh/Lunita-Studio/actions/workflows/release.yml), elige **Run workflow** sobre la rama que quieras probar. Los cambios de empaquetado que llegan a `main` también ejecutan un ensayo. Abre una ejecución que haya terminado correctamente y descarga `lunita-linux-x86_64`. El ZIP contiene los dos paquetes de prueba, las sumas y las notas. Se conserva siete días. Consulta la [guía de instalación](../packaging/linux/LEEME.md) para probarlos.
+En [GitHub Actions](https://github.com/tuysh/Lunita-Studio/actions/workflows/release.yml), elige **Run workflow** sobre la rama que quieras probar. Los cambios de empaquetado que llegan a `main` también ejecutan un ensayo, salvo los que afectan únicamente a la guía `LEEME.md` o a la receta RPM. La guía actual se incluye siempre que se generan paquetes. Abre una ejecución que haya terminado correctamente y descarga `lunita-linux-x86_64`. El ZIP contiene los dos paquetes de prueba, las sumas y las notas. Se conserva siete días. Consulta la [guía de instalación](../packaging/linux/LEEME.md) para probarlos.
 
-Solo el envío de una etiqueta de versión activa la publicación. El [flujo de pruebas de Rust](../.github/workflows/checks.yml) también se puede ejecutar por separado.
+Solo el envío de una etiqueta de versión activa el [flujo de publicación](../.github/workflows/publish.yml). El [flujo de pruebas de Rust](../.github/workflows/checks.yml) también se puede ejecutar por separado.
 
 ## Refresco de la ventana en X11
 
@@ -16,11 +16,19 @@ Para compilar solo el ejecutable se usa `python3 scripts/package_linux.py --buil
 
 ## Cuándo se reutiliza la compilación
 
-Cada flujo tiene su propia caché de dependencias de Cargo. Clippy y las pruebas usan el perfil de desarrollo. Los instaladores usan el de producción. Solo las ejecuciones sobre `main` guardan cachés. Las propuestas de cambio y las etiquetas pueden leer las de la rama predeterminada. Los módulos de Lunita se vuelven a compilar y los dos paquetes se generan y verifican en cada ensayo.
+Al recibir una etiqueta, Lunita comprueba que corresponda a la versión de Cargo. El [selector](../scripts/release_candidate.py) consulta por separado las pruebas de Rust y el ensayo de paquetes del mismo commit en `main`. Solo acepta envíos al repositorio original. Si el ensayo de ese commit ya está en marcha, GitHub pone la selección en cola sin ocupar una máquina.
+
+- Si se aprobaron las pruebas de Rust, se reutiliza el resultado. Si faltan, se ejecutan.
+- Si se aprobaron la compilación y las pruebas gráficas de Ubuntu 22.04 y 24.04, se descarga por identificador el mismo artefacto que se probó. GitHub verifica su SHA-256. Si falta, ha caducado o el ensayo quedó incompleto, se repite el empaquetado con las dos pruebas gráficas.
+- Un fallo en las comprobaciones de `main` o una discrepancia de procedencia o integridad bloquea la publicación. Revisa el fallo y vuelve a ejecutar la comprobación afectada antes de reintentar la publicación.
+
+Cada flujo de compilación tiene su propia caché de dependencias de Cargo. Clippy y las pruebas usan el perfil de desarrollo. Los instaladores usan el de producción. Solo las ejecuciones sobre `main` guardan cachés. Las propuestas de cambio y las etiquetas pueden leer las de la rama predeterminada. Los módulos de Lunita se vuelven a compilar y los dos paquetes se generan y verifican en cada ensayo.
 
 La primera ejecución descarga y compila las dependencias. La clave de [rust-cache](https://github.com/Swatinem/rust-cache/tree/d1527c8f67ef9af357290475d4af4b0fab8f12e0) incluye el compilador y los archivos de Cargo. Si cambian las dependencias, la acción intenta recuperar una caché compatible y Cargo decide qué debe reconstruir. En el registro de **Reutilizar dependencias de Rust** puedes comprobar qué clave se recuperó. GitHub puede retirar cachés por espacio o inactividad.
 
 Las dos herramientas de AppImage tienen una caché independiente que se renueva al modificar el empaquetador. Antes de ejecutarlas se verifica su SHA-256, también cuando se recuperan de la caché. Si falta una herramienta o la copia guardada no coincide, Lunita descarga la versión fijada y verifica sus bytes. Una descarga con una huella incorrecta detiene la compilación.
+
+En los ejecutores de GitHub, el instalador solo solicita a APT los paquetes que faltan. Si `pkg-config` confirma el enlace estándar de Fontconfig y FreeType, Cargo usa esas dos bibliotecas directamente para `yeslogic-fontconfig-sys` 6.0.2. Así se evita recompilar dependencias gráficas al cambiar archivos ajenos en la carpeta de bibliotecas del sistema.
 
 Al subir varios cambios seguidos a `main` o actualizar una misma propuesta de cambio, GitHub cancela las comprobaciones en curso que el nuevo envío sustituye. Las etiquetas y las ejecuciones manuales se mantienen separadas.
 
@@ -30,7 +38,7 @@ Al subir varios cambios seguidos a `main` o actualizar una misma propuesta de ca
 2. **Paquetes**. El [verificador](../scripts/verify_linux.py) comprueba las sumas, extrae los paquetes en directorios temporales y compara ambos ejecutables con el original. Revisa la versión, el identificador de escritorio `me.lunita.Studio`, la asociación de `.lun`, el icono y las licencias de Spellbook y RLA-ES. En AppImage prueba las bibliotecas de teclado incluidas. En Flatpak compara los permisos y el entorno de ejecución con [flatpak.ini](../packaging/linux/flatpak.ini) y valida los metadatos de instalación.
 3. **Escritura**. Dos trabajos en Ubuntu 22.04 y 24.04 reciben los mismos paquetes y verifican de nuevo las huellas. Con el ejecutable extraído del Flatpak prueban Inicio, el pegado de 50 000 palabras, deshacer y el [portapapeles de X11](../scripts/slow_clipboard.py), incluidas las transferencias lentas e interrumpidas. También comprueban que un comentario conserva su posición en la historia y su copia de seguridad y que queda fuera del DOCX. Con AppImage prueban escritura, autocorrección, sugerencias y recuperación del texto con Ctrl+Z.
 4. **Instalación real**. Mientras se ejecutan las pruebas gráficas en Ubuntu 22.04 se descargan Freedesktop Platform y el controlador gráfico de Flathub. Tras instalar el paquete, la [prueba de intercambio](../scripts/smoke_flatpak.py) edita una historia en AppImage y después en Flatpak. Comprueba que la ventana usa el identificador correcto y que Flatpak solo ve los archivos de prueba permitidos. Verifica las preferencias, los recientes, la integridad de SQLite y la copia automática. Termina abriendo y editando una copia recuperada en AppImage.
-5. **Publicación**. Al recibir una etiqueta también se ejecutan las pruebas de Rust. Solo el trabajo final tiene permiso de escritura. Vuelve a calcular las dos sumas y comprueba que la etiqueta aún apunta al commit compilado antes de crear la versión en GitHub Releases.
+5. **Publicación**. Se exige el resultado satisfactorio de Rust y de ambos ensayos gráficos para el commit de la etiqueta. Solo el trabajo final tiene permiso de escritura. Vuelve a calcular las dos sumas y comprueba que la etiqueta aún apunta al commit compilado antes de crear la versión en GitHub Releases.
 
 El archivo `.flatpak` se distribuye directamente desde GitHub. Flathub proporciona el entorno de ejecución. Para actualizar la aplicación hay que instalar el siguiente paquete. Las sumas SHA-256 permiten verificar la integridad de cada descarga. Los paquetes se distribuyen sin firma GPG.
 

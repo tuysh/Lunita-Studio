@@ -513,7 +513,7 @@ Se alternaron [9ffe4f7](performance/clipboard-9ffe4f7.jsonl) y [44cd610](perform
 
 Los valores son medianas. Se redujo el pico de memoria en los pegados grandes. La latencia del primer pegado varió mucho. Con 50 000 palabras la primera versión tardó entre 22,68 y 143,13 ms, y la segunda entre 23,66 y 87,80 ms. Cinco inicios por versión son insuficientes para concluir que haya una mejora o regresión de velocidad general.
 
-La escritura en disco sigue siendo relevante en el caso extremo de dos millones de palabras en una sola escena. Se probó reservar una columna de texto y escribir fragmentos de 64 KiB en la misma transacción de SQLite. La diferencia de RSS al guardar pasó de 44,58 a 44,64 MiB en cinco ejecuciones intercaladas. Se descartó esa variante por su complejidad y se conservó una [prueba de integridad](../crates/storage/tests/files.rs) con texto Unicode largo, formato, edición e instantáneas.
+La escritura en disco sigue siendo relevante en el caso extremo de dos millones de palabras en una sola escena. Se probó reservar una columna de texto y escribir fragmentos de 64 KiB en la misma transacción de SQLite. La diferencia de RSS al guardar pasó de 44,58 a 44,64 MiB en cinco ejecuciones intercaladas. Se descartó esa variante por su complejidad y se conservó una [prueba de integridad](../crates/storage/tests/suite/files.rs) con texto Unicode largo, formato, edición e instantáneas.
 
 ## Repetir la operación dentro de una sesión
 
