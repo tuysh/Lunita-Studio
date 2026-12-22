@@ -336,6 +336,45 @@ pub(super) fn show(
         let designer = matches!(chosen, Output::Pdf | Output::Epub);
         let design_owner = owner.clone();
         let signature = author.clone();
+        let mut design_button = designer.then(|| {
+            Button::new("open-design")
+                .outline()
+                .when(minimal, |b| b.small())
+                .w_full()
+                .label(if minimal {
+                    "Diseño…"
+                } else if chosen == Output::Pdf {
+                    "Portada y páginas…"
+                } else {
+                    "Portada del libro…"
+                })
+                .on_click(move |_, w, cx| {
+                    if let Some(studio) = design_owner.upgrade() {
+                        design::show(
+                            studio,
+                            chosen,
+                            signature.read(cx).value().to_string(),
+                            w,
+                            cx,
+                        );
+                    }
+                })
+        });
+        // At high zoom the cover button shares the format row, so the
+        // file name stays visible above the fixed dialog footer.
+        let formats = if minimal
+            && narrow
+            && let Some(button) = design_button.take()
+        {
+            h_flex()
+                .w_full()
+                .gap_2()
+                .child(div().flex_1().min_w_0().child(formats))
+                .child(div().flex_1().min_w_0().child(button))
+                .into_any_element()
+        } else {
+            formats
+        };
         let fields = v_flex()
             .gap(rems(if short { gap } else { 0.85 }))
             .flex_1()
@@ -343,30 +382,7 @@ pub(super) fn show(
             .when(height >= 21. && !designer, |v| {
                 v.child(div().text_sm().text_color(muted).child(selected.3))
             })
-            .when(designer, |v| {
-                v.child(
-                    Button::new("open-design")
-                        .outline()
-                        .when(minimal, |b| b.small())
-                        .w_full()
-                        .label(if chosen == Output::Pdf {
-                            "Portada y páginas…"
-                        } else {
-                            "Portada del libro…"
-                        })
-                        .on_click(move |_, w, cx| {
-                            if let Some(studio) = design_owner.upgrade() {
-                                design::show(
-                                    studio,
-                                    chosen,
-                                    signature.read(cx).value().to_string(),
-                                    w,
-                                    cx,
-                                );
-                            }
-                        }),
-                )
-            })
+            .when_some(design_button, |v, button| v.child(button))
             .child(
                 v_flex()
                     .gap_1()

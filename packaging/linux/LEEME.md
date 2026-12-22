@@ -1,4 +1,4 @@
-# Lunita Studio 1.4.0 para Linux
+# Lunita Studio 1.5.0 para Linux
 
 Cada historia es un archivo local `.lun`. Los proyectos de 1.0.0, 1.1.0, 1.1.1, 1.2.0, 1.2.1, 1.3.0 y 1.3.1 se pueden abrir directamente. Conserva una copia independiente de tus textos importantes.
 
@@ -11,7 +11,7 @@ Elige una de las dos descargas para Linux x86-64. Si también descargas `SHA256S
 Abre el paquete con el instalador de software o ejecuta estos comandos desde la carpeta de descargas.
 
 ```sh
-flatpak install --user ./Lunita-Studio-1.4.0-x86_64.flatpak
+flatpak install --user ./Lunita-Studio-1.5.0-x86_64.flatpak
 flatpak run me.lunita.Studio
 ```
 
@@ -32,8 +32,8 @@ El acceso a un único archivo desde el selector del sistema puede ser insuficien
 Activa el permiso de ejecución desde las propiedades del archivo o ejecuta lo siguiente.
 
 ```sh
-chmod +x ./Lunita-Studio-1.4.0-x86_64.AppImage
-./Lunita-Studio-1.4.0-x86_64.AppImage
+chmod +x ./Lunita-Studio-1.5.0-x86_64.AppImage
+./Lunita-Studio-1.5.0-x86_64.AppImage
 ```
 
 Si falta FUSE, añade `--appimage-extract-and-run`. En ambos formatos puedes añadir `--opengl` al comando de inicio si la ventana aparece en negro con Vulkan.
@@ -57,14 +57,14 @@ Si compilaste o recibiste el archivo `.tar.gz`, extrae la carpeta completa y eje
 - Selecciona una frase y pulsa **Ctrl+Alt+M** para comentarla. Guarda con **Ctrl+Intro**. En **Ctrl+Mayús+M** puedes buscar comentarios, abrir sus pasajes y resolverlos. Para mantener su posición, edita los documentos anotados con Lunita 1.2.0 o posterior.
 - Abre **Aa → Revisar** o pulsa **F3** para revisar la ortografía. Usa **Esta escena** para cambiar a **Todo el manuscrito**. Con las flechas arriba y abajo eliges una sugerencia y con **Intro** la aplicas. **Mayús+F3** vuelve al aviso anterior. **Esc** cierra el panel.
 - Haz clic derecho en una palabra subrayada o pulsa **Mayús+F10**. Puedes corregirla, omitir una aparición o guardarla en el diccionario de esta historia. **Conservar repetición** permite mantener un énfasis intencionado durante la revisión.
-- En **Preferencias** puedes activar **Autocorregir al escribir**. Al pulsar espacio o Intro, Lunita corrige erratas frecuentes y ofrece **Deshacer** con **Ctrl+Z**. El texto pegado se conserva. La ortografía en español funciona sin conexión mediante Spellbook y RLA-ES. Las sugerencias requieren tu criterio, especialmente en palabras válidas con distintos sentidos.
+- En **Ajustes** puedes activar **Autocorregir al escribir**. Al pulsar espacio o Intro, Lunita corrige erratas frecuentes y ofrece **Deshacer** con **Ctrl+Z**. El texto pegado se conserva. La ortografía en español funciona sin conexión mediante Spellbook y RLA-ES. Las sugerencias requieren tu criterio, especialmente en palabras válidas con distintos sentidos.
 - **Papelera** conserva los elementos hasta que los restaures o elimines. Puedes leer y copiar el texto de una escena antes de restaurarla. **Vaciar papelera…** pide confirmación e incluye las instantáneas. Si escribiste en la propia carpeta con una versión anterior, elige **Recuperar en Investigación**.
-- **Preferencias** reúne el tema oscuro, la escala y la reducción de movimiento. Pulsa **F1** para consultar o cambiar atajos.
+- El menú **Ajustes** reúne el tema oscuro, la escala y la reducción de movimiento. Pulsa **F1** para consultar o cambiar atajos.
 - El logotipo de la luna o **Ctrl+Mayús+W** te devuelven a Inicio. Usa la **X de la ventana** o **Ctrl+Q** para salir. Lunita espera a guardar los cambios pendientes. Si el guardado falla, reinténtalo o elige **Guardar una copia** en otra ubicación.
 
 **Importar manuscrito** crea un proyecto nuevo a partir de DOCX, texto UTF-8, RTF o Scrivener. Para Word se convierten el texto, los títulos y los estilos básicos. Los comentarios y el diseño de página se quedan en el original. Para Scrivener, elige el archivo `.scrivx` de la carpeta completa y guarda el `.lun` fuera de ella. Esta conversión es parcial y experimental. Revisa el resultado y conserva los originales con sus adjuntos.
 
-**Compilar manuscrito** (**Ctrl+Mayús+E**) permite preparar un PDF con diseño de página, un DOCX para Word o LibreOffice, un EPUB 3 con índice, HTML, Markdown o texto. El PDF y el EPUB admiten una portada compartida. Puedes indicar tu nombre o seudónimo y ocultar los títulos de trabajo. Revisa el índice antes de guardar. Las notas, comentarios, elementos de Investigación y documentos en la Papelera se quedan en el proyecto.
+**Exportar manuscrito** (**Ctrl+Mayús+E**) permite preparar un PDF con diseño de página, un DOCX para Word o LibreOffice, un EPUB 3 con índice, HTML, Markdown o texto. El PDF y el EPUB admiten una portada compartida. Puedes indicar tu nombre o seudónimo y ocultar los títulos de trabajo. Revisa el índice antes de guardar. Las notas, comentarios, elementos de Investigación y documentos en la Papelera se quedan en el proyecto.
 
 ## Dónde se guardan los datos
 
@@ -72,7 +72,7 @@ Si compilaste o recibiste el archivo `.tar.gz`, extrae la carpeta completa y eje
 
 Lunita guarda preferencias y accesos recientes en `$XDG_CONFIG_HOME/lunita-studio` y el ejemplo editable en `$XDG_DATA_HOME/lunita-studio`. Si las variables no están definidas se usan `~/.config` y `~/.local/share`. Tus historias se guardan en la carpeta que elijas.
 
-[Guía con capturas](https://github.com/tuysh/Lunita-Studio/blob/v1.4.0/docs/guia.md) · [Repositorio](https://github.com/tuysh/Lunita-Studio)
+[Guía con capturas](https://github.com/tuysh/Lunita-Studio/blob/v1.5.0/docs/guia.md) · [Repositorio](https://github.com/tuysh/Lunita-Studio)
 
 ## Miniaturas de portada
 
