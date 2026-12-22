@@ -22,3 +22,7 @@ tempfile.workspace = true
 zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 jiff.workspace = true
 uuid = { version = "1", features = ["v4"] }
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png"] }
+pangocairo = "0.21"
+cairo-rs = { version = "0.21", features = ["pdf", "png", "v1_16"] }
+png = "0.18"

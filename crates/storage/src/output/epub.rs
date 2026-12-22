@@ -54,7 +54,7 @@ fn navigation(book: &Book<'_>, out: &mut Archive<'_>) -> Result<()> {
     write!(out, "</nav>{END}").map_err(disk)
 }
 
-fn package(book: &Book<'_>, out: &mut Archive<'_>) -> Result<()> {
+fn package(book: &Book<'_>, out: &mut Archive<'_>, cover: bool) -> Result<()> {
     entry(out, "EPUB/book.opf", "")?;
     let uid = uuid::Uuid::new_v4();
     let now = jiff::Timestamp::now()
@@ -75,6 +75,14 @@ fn package(book: &Book<'_>, out: &mut Archive<'_>) -> Result<()> {
 <item id="css" href="book.css" media-type="text/css"/>"#
     )
     .map_err(disk)?;
+    if cover {
+        write!(
+            out,
+            r#"<item id="art" href="cover.jpg" media-type="image/jpeg" properties="cover-image"/>
+<item id="cover" href="cover.xhtml" media-type="application/xhtml+xml"/>"#
+        )
+        .map_err(disk)?;
+    }
     for i in 0..book.sections.len() {
         write!(
             out,
@@ -84,7 +92,12 @@ fn package(book: &Book<'_>, out: &mut Archive<'_>) -> Result<()> {
     }
     write!(
         out,
-        r#"</manifest><spine><itemref idref="title"/><itemref idref="nav"/>"#
+        r#"</manifest><spine>{}<itemref idref="title"/><itemref idref="nav"/>"#,
+        if cover {
+            r#"<itemref idref="cover"/>"#
+        } else {
+            ""
+        }
     )
     .map_err(disk)?;
     for i in 0..book.sections.len() {
@@ -93,12 +106,22 @@ fn package(book: &Book<'_>, out: &mut Archive<'_>) -> Result<()> {
     write!(out, "</spine></package>").map_err(disk)
 }
 
-pub(super) fn write(book: &Book<'_>, out: &mut Archive<'_>) -> Result<()> {
+pub(super) fn write(book: &Book<'_>, out: &mut Archive<'_>, cover: Option<&[u8]>) -> Result<()> {
     // OCF requires this exact member first, stored without compression or a BOM.
     entry(out, "mimetype", "application/epub+zip")?;
     entry(out, "META-INF/container.xml", CONTAINER)?;
     entry(out, "EPUB/book.css", CSS)?;
-    package(book, out)?;
+    package(book, out, cover.is_some())?;
+    if let Some(bytes) = cover {
+        out.start_file(
+            "EPUB/cover.jpg",
+            SimpleFileOptions::default().compression_method(CompressionMethod::Stored),
+        )
+        .map_err(disk)?;
+        out.write_all(bytes).map_err(disk)?;
+        page(out, "cover", "Portada")?;
+        write!(out, r#"<section epub:type="cover"><img style="display:block;margin:auto;max-width:100%;max-height:90vh" src="cover.jpg" alt="Portada"/></section>{END}"#).map_err(disk)?;
+    }
     page(out, "title", book.title)?;
     write!(
         out,

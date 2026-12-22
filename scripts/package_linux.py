@@ -125,6 +125,7 @@ def install_tree(root, files):
         files / "TERCEROS.txt": f"share/doc/{NAME}/copyright",
         ART / "lunita.svg": f"share/icons/hicolor/scalable/apps/{APP_ID}.svg",
         LINUX / f"{APP_ID}.desktop": f"share/applications/{APP_ID}.desktop",
+        LINUX / f"{APP_ID}.thumbnailer": f"share/thumbnailers/{APP_ID}.thumbnailer",
         LINUX / f"{APP_ID}.xml": f"share/mime/packages/{APP_ID}.xml",
     }
     for source, relative in targets.items():

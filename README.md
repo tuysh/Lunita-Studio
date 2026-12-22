@@ -6,7 +6,7 @@ Un editor de escritorio en español para planear, escribir y revisar historias e
 
 **[Lunita Studio 1.3.2](https://github.com/tuysh/Lunita-Studio/releases/tag/v1.3.2)** corrige los cortes en los separadores del explorador y del Inspector. Ambos llegan ahora hasta el borde superior de la ventana en los temas claro y oscuro. Lunita está disponible en **Flatpak y AppImage**. Las dos ediciones comparten las preferencias, los proyectos recientes y las copias de seguridad. Consulta la [guía de instalación y permisos](packaging/linux/LEEME.md) si vienes de DEB o RPM o si guardas tus historias fuera de Documentos.
 
-Revisa en español sin conexión, comenta pasajes, vincula personajes con escenas y comparte el libro en Word o EPUB. Si vienes de Scrivener, consulta la [guía para traer tu historia](docs/guia.md#si-vienes-de-scrivener).
+Revisa en español sin conexión, comenta pasajes, vincula personajes con escenas y comparte el libro en PDF, Word o EPUB. Si vienes de Scrivener, consulta la [guía para traer tu historia](docs/guia.md#si-vienes-de-scrivener).
 
 ![La última marea abierta en el editor de Lunita Studio](docs/img/escritura.png)
 
@@ -92,7 +92,7 @@ Lunita 1.3.2 abre directamente los archivos `.lun` de las versiones 1.0.0, 1.1.0
 
 **Importar manuscrito** crea un proyecto independiente a partir de DOCX, TXT, RTF o un proyecto descomprimido de Scrivener. La conversión desde Scrivener es parcial y experimental. Se ha probado con datos sintéticos. Lee los [formatos admitidos y los límites de conversión](docs/formato-lun.md) antes de importar. Los archivos adjuntos se quedan en el original.
 
-**[Compilar manuscrito](docs/guia.md#comparte-tu-manuscrito)** genera un DOCX para Word y LibreOffice, un EPUB con índice navegable, HTML, Markdown o texto. Revisa el orden y el recuento de palabras, firma con tu nombre o seudónimo y elige si quieres compartir los títulos de tus escenas. La maquetación de portadas y páginas y la personalización del PDF quedan para la última etapa del proyecto.
+**[Compilar manuscrito](docs/guia.md#comparte-tu-manuscrito)** genera PDF, DOCX para Word y LibreOffice, EPUB con índice navegable, HTML, Markdown o texto. Revisa el orden y el recuento de palabras, firma con tu nombre o seudónimo y elige si quieres compartir los títulos de tus escenas. En **PDF → Portada y páginas** puedes elegir una plantilla, probar fuentes y ver una página de muestra. El diseño y la portada se guardan en la historia. El EPUB comparte la portada y mantiene el texto adaptable.
 
 ## Consumo de recursos
 
@@ -103,7 +103,7 @@ En una [prueba en X11 con renderizado por software](docs/mediciones.md#actividad
 Se usa Rust estable con edición 2024. El mínimo declarado es 1.95 y se ha probado con 1.100.1. Hace falta una sesión gráfica X11 o Wayland, un controlador Vulkan u OpenGL compatible y las bibliotecas de desarrollo de la plataforma. En Debian o Ubuntu, una base para compilar es la siguiente.
 
 ```sh
-sudo apt install build-essential patch python3 pkg-config cmake clang libfontconfig1-dev \
+sudo apt install build-essential patch python3 pkg-config cmake clang libpango1.0-dev libcairo2-dev poppler-utils libfontconfig1-dev \
   libx11-dev libxcb1-dev libxcb-xkb-dev libwayland-dev libxkbcommon-dev \
   libxkbcommon-x11-dev libasound2-dev libvulkan-dev
 python3 scripts/package_linux.py --build-only

@@ -32,3 +32,4 @@ cp -a "%{_sourcedir}/usr" "%{buildroot}/"
 %{_datadir}/icons/hicolor/scalable/apps/me.lunita.Studio.svg
 %{_datadir}/mime/packages/me.lunita.Studio.xml
 %{_datadir}/doc/lunita-studio
+%{_datadir}/thumbnailers/me.lunita.Studio.thumbnailer

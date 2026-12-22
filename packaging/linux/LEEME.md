@@ -64,7 +64,7 @@ Si compilaste o recibiste el archivo `.tar.gz`, extrae la carpeta completa y eje
 
 **Importar manuscrito** crea un proyecto nuevo a partir de DOCX, texto UTF-8, RTF o Scrivener. Para Word se convierten el texto, los títulos y los estilos básicos. Los comentarios y el diseño de página se quedan en el original. Para Scrivener, elige el archivo `.scrivx` de la carpeta completa y guarda el `.lun` fuera de ella. Esta conversión es parcial y experimental. Revisa el resultado y conserva los originales con sus adjuntos.
 
-**Compilar manuscrito** (**Ctrl+Mayús+E**) permite preparar un DOCX para Word o LibreOffice, un EPUB 3 con índice, HTML, Markdown o texto. Puedes indicar tu nombre o seudónimo y ocultar los títulos de trabajo. Revisa el índice antes de guardar. Las notas, comentarios, elementos de Investigación y documentos en la Papelera se quedan en el proyecto.
+**Compilar manuscrito** (**Ctrl+Mayús+E**) permite preparar un PDF con diseño de página, un DOCX para Word o LibreOffice, un EPUB 3 con índice, HTML, Markdown o texto. El PDF y el EPUB admiten una portada compartida. Puedes indicar tu nombre o seudónimo y ocultar los títulos de trabajo. Revisa el índice antes de guardar. Las notas, comentarios, elementos de Investigación y documentos en la Papelera se quedan en el proyecto.
 
 ## Dónde se guardan los datos
 
@@ -73,3 +73,15 @@ Si compilaste o recibiste el archivo `.tar.gz`, extrae la carpeta completa y eje
 Lunita guarda preferencias y accesos recientes en `$XDG_CONFIG_HOME/lunita-studio` y el ejemplo editable en `$XDG_DATA_HOME/lunita-studio`. Si las variables no están definidas se usan `~/.config` y `~/.local/share`. Tus historias se guardan en la carpeta que elijas.
 
 [Guía con capturas](https://github.com/tuysh/Lunita-Studio/blob/v1.3.2/docs/guia.md) · [Repositorio](https://github.com/tuysh/Lunita-Studio)
+
+## Miniaturas de portada
+
+Lunita genera una miniatura local de la portada al abrir o guardar la historia. La caché de miniaturas puede conservar una imagen fuera del archivo `.lun`, igual que sucede con otros documentos del escritorio. Si no aparece, comprueba que el gestor de archivos tenga activadas las vistas previas para documentos locales y que el proyecto no supere su límite de tamaño.
+
+Flatpak mantiene la caché aislada por defecto. Si quieres que Lunita actualice la caché de miniaturas del escritorio, puedes conceder acceso de lectura y escritura a esa carpeta. El permiso incluye las miniaturas de otros archivos. Cierra Lunita y ejecuta el comando siguiente antes de volver a abrir tu historia.
+
+```sh
+flatpak override --user --filesystem=xdg-cache/thumbnails:create me.lunita.Studio
+```
+
+La aplicación también incluye un generador Freedesktop para instalaciones con `lunita-studio` en el PATH y el tipo MIME registrado. La orden `lunita-studio --thumbnail historia.lun salida.png 256` lee únicamente el proyecto indicado y crea una miniatura PNG sin abrir el editor. Si el proyecto no tiene portada, no genera la imagen.

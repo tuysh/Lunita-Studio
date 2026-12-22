@@ -31,6 +31,12 @@ Las marcas son ternas `[inicio, fin, bits]` ordenadas y sin solapamientos. Se cu
 
 Los metadatos indican si el nodo es carpeta, su título, sinopsis, notas, etiqueta y estado (0 idea, 1 borrador, 2 en revisión, 3 finalizado). Incluyen su meta, la opción de compilar, los recuentos y la ubicación anterior cuando se mueve a la papelera.
 
+## Diseño del libro
+
+La tabla opcional `book_design(id, pages, cover)` se crea al guardar un diseño y contiene una fila con `id = 1`. El campo `pages` guarda los ajustes de PDF en JSON, incluidos el CSS y el texto inicial en HTML. El campo `cover` guarda un JPEG sin metadatos de la foto, con un máximo de 3000 píxeles por lado, o `NULL` si la historia no lleva portada. La ruta de origen, el destino de compilación y el campo de autoría quedan fuera de esta tabla.
+
+La versión de SQLite del proyecto sigue siendo 1. Una historia sin diseño usa los valores de Novela y se abre sin migración. Las copias de la historia incluyen el diseño. Quien reciba el `.lun` tendrá acceso al contenido de los campos avanzados.
+
 ## Comentarios
 
 La tabla opcional `comments(item, id, first, last, excerpt, note, resolved)` se crea al guardar comentarios. El identificador es local al documento. Los límites del fragmento forman un intervalo semiabierto en valores escalares Unicode, como las marcas de formato. Ambos son nulos cuando el comentario queda sin vínculo. La cita conserva hasta 180 caracteres de la selección original. Cada nota admite hasta 16 384 caracteres.

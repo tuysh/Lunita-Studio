@@ -1,7 +1,7 @@
 mod atlas;
 mod comments;
 mod progress;
-use super::{disk, output, paths, wire};
+use super::{design, disk, output, paths, thumbnails, wire};
 use lunita_application::{
     Edition, Failure, Header, Hit, Opened, Repository, Result, Snapshot, WriteBatch,
 };
@@ -20,6 +20,7 @@ const VERSION: i32 = 1;
 
 pub(crate) struct FileStore {
     db: Connection,
+    artwork: design::Stored,
     source: PathBuf,
     archive: PathBuf,
     // Held until SQLite closes. The lock is advisory and never creates a sidecar.
@@ -87,7 +88,7 @@ fn signature(db: &Connection) -> Result<i32> {
         .map_err(|_| Failure::Foreign)
 }
 
-fn verify(db: &Connection) -> Result<()> {
+pub(crate) fn verify(db: &Connection) -> Result<()> {
     if signature(db)? != ID {
         return Err(Failure::Foreign);
     }
@@ -210,7 +211,20 @@ pub(crate) fn open(path: &Path, archive: PathBuf) -> Result<Opened> {
         .collect::<rusqlite::Result<_>>()
         .map_err(disk)?;
     configure(&db)?;
+    let mut design = design::read(&db)?;
+    let artwork = design::Stored::new(design.clone()).unwrap_or_else(|_| {
+        // A broken optional cover must not lock the writer out of their text.
+        design.cover = None;
+        design::Stored {
+            design: design.clone(),
+            miniature: None,
+        }
+    });
+    if artwork.miniature.is_some() {
+        thumbnails::update(&path, artwork.miniature.as_ref());
+    }
     Ok(Opened {
+        design,
         import_report: None,
         snapshot_counts,
         path: path.clone(),
@@ -218,6 +232,7 @@ pub(crate) fn open(path: &Path, archive: PathBuf) -> Result<Opened> {
         active,
         body,
         repository: Box::new(FileStore {
+            artwork,
             db,
             source: path,
             archive,
@@ -468,12 +483,20 @@ impl Repository for FileStore {
         read_body(&self.db, id)
     }
     fn save(&mut self, batch: &WriteBatch) -> Result<()> {
-        write(&mut self.db, batch)
+        write(&mut self.db, batch)?;
+        if let Some(image) = &self.artwork.miniature {
+            thumbnails::update(&self.source, Some(image));
+        }
+        Ok(())
     }
     fn copy(&self, destination: &Path, pending: &WriteBatch) -> Result<()> {
         let temp = temporary(destination)?;
         duplicate(&self.db, temp.path(), Some(pending))?;
-        publish(temp, destination)
+        publish(temp, destination)?;
+        if let Some(image) = &self.artwork.miniature {
+            thumbnails::update(destination, Some(image));
+        }
+        Ok(())
     }
     fn backup(&self, kind: lunita_application::BackupKind) -> Result<lunita_application::Backup> {
         super::backups::create(&self.db, &self.source, &self.archive, kind)
@@ -504,8 +527,14 @@ impl Repository for FileStore {
             )
             .map_err(disk)?
     }
+    fn save_design(&mut self, design: &lunita_application::BookDesign) -> Result<()> {
+        let stored = design::save(&self.db, design)?;
+        thumbnails::update(&self.source, stored.miniature.as_ref());
+        self.artwork = stored;
+        Ok(())
+    }
     fn publish(&self, path: &Path, edition: &Edition) -> Result<()> {
-        output::compile(&self.db, path, edition)
+        output::compile(&self.db, path, edition, &self.artwork.design)
     }
     fn search_query(&self, query: &Query, pending: Option<&WriteBatch>) -> Result<Vec<Hit>> {
         let (project, _) = read_tree(&self.db)?;

@@ -2,6 +2,7 @@
 //! file. Publish only after the last ZIP entry and the file are durable.
 mod docx;
 mod epub;
+pub(crate) mod pdf;
 
 use super::{disk, sqlite};
 use lunita_application::{Edition, Failure, Output, Result, Section};
@@ -197,7 +198,12 @@ impl Book<'_> {
     }
 }
 
-pub(crate) fn compile(db: &Connection, path: &Path, edition: &Edition) -> Result<()> {
+pub(crate) fn compile(
+    db: &Connection,
+    path: &Path,
+    edition: &Edition,
+    design: &lunita_application::BookDesign,
+) -> Result<()> {
     let (project, _) = sqlite::read_tree(db)?;
     let book = Book {
         db,
@@ -211,7 +217,9 @@ pub(crate) fn compile(db: &Connection, path: &Path, edition: &Edition) -> Result
         ));
     }
     let mut temp = sqlite::temporary(path)?;
-    {
+    if edition.format == Output::Pdf {
+        pdf::write(&book, design, temp.as_file().try_clone().map_err(disk)?)?;
+    } else {
         let mut out = BufWriter::new(temp.as_file_mut());
         match edition.format {
             Output::Docx | Output::Epub => {
@@ -219,7 +227,7 @@ pub(crate) fn compile(db: &Connection, path: &Path, edition: &Edition) -> Result
                 if edition.format == Output::Docx {
                     docx::write(&book, &mut zip)?;
                 } else {
-                    epub::write(&book, &mut zip)?;
+                    epub::write(&book, &mut zip, design.cover.as_deref())?;
                 }
                 out = zip.finish().map_err(disk)?;
             }

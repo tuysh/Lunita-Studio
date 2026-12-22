@@ -2,7 +2,7 @@
 # Build dependencies on GitHub-hosted Ubuntu. This is not part of the app installer.
 set -euo pipefail
 deps=(
-  build-essential patch pkg-config cmake clang libfontconfig1-dev libfreetype6-dev
+  build-essential patch poppler-utils pkg-config cmake clang libpango1.0-dev libcairo2-dev libfontconfig1-dev libfreetype6-dev
   libx11-dev libxcb1-dev libxcb-xkb-dev libxkbcommon-dev libxkbcommon-x11-dev
   libwayland-dev libasound2-dev libvulkan-dev fonts-dejavu-core
 )
@@ -12,7 +12,7 @@ case ${1:-} in
     ;;
   smoke)
     deps=(flatpak ostree dbus xdg-dbus-proxy desktop-file-utils shared-mime-info
-          libvulkan1 libfontconfig1 libxkbcommon-x11-0 libxcb1 fonts-dejavu-core
+          libvulkan1 libpangocairo-1.0-0 libfontconfig1 libxkbcommon-x11-0 libxcb1 fonts-dejavu-core
           mesa-vulkan-drivers libegl1 libegl-mesa0 libgl1-mesa-dri
           xvfb xauth xdotool xclip libxtst6 python3-xlib)
     ;;

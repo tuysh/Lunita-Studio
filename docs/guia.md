@@ -218,6 +218,7 @@ Pulsa **Ctrl+Mayús+E** o elige **Compilar manuscrito** en el menú de la histor
 | Destino | Elige |
 | --- | --- |
 | Enviar a una persona que edita en Word o LibreOffice | **DOCX** conserva los niveles de título y los estilos de texto. |
+| Compartir un libro paginado o imprimirlo | **PDF** conserva el papel, los márgenes, las fuentes y la numeración. |
 | Leer en un libro electrónico | **EPUB** adapta el texto al lector e incluye un índice navegable. |
 | Compartir un solo archivo que se abre en el navegador | **HTML** |
 | Seguir trabajando en otro editor | **Markdown** o **TXT** |
@@ -226,7 +227,7 @@ Pulsa **Ctrl+Mayús+E** o elige **Compilar manuscrito** en el menú de la histor
 
 La autoría es opcional. Si usas títulos de trabajo como «Aquí descubren la pista», desmarca **Incluir títulos de escena**. Los títulos de las partes permanecen. En EPUB, los nombres ocultos se sustituyen por secciones numeradas también en el índice. Las sinopsis, las notas privadas, Investigación y Papelera quedan fuera.
 
-Elige un nombre nuevo y pulsa **Crear**. Lunita guarda los cambios pendientes antes de compilar y conserva cualquier archivo que ya esté en la ruta elegida. Los ajustes de compilación se recuerdan mientras esa historia esté abierta.
+Elige un nombre nuevo y pulsa **Crear**. Lunita guarda los cambios pendientes antes de compilar y conserva cualquier archivo que ya esté en la ruta elegida. El formato, la autoría y la opción de mostrar títulos se recuerdan mientras esa historia esté abierta.
 
 Para traer un manuscrito de Word, pulsa **Ctrl+Mayús+O**, elige el DOCX e indica dónde guardar el nuevo `.lun`. Lunita usa los niveles de título para separar el texto en partes y escenas. Comprueba la [lista de elementos que se convierten](formato-lun.md#importar-una-historia) antes de empezar a editar.
 
@@ -268,3 +269,35 @@ Desde Inicio, elige **Nueva historia** o pulsa **Ctrl+N**. Escribe el título y 
 Elige una carpeta de tu equipo en **Guardar en**. Debajo aparece el nombre del archivo con la extensión `.lun`. Pulsa **Crear historia** para entrar en el editor.
 
 Si ya tienes un proyecto de Scrivener, revisa la [guía de importación](formato-lun.md#importar-una-historia) antes de convertirlo.
+
+### Portada y páginas
+
+1. Elige **PDF → Portada y páginas** o **EPUB → Portada del libro**. Selecciona o arrastra un JPEG o PNG de hasta 24 MiB y 24 megapíxeles. La imagen se ajusta completa a la página sin recortarla. La cruz junto a **Cambiar portada** permite quitarla.
+2. En PDF puedes empezar con **Novela**, **Manuscrito para revisión** o **Letra grande**. Ajusta papel, márgenes, fuente, tamaño, interlineado, espacio entre párrafos, sangría y justificación. Si abres la historia en otro equipo sin la fuente elegida, el sistema la sustituirá.
+3. Elige qué mostrar en **Cabecera** y **Pie de página**. Por ejemplo, puedes poner la sección arriba y el número abajo. La numeración empieza en 1 después de la portada. Si ocultas los títulos, la cabecera de sección solo utiliza títulos visibles. La autoría queda en blanco si no has firmado.
+4. Pulsa **Ver muestra** para comprobar la composición con el título de la historia y dos párrafos de ejemplo. **Guardar diseño** guarda la portada y los ajustes en el archivo `.lun`, aunque cierres el compilador sin exportar. Se reutilizan al abrir la historia y en sus copias. El EPUB comparte la portada y deja la maquetación del texto al lector.
+
+![Diseño del PDF con portada, papel, tipografía, cabecera y pie](img/diseno-pdf.png)
+
+#### Opciones avanzadas de PDF
+
+Puedes dejar ambos campos vacíos. El CSS tiene prioridad sobre los controles de cada elemento. Las plantillas conservan lo que hayas escrito en estos campos. Por ejemplo, para dar color a los capítulos y alinear el pie a la derecha, escribe lo siguiente en **CSS del PDF**.
+
+```css
+h2 { color: #8c4641; font-weight: bold; }
+footer { text-align: right; }
+```
+
+Cada regla acepta un selector. Usa `h1` para el título, `h2` para secciones y separadores, `p` para la prosa, `.autor` para la firma, `.intro` para la dedicatoria, `header` para la cabecera o `footer` para el pie. Se admiten `font-family`, `font-size` en puntos, `font-weight` (normal o bold), `font-style` (normal o italic), `color` en hexadecimal de seis cifras y `text-align` (left, center, right o justify). En los párrafos puedes ajustar `line-height` de 1 a 3, `text-indent` y `margin-bottom` en puntos.
+
+Para incluir una dedicatoria bajo la firma, escribe en **HTML inicial** un fragmento como este.
+
+```html
+<p><em>Para quienes vuelven al mar.</em></p>
+```
+
+Usa párrafos `<p>` y las marcas `<strong>`, `<em>`, `<u>`, `<s>` o `<br/>`, sin atributos. Cierra cada etiqueta y escribe `&amp;` para representar el carácter &. Solo se admite este subconjunto de HTML y CSS. Lunita trabaja sin conexión, sin scripts ni recursos externos.
+
+#### Miniaturas de las historias en Linux
+
+Los gestores compatibles con Freedesktop pueden mostrar la portada de cada archivo `.lun` al activar las vistas previas. El icono general sigue disponible para historias sin portada, vistas de iconos pequeños y escritorios que no muestran miniaturas. La disponibilidad en Flatpak depende del acceso a la caché del escritorio. Consulta la [guía de instalación](../packaging/linux/LEEME.md#miniaturas-de-portada).

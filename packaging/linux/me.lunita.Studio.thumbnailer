@@ -1,0 +1,4 @@
+[Thumbnailer Entry]
+TryExec=lunita-studio
+Exec=lunita-studio --thumbnail %i %o %s
+MimeType=application/x-lunita-studio;

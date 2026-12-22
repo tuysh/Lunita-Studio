@@ -117,6 +117,7 @@ fn extension(format: Output) -> &'static str {
         Output::Plain => "txt",
         Output::Docx => "docx",
         Output::Epub => "epub",
+        Output::Pdf => "pdf",
     }
 }
 pub(super) fn resolve(dir: &Path, value: &str) -> Result<PathBuf> {

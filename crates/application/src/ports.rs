@@ -183,6 +183,7 @@ pub enum Output {
     Html,
     Docx,
     Epub,
+    Pdf,
 }
 
 #[derive(Debug, Clone)]
@@ -217,6 +218,7 @@ pub trait Repository: Send + 'static {
     fn export(&self, destination: &Path, format: Output) -> Result<()> {
         self.publish(destination, &crate::Edition::new(format))
     }
+    fn save_design(&mut self, design: &crate::BookDesign) -> Result<()>;
     fn publish(&self, destination: &Path, edition: &crate::Edition) -> Result<()>;
     fn search(&self, query: &str) -> Result<Vec<Hit>> {
         self.search_with(query, None)
@@ -244,6 +246,7 @@ pub struct ImportReport {
 }
 
 pub struct Opened {
+    pub design: crate::BookDesign,
     pub import_report: Option<ImportReport>,
     pub path: PathBuf,
     pub project: Project,
@@ -256,6 +259,9 @@ pub struct Opened {
 
 /// Application-wide output port for projects and local preferences.
 pub trait Library: Send + Sync + 'static {
+    fn print_fonts(&self) -> Vec<String>;
+    fn page_sample(&self, pages: &crate::Pages, title: &str, author: &str) -> Result<Vec<u8>>;
+    fn load_cover(&self, path: &Path) -> Result<Arc<[u8]>>;
     fn preferences(&self) -> Result<Preferences>;
     fn save_preferences(&self, value: &Preferences) -> Result<()>;
     fn default_dir(&self) -> PathBuf;

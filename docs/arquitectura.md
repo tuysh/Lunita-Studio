@@ -108,7 +108,7 @@ En modo dividido los paneles usan el mismo documento y mantienen selecciones ind
 - Una nueva operación de edición empieza por una prueba de dominio. Si afecta a varios documentos, las reglas de coordinación pertenecen a `Workspace`.
 - Un nuevo almacén implementa los puertos de aplicación. Los detalles de SQLite, XML y RTF quedan en el adaptador.
 - Las vistas usan los mismos identificadores del árbol. Evita guardar índices visuales como identidad o cargar todos los cuerpos al construir otra vista.
-- [Edition](../crates/application/src/edition.rs) selecciona la prosa y los encabezados del manuscrito. La vista previa y los cinco formatos recorren el mismo esquema. [El adaptador de salida](../crates/storage/src/output.rs) lee una escena cada vez, escribe el archivo temporal y publica el destino tras cerrar el contenedor. El diseño de portadas y páginas y la personalización del PDF quedan pendientes.
+- [Edition](../crates/application/src/edition.rs) selecciona la prosa y los encabezados del manuscrito. La vista previa y los seis formatos recorren el mismo esquema. [El adaptador de salida](../crates/storage/src/output.rs) lee una escena cada vez, escribe el archivo temporal y publica el destino tras cerrar el contenedor. El PDF utiliza Pango para componer párrafos y Cairo para paginarlos con fuentes incrustadas. La muestra reutiliza el mismo compositor con texto de ejemplo. El adaptador valida las reglas de estilo y convierte el HTML inicial a un conjunto cerrado de marcas tipográficas. La imagen de portada se almacena dentro del proyecto y también se incluye en el EPUB.
 
 ### Portapapeles de X11
 

@@ -106,6 +106,28 @@ struct Settings {
 }
 
 impl Library for LocalLibrary {
+    fn print_fonts(&self) -> Vec<String> {
+        use pangocairo::pango::prelude::{FontFamilyExt, FontMapExt};
+        let mut fonts = pangocairo::FontMap::default()
+            .list_families()
+            .iter()
+            .map(|f| f.name().to_string())
+            .collect::<Vec<_>>();
+        fonts.sort();
+        fonts.dedup();
+        fonts
+    }
+    fn page_sample(
+        &self,
+        pages: &lunita_application::Pages,
+        title: &str,
+        author: &str,
+    ) -> Result<Vec<u8>> {
+        super::output::pdf::sample(pages, title, author)
+    }
+    fn load_cover(&self, path: &Path) -> Result<std::sync::Arc<[u8]>> {
+        super::design::load_cover(path)
+    }
     fn default_dir(&self) -> PathBuf {
         self.documents.clone()
     }

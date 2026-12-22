@@ -1,5 +1,6 @@
 //! A working outline and output details, with the destination and byline kept
-//! out of the portable manuscript. The chosen settings live for this session.
+//! out of the portable manuscript. The book design belongs to the story.
+mod design;
 use super::*;
 use crate::theme;
 use gpui_kit::{
@@ -9,12 +10,18 @@ use gpui_kit::{
 };
 use lunita_domain::Project;
 
-const FORMATS: [(Output, &str, &str, &str); 5] = [
+const FORMATS: [(Output, &str, &str, &str); 6] = [
     (
         Output::Docx,
         "DOCX",
         "file-text",
         "Documento editable para Word y LibreOffice.",
+    ),
+    (
+        Output::Pdf,
+        "PDF",
+        "file-text",
+        "Libro paginado para leer o imprimir.",
     ),
     (
         Output::Epub,
@@ -249,14 +256,24 @@ pub(super) fn show(
                 row=row.child(Button::new(label).outline().selected(kind==chosen).accessibility_label(label)
                     .flex_1().min_w_0().h(rems(if short {2.} else {2.75}))
                     .when(chosen==kind,|b|b.bg(t.sidebar_accent).text_color(t.sidebar_accent_foreground).border_color(t.primary))
-                    .when(dual, |b|b.icon(icon(symbol)))
+                    .when(dual && width>=54., |b|b.icon(icon(symbol)))
                     .label(label).on_click(move |_,w,cx|choose(&change,&file,kind,w,cx)));
             }
             row.into_any_element()
         };
         let check = state.clone();
+        let designer=matches!(chosen, Output::Pdf | Output::Epub);
+        let design_owner=owner.clone();
+        let signature=author.clone();
         let fields = v_flex().gap(rems(if short {0.4} else {0.85})).flex_1().min_w_0()
-            .when(!short, |v|v.child(div().text_sm().text_color(muted).child(selected.3)))
+            .when(!short && !designer, |v|v.child(div().text_sm().text_color(muted).child(selected.3)))
+            .when(designer,|v|v.child(Button::new("open-design").outline().w_full()
+                .label(if chosen==Output::Pdf {"Portada y páginas…"} else {"Portada del libro…"})
+                .on_click(move |_,w,cx| {
+                    if let Some(studio)=design_owner.upgrade() {
+                        design::show(studio, chosen, signature.read(cx).value().to_string(),w,cx);
+                    }
+                })))
             .child(v_flex().gap_1()
                 .when(!short, |v|v.child(div().text_sm().font_weight(FontWeight::MEDIUM).child("Autoría · opcional")))
                 .child(Input::new(&author).aria_label("Autoría")))

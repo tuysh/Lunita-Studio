@@ -224,3 +224,127 @@ fn invalid_docx_never_creates_a_partial_project() {
     assert!(lib.import(&path, &dest).is_err());
     assert!(!dest.exists());
 }
+
+#[test]
+fn portable_design_survives_copy_and_drives_both_books_and_the_thumbnail() {
+    use lunita_application::{Paper, RunningText};
+    let (dir, lib) = library();
+    let path = |name: &str| dir.path().join(name);
+    let input = path("portada.png");
+    image::RgbaImage::from_pixel(48, 72, image::Rgba([56, 22, 107, 255]))
+        .save(&input)
+        .unwrap();
+    let mut opened = lib
+        .create(&path("cuento.lun"), "La víspera & el alba")
+        .unwrap();
+    let mut design = opened.design;
+    design.cover = Some(lib.load_cover(&input).unwrap());
+    fs::remove_file(input).unwrap();
+    design.pages.paper = Paper::Trade;
+    design.pages.points = 14;
+    design.pages.css = "h2 {color: #994422;} p {text-align: left;}".into();
+    design.pages.introduction = "<p>Para <strong>Inés</strong> &amp; <em>Mar</em>.</p>".into();
+    design.pages.header = RunningText::Section;
+    opened.repository.save_design(&design).unwrap();
+    let mut w = Workspace::new(opened.project, opened.active, opened.body);
+    w.rename(opened.active, "SECRETO").unwrap();
+    w.metadata(opened.active, |d| d.notes = "NOTASPRIVADAS".into())
+        .unwrap();
+    w.edit(opened.active, |d| {
+        d.insert(&("Vuelve la luz.\n".repeat(112) + "Fin del relato."), false)
+    });
+    opened
+        .repository
+        .copy(&path("copia.lun"), &w.pending())
+        .unwrap();
+    let mut copy = lib.open(&path("copia.lun")).unwrap();
+    assert_eq!(copy.design, design);
+    lunita_storage::thumbnail(&copy.path, &path("vista.png"), 36).unwrap();
+    assert_eq!(
+        image::image_dimensions(path("vista.png")).unwrap(),
+        (24, 36)
+    );
+    let mut ed = Edition::new(Output::Epub);
+    ed.scene_titles = false;
+    ed.author = "Nerea".into();
+    copy.repository.publish(&path("cuento.epub"), &ed).unwrap();
+    let mut zip = ZipArchive::new(File::open(path("cuento.epub")).unwrap()).unwrap();
+    let mut jpg = Vec::new();
+    zip.by_name("EPUB/cover.jpg")
+        .unwrap()
+        .read_to_end(&mut jpg)
+        .unwrap();
+    assert_eq!(jpg, design.cover.as_deref().unwrap());
+    let mut opf = String::new();
+    zip.by_name("EPUB/book.opf")
+        .unwrap()
+        .read_to_string(&mut opf)
+        .unwrap();
+    assert!(opf.contains(r#"properties="cover-image""#));
+    assert!(opf.contains(r#"<spine><itemref idref="cover"/>"#));
+    let mut cover = String::new();
+    zip.by_name("EPUB/cover.xhtml")
+        .unwrap()
+        .read_to_string(&mut cover)
+        .unwrap();
+    assert!(cover.contains(r#"src="cover.jpg""#));
+    assert!(!cover.contains("SECRETO"));
+    ed.format = Output::Pdf;
+    let pdf = path("cuento.pdf");
+    copy.repository.publish(&pdf, &ed).unwrap();
+    assert!(matches!(
+        copy.repository.publish(&pdf, &ed),
+        Err(Failure::Exists)
+    ));
+    let bytes = fs::read(&pdf).unwrap();
+    assert!(bytes.starts_with(b"%PDF-"));
+    assert!(bytes.windows(5).any(|s| s == b"%%EOF"));
+    // Poppler runs on CI. Keep the core test usable on bare development systems.
+    if let Ok(text) = std::process::Command::new("pdftotext")
+        .arg(&pdf)
+        .arg("-")
+        .output()
+    {
+        assert!(text.status.success());
+        let raw = String::from_utf8(text.stdout).unwrap();
+        let pages = raw.split_terminator('\x0c').collect::<Vec<_>>();
+        assert!(pages.len() > 3);
+        assert!(pages[0].trim().is_empty());
+        assert!(pages[1].contains("La víspera & el alba"));
+        assert!(pages[1].contains("Para Inés & Mar."));
+        assert!(pages[1].trim_end().ends_with('1'));
+        assert!(pages[2].trim_end().ends_with('2'));
+        assert!(raw.contains("Fin del relato."));
+        assert_eq!(raw.matches("Vuelve la luz.").count(), 112);
+        assert!(!raw.contains("SECRETO") && !raw.contains("NOTASPRIVADAS"));
+    }
+    design.cover = None;
+    copy.repository.save_design(&design).unwrap();
+    assert!(lunita_storage::thumbnail(&copy.path, &path("removed.png"), 36).is_err());
+    drop(copy);
+    assert_eq!(lib.open(&path("copia.lun")).unwrap().design, design);
+}
+
+#[test]
+fn invalid_covers_and_active_markup_cannot_replace_a_good_design() {
+    let (dir, lib) = library();
+    let path = dir.path().join("cuento.lun");
+    let mut opened = lib.create(&path, "Historias").unwrap();
+    assert!(lib.load_cover(&path).is_err());
+    let mut good = opened.design.clone();
+    good.pages.margin_mm = 25;
+    opened.repository.save_design(&good).unwrap();
+    let mut bad = good.clone();
+    bad.pages.introduction = r#"<p><img src="file:///etc/passwd"/></p>"#.into();
+    assert!(opened.repository.save_design(&bad).is_err());
+    bad.pages.introduction = "<script>contenido</script>".into();
+    assert!(opened.repository.save_design(&bad).is_err());
+    bad.pages.introduction.clear();
+    bad.pages.css = "p {background:url(https://example.org)}".into();
+    assert!(opened.repository.save_design(&bad).is_err());
+    bad.pages.css.clear();
+    bad.cover = Some(vec![0, 1, 2].into());
+    assert!(opened.repository.save_design(&bad).is_err());
+    drop(opened);
+    assert_eq!(lib.open(&path).unwrap().design, good);
+}

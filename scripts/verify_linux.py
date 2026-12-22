@@ -107,6 +107,7 @@ def verify(directory, tag, graphical, reference=None, jobs=1):
             share = base / "share"
             for path in [share / "doc" / NAME / "copyright",
                          share / "icons/hicolor/scalable/apps" / f"{APP_ID}.svg",
+                         share / "thumbnailers" / f"{APP_ID}.thumbnailer",
                          share / "mime/packages" / f"{APP_ID}.xml"]:
                 require(path.is_file() and path.stat().st_size, f"Missing {path}")
             notices = (share / "doc" / NAME / "copyright").read_text(encoding="utf-8")

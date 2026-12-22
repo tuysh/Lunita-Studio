@@ -11,6 +11,22 @@ fn main() {
     let mut args = std::env::args_os().skip(1).peekable();
     #[cfg(target_os = "linux")]
     let opengl = args.next_if(|arg| arg == "--opengl").is_some();
+    if args.next_if(|arg| arg == "--thumbnail").is_some() {
+        let (Some(source), Some(output), Some(size), None) =
+            (args.next(), args.next(), args.next(), args.next())
+        else {
+            eprintln!("Uso: lunita-studio --thumbnail proyecto.lun salida.png tamaño");
+            std::process::exit(2);
+        };
+        let Ok(size) = size.to_string_lossy().parse() else {
+            std::process::exit(2)
+        };
+        if let Err(e) = lunita_storage::thumbnail(source.as_ref(), output.as_ref(), size) {
+            eprintln!("{e}");
+            std::process::exit(1);
+        }
+        return;
+    }
     let path = args.next().map(PathBuf::from);
     if args.next().is_some() {
         eprintln!("Abre un proyecto por ventana. Uso: lunita-studio [--opengl] [proyecto.lun]");
@@ -28,7 +44,7 @@ fn main() {
         .is_some_and(|p| p.as_os_str() == "--help" || p.as_os_str() == "-h")
     {
         println!(
-            "Lunita Studio {}\nUso: lunita-studio [--opengl] [proyecto.lun]\nSin argumentos se muestra Inicio.\n      --opengl     Usa OpenGL si falla el controlador Vulkan en Linux\n  -V, --version    Muestra la versión\n  -h, --help       Muestra esta ayuda",
+            "Lunita Studio {}\nUso: lunita-studio [--opengl] [proyecto.lun]\n     lunita-studio --thumbnail proyecto.lun salida.png tamaño\nSin argumentos se muestra Inicio.\n      --opengl     Usa OpenGL si falla el controlador Vulkan en Linux\n  -V, --version    Muestra la versión\n  -h, --help       Muestra esta ayuda",
             env!("CARGO_PKG_VERSION")
         );
         return;

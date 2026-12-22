@@ -10,8 +10,8 @@
   <description>
     <p>Organize your manuscript by scene, keep track of characters and places, and review spelling in Spanish offline. Each story is stored in a local .lun file.</p>
     <p xml:lang="es">Organiza el manuscrito por escenas, relaciona personajes y lugares y revisa la ortografía en español sin conexión. Cada historia se guarda en un archivo local .lun.</p>
-    <p>Compare snapshots, add private comments and export the finished manuscript to DOCX or EPUB.</p>
-    <p xml:lang="es">Compara instantáneas, añade comentarios privados y exporta el manuscrito a DOCX o EPUB.</p>
+    <p>Compare snapshots, add private comments and export the finished manuscript to PDF, DOCX or EPUB.</p>
+    <p xml:lang="es">Compara instantáneas, añade comentarios privados y exporta el manuscrito a PDF, DOCX o EPUB.</p>
   </description>
   <launchable type="desktop-id">me.lunita.Studio.desktop</launchable>
   <provides>

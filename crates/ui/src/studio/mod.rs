@@ -140,6 +140,7 @@ pub(super) struct Studio {
     focus_mode: bool,
     controls_hidden: bool,
     protection: recovery::Protection,
+    design: lunita_application::BookDesign,
     files: Files,
     notice: Option<String>,
 }
@@ -221,6 +222,7 @@ impl Studio {
             focus_mode: false,
             controls_hidden: false,
             protection: recovery::Protection::new(cx.background_executor().now()),
+            design: session.design,
             files: Files::default(),
             notice: None,
         };

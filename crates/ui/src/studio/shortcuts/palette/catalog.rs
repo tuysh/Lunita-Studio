@@ -236,7 +236,7 @@ fn describe(entry: Entry) -> (&'static str, &'static str) {
         ),
         "Compile" => (
             "book-up",
-            "exportar word epub docx libro publicar html markdown txt capítulos",
+            "exportar pdf portada word epub docx libro publicar html markdown txt capítulos",
         ),
         "NewScene" => ("file-plus", "añadir crear capítulo documento"),
         "NewFolder" => ("folder-plus", "añadir crear parte"),

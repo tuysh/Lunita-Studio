@@ -11,6 +11,8 @@ mod workspace;
 pub use ports::*;
 pub use workspace::{Load, PurgeCounts, SaveState, Workspace};
 
+mod design;
+pub use design::{BookDesign, Pages, Paper, RunningText};
 mod edition;
 pub use edition::{Edition, Section};
 mod search;
