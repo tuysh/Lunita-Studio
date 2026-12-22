@@ -1,5 +1,6 @@
 //! Comments belong to a passage, separate from the inspector's document notes.
 //! The browser works from metadata, including for scenes that aren't loaded.
+mod inline;
 mod view;
 use super::{Mode, Studio};
 use crate::{theme, widgets::*};
@@ -61,6 +62,18 @@ struct Margin {
 
 impl Studio {
     pub(super) fn comments(&self, new: bool, w: &mut Window, cx: &mut Context<Self>) {
+        self.comment_dialog(
+            if new {
+                Screen::Write(None)
+            } else {
+                Screen::List
+            },
+            w,
+            cx,
+        )
+    }
+
+    fn comment_dialog(&self, requested: Screen, w: &mut Window, cx: &mut Context<Self>) {
         if self.closing || self.files.active {
             return;
         }
@@ -89,11 +102,17 @@ impl Studio {
                 revision: d.revision(),
             })
             .filter(|p| !p.quote.trim().is_empty());
-        let direct = new && passage.is_some();
-        let screen = if direct {
-            Screen::Write(None)
-        } else {
-            Screen::List
+        let screen = match requested {
+            Screen::Write(None) if passage.is_none() => Screen::List,
+            other => other,
+        };
+        let direct = screen != Screen::List;
+        let initial = match screen {
+            Screen::Write(Some(key)) => key
+                .note(book.project())
+                .map_or("", Comment::note)
+                .to_owned(),
+            _ => String::new(),
         };
         let owner = cx.weak_entity();
         let panel = cx.new(|cx: &mut Context<Margin>| {
@@ -114,10 +133,10 @@ impl Studio {
                 scroll: UniformListScrollHandle::new(),
                 _search: listener,
                 passage,
-                input: Margin::input("", w, cx),
+                input: Margin::input(&initial, w, cx),
                 screen,
                 project: trash,
-                resolved: false,
+                resolved: !trash && requested == Screen::List && self.inspector.resolved,
                 error: None,
                 direct,
                 shortcut: self.tip(super::NewComment),
@@ -141,9 +160,29 @@ impl Studio {
             .child(panel.clone())
             .on_ok(|_, _, _| false)
         });
-        if direct {
+        if matches!(screen, Screen::Write(_)) {
             w.on_next_frame(move |w, cx| focus.update(cx, |f, cx| f.focus(w, cx)));
         }
+    }
+    fn change_comment(
+        &mut self,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+        change: impl FnOnce(&mut Workspace) -> Result<()>,
+    ) -> Result<()> {
+        if self.closing || self.files.active {
+            return Err(Failure::Message(
+                "Espera a que termine la operación actual.".into(),
+            ));
+        }
+        self.book.update(cx, |b, _| change(b))?;
+        self.editor.update(cx, |_, cx| cx.notify());
+        if let Some(split) = &self.split {
+            split.other.update(cx, |_, cx| cx.notify());
+        }
+        self.changed(w, cx);
+        cx.notify();
+        Ok(())
     }
 }
 impl Margin {
@@ -189,18 +228,14 @@ impl Margin {
         let result = self
             .owner
             .update(cx, |s, cx| {
-                if s.book != self.book || s.closing || s.files.active {
-                    return Err(Failure::Message(
-                        "Espera a que termine la operación actual.".into(),
-                    ));
+                if s.book != self.book {
+                    return Err(Failure::Disconnected);
                 }
-                s.book.update(cx, |b, _| change(b))?;
-                s.editor.update(cx, |_, cx| cx.notify());
-                if let Some(split) = &s.split {
-                    split.other.update(cx, |_, cx| cx.notify());
+                s.change_comment(w, cx, change)?;
+                if self.screen == Screen::Write(None) {
+                    s.inspector.resolved = false;
+                    s.inspector.comments_open = true;
                 }
-                s.changed(w, cx);
-                cx.notify();
                 Ok(())
             })
             .unwrap_or(Err(Failure::Disconnected));
@@ -284,16 +319,7 @@ impl Margin {
         cx.notify();
     }
     fn at_cursor(&self, id: Id, note: &Comment) -> bool {
-        id == self.scene
-            && self.caret.as_ref().is_some_and(|cursor| {
-                note.range().is_some_and(|r| {
-                    if cursor.is_empty() {
-                        r.contains(&cursor.start)
-                    } else {
-                        r.start < cursor.end && r.end > cursor.start
-                    }
-                })
-            })
+        id == self.scene && at_cursor(self.caret.as_ref(), note)
     }
     fn entries(&self, p: &Project, filter: &str) -> (Vec<Key>, [usize; 2]) {
         let ids = if self.project {
@@ -338,4 +364,16 @@ impl Margin {
         }
         (rows, counts)
     }
+}
+
+fn at_cursor(caret: Option<&Range<usize>>, note: &Comment) -> bool {
+    caret.is_some_and(|cursor| {
+        note.range().is_some_and(|r| {
+            if cursor.is_empty() {
+                r.contains(&cursor.start)
+            } else {
+                r.start < cursor.end && r.end > cursor.start
+            }
+        })
+    })
 }

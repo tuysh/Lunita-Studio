@@ -1,6 +1,6 @@
 use super::*;
 
-fn brief(text: &str) -> String {
+pub(super) fn brief(text: &str) -> String {
     text.trim()
         .chars()
         .take(180)

@@ -1,20 +1,15 @@
 //! Local notes apply to one stable node, even if focus changes before an event arrives.
-use super::{
-    Studio,
-    binder::{meter, status_dot},
-    forms::Field,
-    panels::inspector_surface,
-};
+pub(super) mod details;
+use super::{Studio, binder::status_dot, forms::Field, panels::inspector_surface};
 use crate::{editor::Comparison, theme, widgets::*};
 use gpui_kit::{
-    AnyElement, App, Entity, FontWeight, Role, Subscription, Task, TestSupportExt as _, Window,
+    AnyElement, Entity, FontWeight, Role, Subscription, Task, TestSupportExt as _, Window,
     component::{
-        ActiveTheme, Disableable, Selectable, WindowExt,
+        ActiveTheme, Disableable, Selectable, Sizable, WindowExt,
         button::{Button, ButtonVariants},
-        checkbox::Checkbox,
         dialog::{DialogAction, DialogClose, DialogFooter},
         h_flex,
-        input::{InputEvent, Textarea, TextareaState},
+        input::{InputEvent, TextareaState},
         menu::{DropdownMenu, PopupMenuItem},
         v_flex,
     },
@@ -31,6 +26,13 @@ pub(super) struct Inspector {
     notes: Entity<TextareaState>,
     _listeners: [Subscription; 2],
     pub(super) history: bool,
+    // The same text editors remain mounted in state when a section is folded.
+    summary_open: bool,
+    notes_open: bool,
+    export_open: bool,
+    enlarged: Option<details::TextField>,
+    pub(super) comments_open: bool,
+    pub(super) resolved: bool,
     versions: Option<Vec<Snapshot>>,
     job: Option<Task<()>>,
 }
@@ -80,22 +82,16 @@ impl Inspector {
             notes,
             _listeners: [a, b],
             history,
+            summary_open: true,
+            notes_open: false,
+            export_open: !details.compile,
+            enlarged: None,
+            comments_open: true,
+            resolved: false,
             versions: None,
             job: None,
         }
     }
-}
-
-fn section(symbol: &str, title: &'static str, cx: &App) -> impl IntoElement {
-    h_flex()
-        .gap_2()
-        .text_size(rems(0.84))
-        .font_weight(FontWeight::SEMIBOLD)
-        .child(icon(symbol).text_color(cx.theme().muted_foreground))
-        .child(title)
-}
-fn separator(cx: &App) -> impl IntoElement {
-    div().h_px().flex_none().bg(cx.theme().border).w_full()
 }
 
 impl Studio {
@@ -117,7 +113,11 @@ impl Studio {
 
     pub(super) fn sync_inspector(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         if self.inspector.id != self.book.read(cx).selected() {
-            self.inspector = Inspector::new(&self.book, self.inspector.history, w, cx);
+            let mut next = Inspector::new(&self.book, self.inspector.history, w, cx);
+            next.summary_open = self.inspector.summary_open;
+            next.notes_open = self.inspector.notes_open;
+            next.comments_open = self.inspector.comments_open;
+            self.inspector = next;
         }
         if self.inspector.history && self.inspector.job.is_none() {
             self.read_versions(w, cx);
@@ -425,28 +425,19 @@ impl Studio {
             .details
             .status;
         let weak = cx.weak_entity();
-        let hue = theme::status(status, cx);
-        let fg = if cx.theme().is_dark() {
-            hue
-        } else {
-            cx.theme().foreground
-        };
         Button::new(("status", id.get()))
             .ghost()
+            .small()
+            .px_0()
             .accessibility_label(format!("Estado · {}", status.label()))
+            .tooltip("Cambiar estado")
             .child(
                 h_flex()
-                    .px_2()
-                    .py_1()
-                    .rounded_md()
                     .gap_1p5()
-                    .bg(hue.opacity(0.13))
-                    .text_size(tiny())
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(fg)
+                    .text_size(rems(0.84))
+                    .text_color(cx.theme().muted_foreground)
                     .child(status_dot(status, cx))
-                    .child(status.label())
-                    .child(icon("chevron-down").size_3()),
+                    .child(status.label()),
             )
             .dropdown_menu(move |mut menu, _, _| {
                 for option in Status::ALL {
@@ -466,197 +457,17 @@ impl Studio {
             .into_any_element()
     }
 
-    fn metadata_panel(&self, cx: &Context<Self>) -> AnyElement {
-        let b = self.book.read(cx);
-        let id = b.selected();
-        let node = b.project().node(id).unwrap();
-        let d = &node.details;
-        let t = cx.theme();
-        let totals = b.section(id);
-        let own = if id == Id::MANUSCRIPT {
-            b.project().goal()
-        } else {
-            d.goal
-        };
-        let (words, goal) =
-            totals.map_or((node.words, own as usize), |s| (s.covered_words, s.goal));
-        let inherited = totals.filter(|s| s.goal > 0 && own == 0);
-        let progress = if goal > 0 {
-            word_progress(words, goal)
-        } else {
-            "Definir una meta".into()
-        };
-        let goal_field = if id == Id::MANUSCRIPT {
-            Field::BookGoal
-        } else {
-            Field::Goal(id)
-        };
-        let label = if d.label.is_empty() {
-            "Añadir".into()
-        } else {
-            d.label.clone()
-        };
-        let row = |name| {
-            h_flex()
-                .w_full()
-                .justify_between()
-                .gap_1()
-                .text_size(rems(0.81))
-                .child(div().text_color(t.muted_foreground).child(name))
-        };
-        let text = |symbol, title, field: &Entity<TextareaState>, height| {
-            v_flex()
-                .flex_none()
-                .gap_2()
-                .child(section(symbol, title, cx))
-                .child(
-                    Textarea::new(field)
-                        .aria_label(title)
-                        .h(rems(height))
-                        .text_sm()
-                        .bg(t.background)
-                        .border_color(t.input)
-                        .text_color(t.sidebar_foreground),
-                )
-        };
-        v_flex()
-            .flex_1()
-            .min_h_0()
-            .id("metadata")
-            .overflow_y_scroll()
-            .px_4()
-            .py_4()
-            .gap_4()
-            .child(text(
-                "text-align-start",
-                "Sinopsis",
-                &self.inspector.summary,
-                7.85,
-            ))
-            .child(separator(cx))
-            .child(
-                v_flex()
-                    .gap_1()
-                    .flex_none()
-                    .child(row("Estado").child(self.status_menu(id, cx)))
-                    .child(
-                        row("Etiqueta").child(
-                            Button::new("tag")
-                                .ghost()
-                                .accessibility_label("Cambiar etiqueta")
-                                .child(
-                                    h_flex()
-                                        .max_w(rems(self.prefs.right_width - 8.))
-                                        .gap_1p5()
-                                        .text_size(tiny())
-                                        .px_2()
-                                        .py_1()
-                                        .rounded_md()
-                                        .text_color(theme::tag(cx))
-                                        .bg(theme::tag(cx).opacity(0.09))
-                                        .child(icon("tag").size_3p5())
-                                        .child(div().min_w_0().truncate().child(label))
-                                        .child(icon("chevron-down").size_3()),
-                                )
-                                .on_click(
-                                    cx.listener(move |s, _, w, cx| s.prompt(Field::Tag(id), w, cx)),
-                                ),
-                        ),
-                    )
-                    .when(b.project().root(id) == Some(Id::MANUSCRIPT), |panel| {
-                        panel.child(
-                            div().mt_2().child(
-                                Checkbox::new("include")
-                                    .label("Incluir al exportar")
-                                    .checked(d.compile)
-                                    .on_change(cx.listener(move |s, value: &bool, w, cx| {
-                                        s.update_details(id, w, cx, |d| d.compile = *value)
-                                    })),
-                            ),
-                        )
-                    }),
-            )
-            .child(separator(cx))
-            .child(text("sticky-note", "Notas", &self.inspector.notes, 7.45))
-            .child(separator(cx))
-            .child(
-                v_flex()
-                    .id("goal")
-                    .role(Role::Button)
-                    .cursor_pointer()
-                    .gap_3()
-                    .flex_none()
-                    .aria_label("Cambiar meta de palabras")
-                    .hover(|el| el.text_color(t.primary))
-                    .child(
-                        h_flex()
-                            .justify_between()
-                            .child(section(
-                                "target",
-                                if inherited.is_some_and(|s| s.is_partial()) {
-                                    "Meta parcial"
-                                } else if id == Id::MANUSCRIPT {
-                                    "Meta del manuscrito"
-                                } else if node.is_folder() {
-                                    "Meta de la carpeta"
-                                } else {
-                                    "Meta de la escena"
-                                },
-                                cx,
-                            ))
-                            .child(icon("pencil").size_3p5().text_color(t.muted_foreground)),
-                    )
-                    .when(goal > 0, |e| e.child(meter(words as f32 / goal as f32, cx)))
-                    .child(
-                        div()
-                            .text_size(tiny())
-                            .text_color(t.muted_foreground)
-                            .id("goal-progress")
-                            .role(Role::Label)
-                            .aria_label(progress.clone())
-                            .test_support()
-                            .child(progress),
-                    )
-                    .when_some(inherited, |e, totals| {
-                        let detail = goal_coverage(totals);
-                        e.child(
-                            div()
-                                .id("goal-coverage")
-                                .role(Role::Label)
-                                .aria_label(detail.clone())
-                                .test_support()
-                                .text_size(tiny())
-                                .text_color(t.muted_foreground)
-                                .child(detail),
-                        )
-                    })
-                    .on_click(cx.listener(move |s, _, w, cx| s.prompt(goal_field, w, cx))),
-            )
-            .child(separator(cx))
-            .child({
-                let count = b.project().comments(id).map_or(0, |notes| notes.pending());
-                let caption = if count == 0 {
-                    "Comentarios".to_string()
-                } else {
-                    format!("Comentarios  ·  {}", number(count))
-                };
-                Button::new("scene-comments")
-                    .outline()
-                    .w_full()
-                    .accessibility_label(caption.clone())
-                    .tooltip(self.tip(super::ShowComments))
-                    .icon(icon("message-square-text"))
-                    .label(caption)
-                    .on_click(cx.listener(|s, _, w, cx| s.comments(false, w, cx)))
-            })
-            .into_any_element()
-    }
     pub(super) fn panel(&self, w: &Window, cx: &Context<Self>) -> AnyElement {
         if let Some(review) = &self.review {
             return self.review_panel(review, w, cx);
         }
         let t = cx.theme();
         let history = self.inspector.history;
+        let narrow = self
+            .prefs
+            .right_width
+            .min(content_size(w).width / w.rem_size() - 1.75)
+            < 18.;
         let count = self.book.read(cx).snapshot_count(self.inspector.id);
         let tip = if history {
             "Volver al inspector".to_owned()
@@ -693,15 +504,17 @@ impl Studio {
             .child(
                 h_flex()
                     .h_12()
-                    .pl_4()
-                    .pr_3()
-                    .gap_2()
+                    .pl(rems(if narrow { 0.65 } else { 1. }))
+                    .pr_2()
+                    .gap_1()
                     .flex_none()
                     .border_b_1()
                     .border_color(t.border)
                     .child(
                         div()
-                            .text_sm()
+                            .min_w_0()
+                            .truncate()
+                            .text_size(rems(if narrow { 0.89 } else { 1.04 }))
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(if history {
                                 "Instantáneas"
@@ -715,6 +528,7 @@ impl Studio {
                     .child(
                         Button::new("history")
                             .ghost()
+                            .small()
                             .selected(history)
                             .accessibility_label(format!("{tip} · {name}"))
                             .tooltip(tip)
@@ -729,12 +543,19 @@ impl Studio {
                                     .when(!history && count > 0, |row| row.child(badge())),
                             )
                             .on_click(cx.listener(|s, _, w, cx| s.history(w, cx))),
+                    )
+                    .child(
+                        tool("close-inspector", "x", "Cerrar inspector")
+                            .small()
+                            .on_click(cx.listener(|s, _, w, cx| {
+                                s.toggle_panel(super::panels::Side::Right, w, cx)
+                            })),
                     ),
             )
             .child(if history {
                 self.versions(cx)
             } else {
-                self.metadata_panel(cx)
+                self.metadata_panel(w, cx)
             })
             .into_any_element()
     }

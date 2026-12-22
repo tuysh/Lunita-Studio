@@ -10,7 +10,7 @@ Si instalaste **Flatpak**, guarda tus historias en **Documentos**. Si prefieres 
 
 En la barra vertical izquierda puedes pasar de **Escribir** a **Fichas**, **Esquema** y **Atlas**. El cambio conserva la escena activa. Si prefieres trabajar sin esa barra, abre [**Ajustes**](#personaliza-lunita) con el engranaje de abajo y desactiva **Barra de vistas** en **Apariencia**. El engranaje queda al pie del índice o, si también lo pliegas, en la parte superior. Cuando la ventana es pequeña la barra se oculta automáticamente para que quepan los paneles. El menú superior y los atajos **Ctrl+1** a **Ctrl+4** siguen disponibles.
 
-La doble flecha junto al título de la historia o **Ctrl+Mayús+B** oculta el índice. **F7** muestra la sinopsis, las notas y la meta en el [Inspector](img/inspector.png). Si la ventana es muy estrecha, abre el panel que necesites y vuelve al manuscrito al terminar. Al actualizar, Lunita respeta la disposición y la tipografía que habías guardado.
+La doble flecha junto al título de la historia o **Ctrl+Mayús+B** oculta el índice. **F7** abre o cierra el [Inspector](img/inspector.png). Allí encontrarás la sinopsis, las notas, los comentarios y la meta del documento activo. Si la ventana es muy estrecha, abre el panel que necesites y vuelve al manuscrito al terminar. Al actualizar, Lunita respeta la disposición y la tipografía que habías guardado.
 
 Selecciona unas palabras para ver las acciones de **negrita**, *cursiva*, subrayado y comentario. Pulsa **Esc** para seguir leyendo sin perder la selección. El menú **Aa** también permite tachar y resaltar texto, ajustar la letra y el interlineado o abrir la revisión ortográfica.
 
@@ -63,7 +63,7 @@ La conversión es **parcial y experimental**. Conserva el original para consulta
 
 ## Cambia el orden de dos escenas
 
-1. Busca *El faro dormido* en el índice del proyecto. A la derecha, haz clic en **Sinopsis** o **Notas** para escribir en el **Inspector**. Si está oculto, pulsa F7.
+1. Busca *El faro dormido* en el índice. Abre el **Inspector** con **F7**. Bajo el título puedes cambiar el estado y la etiqueta. Escribe en **Sinopsis** o despliega **Notas** para añadir un apunte privado. Las flechas diagonales amplían el campo hasta ocupar el panel. Vuelve a pulsarlas para recuperar las demás secciones. Al plegar una sección verás una línea de su contenido.
 2. Pulsa **Ctrl+2** para abrir **Fichas**. Los encabezados separan las partes del libro. Lee la sinopsis de *La casa azul* y arrástrala a otra posición. También puedes seleccionar una escena y pulsar Ctrl+Mayús+↑ o Ctrl+Mayús+↓.
 3. Pulsa **Ctrl+3** para ver el resultado en el **Esquema**. Allí puedes comparar las palabras y las metas de varias escenas. Al volver con **Ctrl+1** encontrarás la escena que hayas elegido.
 4. Para deshacer el movimiento en el índice, pulsa F6 y luego Ctrl+Z. Cuando el cursor está en el texto, Ctrl+Z deshace una edición de esa escena.
@@ -196,10 +196,11 @@ Lunita ignora las coincidencias de longitud cero. Si el patrón es inválido o e
 
 ## Comenta un fragmento
 
-1. Selecciona una frase y pulsa **Ctrl+Alt+M**. También puedes pulsar el bocadillo de la barra flotante o elegir **Comentar selección** con el botón derecho.
+1. Selecciona una frase y pulsa **+** junto a **Comentarios** en el Inspector. También puedes usar **Ctrl+Alt+M**, el bocadillo de la barra flotante o **Comentar selección** con el botón derecho.
 2. Escribe una nota. **Intro** añade una línea y **Ctrl+Intro** guarda. Una marca verde agua indica los pasajes pendientes de revisión.
-3. Pulsa **Ctrl+Mayús+M** o abre **Comentarios** desde el menú de la vista actual o el Inspector. Alterna entre **Documento** y **Proyecto**. Haz clic en una nota para saltar al pasaje. El lápiz abre el comentario completo.
-4. **Resolver** retira la marca sin borrar la nota. En **Resueltos** puedes volver a abrirla. La papelera de la fila pide confirmación y elimina solo ese comentario.
+3. El número junto a **Comentarios** indica cuántos quedan pendientes en la escena. Pulsa una cita para seleccionar su fragmento en el manuscrito. Abre **…** para leer el comentario completo, editarlo o eliminarlo con confirmación.
+4. **Resolver** retira la marca sin borrar el comentario. Para recuperarlo, ve a **Resueltos** y pulsa **Reabrir**.
+5. Con **Ctrl+Mayús+M** o **… → Ver todos los comentarios** puedes consultar la lista completa y alternar entre **Documento** y **Proyecto**.
 
 ![Comentarios pendientes y sus citas en El faro dormido](img/comentarios.png)
 
@@ -227,7 +228,7 @@ El número junto al reloj indica las instantáneas guardadas de la escena actual
 
 ## Comparte tu manuscrito
 
-Pulsa **Exportar** en la barra superior. En ventanas pequeñas, abre el menú de la historia y elige **Exportar manuscrito**. También puedes pulsar **Ctrl+Mayús+E**. En una ventana amplia verás a la izquierda las secciones incluidas, en orden, y el total de palabras del texto. La casilla **Incluir al exportar** de cada documento en el Inspector decide si se incluye su propio contenido. Puedes excluir la introducción de una parte y conservar sus escenas.
+Pulsa **Exportar** en la barra superior. En ventanas pequeñas, abre el menú de la historia y elige **Exportar manuscrito**. También puedes pulsar **Ctrl+Mayús+E**. En una ventana amplia verás a la izquierda las secciones incluidas, en orden, y el total de palabras del texto. En el Inspector, pulsa la flecha junto a la etiqueta y usa el interruptor **Incluir al exportar** para decidir si se incluye el texto de ese documento. Puedes excluir la introducción de una parte y conservar sus escenas.
 
 | Destino | Elige |
 | --- | --- |

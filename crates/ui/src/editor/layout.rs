@@ -724,6 +724,8 @@ impl Frame {
             if let Some(marks) = &highlights {
                 // Ranges are sorted. Visit only the ones overlapping this
                 // on-screen fragment, regardless of the length of the draft.
+                let bubbles = marks.active.is_none() && m.left - self.bounds.left() >= m.rem * 1.6;
+                let mut last_bubble = None;
                 let index = marks.ranges.partition_point(|r| r.end <= block.range.start);
                 for (i, range) in marks.ranges.iter().enumerate().skip(index) {
                     if range.start >= block.next.unwrap_or(block.range.end) {
@@ -732,11 +734,29 @@ impl Frame {
                     if range.is_empty() {
                         continue;
                     }
+                    let mut first_line = range.start >= block.range.start;
                     block.for_each_rect(&page.doc, range, m, |mut rect| {
                         rect.origin.y += m.line * 0.065;
                         rect.size.height *= 0.87;
                         window.paint_quad(fill(rect, marks.tint).corner_radii(m.rem * 0.18));
-                        if marks.active.is_none_or(|active| i == active) {
+                        if bubbles {
+                            // A wrapped passage gets one marker. Comments starting
+                            // on the same line share the margin icon.
+                            if first_line && last_bubble != Some(rect.top()) {
+                                last_bubble = Some(rect.top());
+                                let origin =
+                                    point(m.left - m.rem * 1.48, rect.center().y - m.rem * 0.5);
+                                let _ = window.paint_svg(
+                                    Bounds::new(origin, size(m.rem, m.rem)),
+                                    "icons/message-circle.svg".into(),
+                                    None,
+                                    Default::default(),
+                                    marks.ink,
+                                    cx,
+                                );
+                            }
+                            first_line = false;
+                        } else if marks.active.is_none_or(|active| i == active) {
                             // Several independent edits can share a line.
                             // The underline moves even when the gutter cannot.
                             if marks.active.is_some() && marks.ranges.len() > 1 {

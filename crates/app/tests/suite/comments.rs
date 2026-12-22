@@ -219,3 +219,81 @@ fn cursor_note_precedes_earlier_passages_and_search_finds_the_quote(cx: &mut Tes
         .unwrap();
     assert_eq!(b.body.text(), "Un fin de verano.");
 }
+
+#[gpui_kit::test]
+fn inspector_review_follows_the_passage_and_preserves_reopened_comments(cx: &mut TestAppContext) {
+    let story = Manuscript::open(cx, "Luna llena.", 1.);
+    story.act(cx, |w, cx| {
+        w.press("ctrl-a", cx);
+        w.press("f7", cx);
+    });
+    story.act(cx, |w, cx| w.click("inspector-add-comment", cx));
+    story.act(cx, |w, cx| {
+        w.input("Comprobar la fecha.", cx);
+        w.press("ctrl-enter", cx);
+    });
+    story.act(cx, |w, cx| {
+        w.press("ctrl-home", cx);
+        assert!(
+            w.find(("scene-comment", 1u64))
+                .label()
+                .unwrap()
+                .contains("Comprobar la fecha.")
+        );
+        w.click(("scene-comment", 1u64), cx);
+    });
+    story.act(cx, |w, cx| {
+        assert!(
+            w.find("selection-stats")
+                .label()
+                .unwrap()
+                .contains("11 caracteres")
+        );
+        w.click(("scene-resolve", 1u64), cx);
+    });
+    story.act(cx, |w, cx| {
+        assert!(w.try_find(("scene-comment", 1u64)).is_none());
+        w.click("scene-resolved", cx);
+    });
+    story.act(cx, |w, cx| w.click(("scene-resolve", 1u64), cx));
+    story.act(cx, |w, cx| w.click("scene-pending", cx));
+    story.act(cx, |w, _| {
+        assert!(w.find(("scene-comment", 1u64)).visible())
+    });
+    story.check_saved(cx, "Luna llena.");
+    let b = story.library.example().unwrap();
+    let n = &b.project.comments(b.active).unwrap().all()[0];
+    assert!(!n.resolved());
+    assert_eq!(n.excerpt(), "Luna llena.");
+}
+
+#[gpui_kit::test]
+fn expanding_and_folding_inspector_fields_preserves_both_texts(cx: &mut TestAppContext) {
+    let story = Manuscript::open(cx, "Isla.", 1.);
+    story.act(cx, |w, cx| w.press("f7", cx));
+    story.act(cx, |w, cx| w.click(("enlarge-section", 0usize), cx));
+    story.act(cx, |w, cx| {
+        assert!(w.try_find("goal").is_none());
+        w.press("ctrl-a", cx);
+        w.input("Vera vuelve.", cx);
+        w.click(("enlarge-section", 0usize), cx);
+    });
+    story.act(cx, |w, cx| w.click("notes", cx));
+    story.act(cx, |w, cx| w.click(("enlarge-section", 1usize), cx));
+    story.act(cx, |w, cx| {
+        w.press("ctrl-a", cx);
+        w.input("Consultar el mapa.", cx);
+        w.click("notes", cx);
+    });
+    story.act(cx, |w, cx| {
+        assert!(w.find("goal").visible());
+        w.click("inspector-export", cx);
+    });
+    story.act(cx, |w, cx| w.click("include", cx));
+    story.check_saved(cx, "Isla.");
+    let b = story.library.example().unwrap();
+    let d = &b.project.node(b.active).unwrap().details;
+    assert_eq!(d.notes, "Consultar el mapa.");
+    assert_eq!(d.synopsis, "Vera vuelve.");
+    assert!(!d.compile);
+}
