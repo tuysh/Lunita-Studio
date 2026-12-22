@@ -40,6 +40,7 @@ impl PaletteKind {
 enum Go {
     Action(Entry),
     Document(Id),
+    Settings,
     Keys,
     Trash,
     Dictionary,
@@ -164,6 +165,7 @@ impl Palette {
                             s.open_passage(id, None, w, cx);
                         }
                     }
+                    Go::Settings => s.open_settings(w, cx),
                     Go::Keys => s.shortcuts(w, cx),
                     Go::Trash => s.select(Id::TRASH, w, cx),
                     Go::Dictionary => s.show_dictionary(w, cx),

@@ -11,6 +11,7 @@ mod chrome;
 mod comments;
 mod pace;
 mod panels;
+mod preferences;
 mod proofreading;
 use proofreading::Review;
 mod plan;
@@ -50,6 +51,7 @@ actions!(
         Quit,
         ReturnHome,
         ShowKeys,
+        ShowSettings,
         ShowVersions,
         NewComment,
         ShowComments,
@@ -91,6 +93,7 @@ actions!(
 
 pub(super) fn bind(cx: &mut App) {
     cx.bind_keys([
+        KeyBinding::new("ctrl-,", ShowSettings, Some("Studio")),
         KeyBinding::new("f1", ShowKeys, Some("Studio || Welcome")),
         KeyBinding::new("ctrl-=", ZoomIn, Some("Studio")),
         KeyBinding::new("ctrl-+", ZoomIn, Some("Studio")),
@@ -110,6 +113,7 @@ impl gpui_kit::EventEmitter<Home> for Studio {}
 pub(super) struct Studio {
     writer: SettingsWriter,
     going_home: bool,
+    settings_open: bool,
     book: Entity<Workspace>,
     io: Worker,
     library: SharedLibrary,
@@ -188,6 +192,7 @@ impl Studio {
         let mut view = Self {
             clock,
             going_home: false,
+            settings_open: false,
             writer,
             book,
             editor,
@@ -585,6 +590,7 @@ impl Render for Studio {
                     },
                 ))
             })
+            .on_action(cx.listener(|s, _: &ShowSettings, w, cx| s.open_settings(w, cx)))
             .on_action(cx.listener(|s, _: &ShowKeys, w, cx| s.shortcuts(w, cx)))
             .on_action(cx.listener(|s, _: &ShowVersions, w, cx| s.show_versions(w, cx)))
             .on_action(cx.listener(|s, _: &NewComment, w, cx| s.comments(true, w, cx)))

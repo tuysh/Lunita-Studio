@@ -92,6 +92,15 @@ impl Studio {
         }
     }
 
+    pub(super) fn set_backups(&mut self, enabled: bool, w: &mut Window, cx: &mut Context<Self>) {
+        self.preference(cx, |p| p.backups = enabled);
+        if enabled {
+            self.schedule_archive(w, cx);
+        } else {
+            self.protection.timer = None;
+        }
+    }
+
     // Arm once per interval with edits. An idle window with no pending
     // changes never wakes to poll the archive.
     fn schedule_archive(&mut self, w: &mut Window, cx: &mut Context<Self>) {
@@ -220,12 +229,7 @@ impl Origin {
             }
             Self::Project(weak, _) => {
                 _ = weak.update(cx, |s, cx| {
-                    s.preference(cx, |p| p.backups = enabled);
-                    if enabled {
-                        s.schedule_archive(w, cx);
-                    } else {
-                        s.protection.timer = None;
-                    }
+                    s.set_backups(enabled, w, cx);
                 });
             }
         }

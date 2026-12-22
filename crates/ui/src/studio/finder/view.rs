@@ -288,14 +288,7 @@ impl Finder {
                         .when(!active, |e| e.hover(|e| e.bg(t.list_hover)));
                     let row = if s.scope == Scope::Project {
                         row.h_16()
-                            .child(
-                                icon(if node.is_folder() {
-                                    "folder"
-                                } else {
-                                    "file-text"
-                                })
-                                .text_color(t.muted_foreground),
-                            )
+                            .child(icon(node_icon(node, false)).text_color(t.muted_foreground))
                             .child(
                                 v_flex()
                                     .flex_1()

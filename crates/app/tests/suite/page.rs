@@ -1,6 +1,9 @@
 //! Production keyboard and pointer paths through the uncluttered page.
 use crate::support::Manuscript;
-use gpui_kit::{TestAppContext, test::TestWindowExt};
+use gpui_kit::{
+    AppContext, TestAppContext,
+    test::{TestQueryExt, TestWindowExt},
+};
 use lunita_application::Library;
 use lunita_domain::Mark;
 
@@ -111,11 +114,12 @@ fn view_bar_switches_modes_and_leaves_the_page_clear_in_focus_mode(cx: &mut Test
         assert!(w.find("view-bar").visible());
         w.click("settings", cx);
     });
-    story.act(cx, |w, cx| {
-        use gpui_kit::test::TestQueryExt;
-        let field = w.find_by_label("Barra de vistas");
-        w.within("popup-menu")
-            .click(field.path().last().unwrap().clone(), cx);
+    in_settings(cx, |w, cx| {
+        assert_eq!(w.find("pref-bar").checked(), Some(true));
+        w.click("pref-bar", cx);
+        w.render_frame(cx);
+        assert_eq!(w.find("pref-bar").checked(), Some(false));
+        w.click("settings-done", cx);
     });
     story.act(cx, |w, cx| {
         assert!(w.try_find("view-bar").is_none());
@@ -176,4 +180,98 @@ fn new_story_at_double_scale_can_edit_the_folder_and_cancel(cx: &mut TestAppCont
         w.click("story-back", cx);
     });
     story.check_saved(cx, "Una tarde.");
+}
+
+fn in_settings(cx: &mut TestAppContext, f: impl FnOnce(&mut gpui_kit::Window, &mut gpui_kit::App)) {
+    cx.run_until_parked();
+    let windows = cx.windows();
+    assert_eq!(windows.len(), 2);
+    let settings = windows
+        .into_iter()
+        .find(|window| {
+            window
+                .update(cx, |_, w, cx| {
+                    w.simulate_next_frame(cx);
+                    w.render_frame(cx);
+                    w.try_find("settings-window").is_some()
+                })
+                .unwrap()
+        })
+        .expect("a separate settings window");
+    cx.update_window(settings, |_, w, cx| f(w, cx)).unwrap();
+    cx.run_until_parked();
+}
+
+#[gpui_kit::test]
+fn settings_keep_the_story_and_preferences_when_switching_sections(cx: &mut TestAppContext) {
+    let story = Manuscript::open(cx, "Una historia.", 1.);
+    story.act(cx, |w, cx| w.press("ctrl-,", cx));
+    in_settings(cx, |w, cx| {
+        w.click("pref-dark", cx);
+        w.render_frame(cx);
+        assert_eq!(w.find("pref-dark").checked(), Some(true));
+        w.click(("settings-section", 1usize), cx);
+        w.render_frame(cx);
+        assert!(w.try_find("pref-dark").is_none());
+        w.click("pref-typewriter", cx);
+        w.click(("settings-section", 2usize), cx);
+        w.render_frame(cx);
+        w.click("pref-auto", cx);
+        w.click(("settings-section", 3usize), cx);
+        w.render_frame(cx);
+        w.click("pref-backups", cx);
+        w.click(("settings-section", 4usize), cx);
+        w.render_frame(cx);
+        assert!(w.find("pref-keys").visible());
+        w.press("escape", cx);
+    });
+    assert_eq!(cx.windows().len(), 1);
+    let prefs = story.library.preferences().unwrap();
+    assert!(prefs.dark && prefs.autocorrect && prefs.typewriter && !prefs.backups);
+    story.act(cx, |w, cx| w.click("settings", cx));
+    in_settings(cx, |w, cx| {
+        assert_eq!(w.find("pref-dark").checked(), Some(true));
+        w.click(("settings-section", 3usize), cx);
+        w.render_frame(cx);
+        w.click("pref-archive", cx);
+    });
+    story.act(cx, |w, cx| {
+        assert_eq!(w.find("automatic-backups").checked(), Some(false));
+        w.press("escape", cx);
+    });
+    story.check_saved(cx, "Una historia.");
+}
+
+#[gpui_kit::test]
+fn settings_keep_zoom_and_close_reachable_at_double_scale(cx: &mut TestAppContext) {
+    use gpui_kit::{ScrollDelta, point, px};
+    let story = Manuscript::open(cx, "Otra historia.", 2.);
+    story.act(cx, |w, cx| w.click("settings", cx));
+    in_settings(cx, |w, cx| {
+        assert!(w.find("settings-sections").visible());
+        assert!(w.find("settings-done").visible());
+        w.scroll(
+            "pref-dark",
+            ScrollDelta::Pixels(point(px(0.), px(-1500.))),
+            cx,
+        );
+        w.render_frame(cx);
+        assert!(w.find("pref-scale").visible());
+        w.click("pref-scale", cx);
+        w.render_frame(cx);
+        let menu = w.find("popup-menu").bounds();
+        assert!(menu.top() >= px(0.) && menu.bottom() <= w.viewport_size().height);
+        w.scroll(
+            "popup-menu",
+            ScrollDelta::Pixels(point(px(0.), px(-1200.))),
+            cx,
+        );
+        w.render_frame(cx);
+        assert!(w.find_by_label("200 %").visible());
+        w.press("escape", cx);
+        w.render_frame(cx);
+        assert!(w.find("settings-done").visible());
+        w.click("settings-done", cx);
+    });
+    assert_eq!(cx.windows().len(), 1);
 }

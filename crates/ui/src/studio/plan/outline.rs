@@ -159,11 +159,7 @@ impl Studio {
             section.map_or((node.words, own_goal as usize), |s| (s.words, s.goal));
         let is_group = section.is_some();
         let opened = !self.plan.folded.contains(&node.id);
-        let symbol = if is_group {
-            if opened { "folder-open" } else { "folder" }
-        } else {
-            "file-text"
-        };
+        let symbol = node_icon(node, opened);
         let indent = depth.saturating_sub(1).min(5) as f32 * 0.83;
         row = row.child(
             title()

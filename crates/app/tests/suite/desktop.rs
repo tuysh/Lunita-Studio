@@ -414,32 +414,28 @@ fn smallest_window_at_double_scale_keeps_primary_actions_and_selected_card_visib
         assert!(card.bounds().bottom() <= list.bounds().bottom());
     })
     .unwrap();
-    for (button, last) in [("project-menu", "Salir de Lunita"), ("settings", "200 %")] {
-        cx.run_until_parked();
-        cx.update_window(window.into(), |_, w, cx| {
-            w.click(button, cx);
-            w.render_frame(cx);
-            if button == "project-menu" {
-                assert!(w.find_by_label("Inicio y recientes").visible());
-            }
-            let menu = w.find("popup-menu").bounds();
-            assert!(menu.top() >= px(0.) && menu.bottom() <= w.viewport_size().height);
-            w.scroll(
-                "popup-menu",
-                gpui_kit::ScrollDelta::Pixels(gpui_kit::point(px(0.), px(-1200.))),
-                cx,
-            );
-            w.render_frame(cx);
-            let item = w.find_by_label(last);
-            assert!(item.visible());
-            assert!(item.bounds().bottom() <= menu.bottom());
-            w.press("escape", cx);
-            w.render_frame(cx);
-        })
-        .unwrap();
-        cx.executor()
-            .advance_clock(std::time::Duration::from_millis(300));
-    }
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, w, cx| {
+        w.click("project-menu", cx);
+        w.render_frame(cx);
+        assert!(w.find_by_label("Inicio y recientes").visible());
+        let menu = w.find("popup-menu").bounds();
+        assert!(menu.top() >= px(0.) && menu.bottom() <= w.viewport_size().height);
+        w.scroll(
+            "popup-menu",
+            gpui_kit::ScrollDelta::Pixels(gpui_kit::point(px(0.), px(-1200.))),
+            cx,
+        );
+        w.render_frame(cx);
+        let item = w.find_by_label("Salir de Lunita");
+        assert!(item.visible());
+        assert!(item.bounds().bottom() <= menu.bottom());
+        w.press("escape", cx);
+        w.render_frame(cx);
+    })
+    .unwrap();
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(300));
     cx.update_window(window.into(), |_, w, cx| {
         w.press("ctrl-1", cx);
         w.press("ctrl-shift-d", cx);

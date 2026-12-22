@@ -10,6 +10,18 @@ use gpui_kit::{
     prelude::*,
     rems,
 };
+use lunita_domain::{Id, Node};
+
+pub fn node_icon(node: &Node, expanded: bool) -> &'static str {
+    match node.id {
+        Id::MANUSCRIPT => "feather",
+        Id::RESEARCH => "book-open",
+        Id::TRASH => "trash",
+        _ if !node.is_folder() => "file-text",
+        _ if expanded && !node.children.is_empty() => "folder-open",
+        _ => "folder",
+    }
+}
 
 /// For title, command and comment filters only. Preserve ñ and never
 /// use this relaxed comparison to edit a writer's manuscript.
@@ -166,7 +178,25 @@ pub fn tiny() -> gpui_kit::Rems {
 
 #[cfg(test)]
 mod tests {
-    use super::{number, scene_number, word_progress};
+    use super::{node_icon, number, scene_number, word_progress};
+    use lunita_domain::{Id, Kind, Project};
+
+    #[test]
+    fn project_icons_distinguish_empty_folders_from_text_and_keep_root_identity() {
+        let mut project = Project::new("Libro").unwrap();
+        let folder = project.add(Id::MANUSCRIPT, Kind::Folder, "Isla").unwrap();
+        let symbol = |p: &Project, id, open| node_icon(p.node(id).unwrap(), open);
+        for open in [false, true] {
+            assert_eq!(symbol(&project, Id::MANUSCRIPT, open), "feather");
+            assert_eq!(symbol(&project, Id::RESEARCH, open), "book-open");
+            assert_eq!(symbol(&project, Id::TRASH, open), "trash");
+            assert_eq!(symbol(&project, folder, open), "folder");
+        }
+        let text = project.add(folder, Kind::Text, "Isla").unwrap();
+        assert_eq!(symbol(&project, folder, false), "folder");
+        assert_eq!(symbol(&project, folder, true), "folder-open");
+        assert_eq!(symbol(&project, text, false), "file-text");
+    }
 
     #[test]
     fn manuscript_labels_share_units_and_grouping() {

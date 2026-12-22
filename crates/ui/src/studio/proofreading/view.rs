@@ -9,10 +9,10 @@ use gpui_kit::{
     component::{
         ActiveTheme, Disableable, Sizable,
         button::{Button, ButtonVariants},
-        checkbox::Checkbox,
         h_flex,
         menu::{DropdownMenu, PopupMenuItem},
         scroll::ScrollableElement as _,
+        switch::Switch,
         v_flex,
     },
     div,
@@ -142,11 +142,11 @@ impl Studio {
 
     fn spelling_settings(&self, count: usize, cx: &Context<Self>) -> AnyElement {
         let t = cx.theme();
-        let live = Checkbox::new("live-spelling")
+        let live = Switch::new("live-spelling")
             .label("Subrayar al escribir")
             .checked(self.prefs.spelling)
             .on_change(cx.listener(|s, v: &bool, _, cx| s.preference(cx, |p| p.spelling = *v)));
-        let automatic = Checkbox::new("automatic-spelling")
+        let automatic = Switch::new("automatic-spelling")
             .label("Autocorregir al escribir")
             .checked(self.prefs.autocorrect)
             .on_change(cx.listener(|s, v: &bool, _, cx| s.preference(cx, |p| p.autocorrect = *v)));

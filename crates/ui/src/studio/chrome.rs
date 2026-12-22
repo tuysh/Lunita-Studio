@@ -21,7 +21,7 @@ use gpui_kit::{
     prelude::*,
     rems,
 };
-use lunita_application::{Preferences, SaveState, Typeface};
+use lunita_application::{Preferences, SaveState};
 use lunita_domain::Mark;
 use std::time::Duration;
 
@@ -145,14 +145,7 @@ impl Studio {
         });
     }
 
-    pub(super) fn quick_prefs(&self, in_rail: bool, cx: &Context<Self>) -> AnyElement {
-        let owner = cx.weak_entity();
-        let p = &self.prefs;
-        let (dark, steady, typewriter, scale) = (p.dark, p.reduced_motion, p.typewriter, p.scale);
-        let (spelling, automatic) = (p.spelling, p.autocorrect);
-        let show_bar = p.view_bar;
-        let review_label = self.tip(super::ReviewSpelling);
-        let can_review = !self.in_trash(cx) && !self.editor.read(cx).read_only(cx);
+    pub(super) fn settings_button(&self, in_rail: bool, cx: &Context<Self>) -> AnyElement {
         let button = if in_rail {
             view_button(
                 "settings",
@@ -160,94 +153,13 @@ impl Studio {
                 "Ajustes",
                 cx.theme().muted_foreground,
             )
-            .accessibility_label("Preferencias")
-            .tooltip("Preferencias")
         } else {
-            tool("settings", "settings", "Preferencias")
+            Button::new("settings").ghost().icon(icon("settings"))
         };
         button
-            .dropdown_menu(move |mut m, w, _| {
-                let toggle = |label, checked, f: fn(&mut Preferences)| {
-                    let owner = owner.clone();
-                    PopupMenuItem::new(label)
-                        .checked(checked)
-                        .on_click(move |_, _, cx| {
-                            _ = owner.update(cx, |s, cx| s.preference(cx, f));
-                        })
-                };
-                let bar = owner.clone();
-                let commands = owner.clone();
-                let keys = owner.clone();
-                let review = owner.clone();
-                m = fit_menu(m, w)
-                    .item(
-                        PopupMenuItem::new("Acceso rápido")
-                            .icon(icon("list"))
-                            .action(Box::new(super::ShowCommands))
-                            .on_click(move |_, w, cx| {
-                                _ = commands.update(cx, |s, cx| s.palette(false, w, cx));
-                            }),
-                    )
-                    .item(
-                        PopupMenuItem::new("Atajos de teclado · F1")
-                            .icon(icon("keyboard"))
-                            .on_click(move |_, w, cx| {
-                                _ = keys.update(cx, |s, cx| s.shortcuts(w, cx));
-                            }),
-                    )
-                    .separator()
-                    .label("Escritura")
-                    .item(toggle("Tema oscuro", dark, |p| p.dark = !p.dark))
-                    .item(
-                        PopupMenuItem::new("Barra de vistas")
-                            .checked(show_bar)
-                            .on_click(move |_, w, cx| {
-                                _ = bar.update(cx, |s, cx| {
-                                    s.preference(cx, |p| p.view_bar = !p.view_bar);
-                                    // This action relocates its own trigger. Send keyboard
-                                    // focus back to the page before the old bar disappears.
-                                    s.focus_content(w, cx);
-                                });
-                            }),
-                    )
-                    .item(toggle("Máquina de escribir", typewriter, |p| {
-                        p.typewriter = !p.typewriter
-                    }))
-                    .item(toggle("Reducir movimiento", steady, |p| {
-                        p.reduced_motion = !p.reduced_motion
-                    }))
-                    .separator()
-                    .label("Ortografía · Español")
-                    .item(
-                        PopupMenuItem::new(review_label.clone())
-                            .icon(icon("spell-check"))
-                            .disabled(!can_review)
-                            .on_click(move |_, w, cx| {
-                                _ = review.update(cx, |s, cx| s.review_step(true, w, cx));
-                            }),
-                    )
-                    .item(toggle("Subrayar al escribir", spelling, |p| {
-                        p.spelling = !p.spelling
-                    }))
-                    .item(toggle("Autocorregir al escribir", automatic, |p| {
-                        p.autocorrect = !p.autocorrect
-                    }))
-                    .separator()
-                    .label("Tamaño de la interfaz");
-                for percent in [90, 100, 110, 125, 150, 175, 200] {
-                    let owner = owner.clone();
-                    let factor = percent as f32 / 100.;
-                    m = m.item(
-                        PopupMenuItem::new(format!("{percent} %"))
-                            .checked(scale == factor)
-                            .on_click(move |_, _, cx| {
-                                _ = owner
-                                    .update(cx, |s, cx| s.preference(cx, |p| p.scale = factor));
-                            }),
-                    );
-                }
-                m
-            })
+            .accessibility_label("Ajustes")
+            .tooltip("Ajustes · Ctrl+,")
+            .on_click(cx.listener(|s, _, w, cx| s.open_settings(w, cx)))
             .into_any_element()
     }
 
@@ -466,7 +378,8 @@ impl Studio {
                     ),
             );
         }
-        rail.child(div().flex_1()).child(self.quick_prefs(true, cx))
+        rail.child(div().flex_1())
+            .child(self.settings_button(true, cx))
     }
 
     fn home_link(&self, cx: &Context<Self>) -> Button {
@@ -654,7 +567,9 @@ impl Studio {
                                 ),
                         )
                     })
-                    .when(!index && !rail, |v| v.child(self.quick_prefs(false, cx))),
+                    .when(!index && !rail, |v| {
+                        v.child(self.settings_button(false, cx))
+                    }),
             );
         // Keep the panel backgrounds anchored to the window, independent
         // of where the desktop places its window controls.
@@ -712,7 +627,7 @@ impl Studio {
             .child(icon("chevron-down").size_3p5())
             .tooltip("Tipografía del editor")
             .dropdown_menu(move |mut menu, w, _| {
-                for option in [Typeface::Serif, Typeface::Sans, Typeface::Mono] {
+                for option in super::preferences::FACES {
                     let owner = owner.clone();
                     menu = menu.item(
                         PopupMenuItem::new(theme::family(option))
@@ -736,9 +651,7 @@ impl Studio {
             .child(icon("chevron-down").size_3p5())
             .tooltip("Tamaño de la letra")
             .dropdown_menu(move |mut menu, w, _| {
-                for value in [
-                    12, 14, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 28, 32, 36, 38,
-                ] {
+                for value in super::preferences::SIZES {
                     let owner = owner.clone();
                     menu = menu.item(
                         PopupMenuItem::new(value.to_string())
@@ -759,7 +672,7 @@ impl Studio {
         tool("spacing", "list-chevrons-up-down", "Interlineado")
             .dropdown_menu(move |mut menu, w, _| {
                 menu = menu.label("Interlineado");
-                for value in [1.25, 1.4, 1.5, 1.65, 1.8, 2.] {
+                for value in super::preferences::SPACING {
                     let owner = owner.clone();
                     menu = menu.item(
                         PopupMenuItem::new(format!("{value:.2}").replace('.', ","))

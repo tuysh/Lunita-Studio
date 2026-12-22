@@ -208,6 +208,8 @@ pub fn apply(prefs: &Preferences, cx: &mut App) {
         c.button_danger_active = pair(0x812338, 0xf69aaa);
         c.caret = c.primary;
         c.ring = c.primary;
+        c.switch = pair(0x888391, 0x767180);
+        c.switch_thumb = c.primary_foreground;
         c.muted = pair(0xf3f0f2, 0x312f35);
         c.muted_foreground = pair(0x67636c, 0xbfbac5);
         c.secondary = c.muted;
@@ -226,6 +228,7 @@ pub fn apply(prefs: &Preferences, cx: &mut App) {
         c.selection = pair(0xada962, 0xc0a6ff).opacity(if dark { 0.32 } else { 0.28 });
         t.motion = Default::default();
         if prefs.reduced_motion {
+            t.motion.spring_move = gpui_kit::base::Spring::new(Duration::ZERO);
             t.motion.duration_fast = Duration::ZERO;
             t.motion.duration_normal = Duration::ZERO;
             t.motion.duration_slow = Duration::ZERO;

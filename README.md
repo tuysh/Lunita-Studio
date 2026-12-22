@@ -20,7 +20,7 @@ Elige **Nueva historia** y escribe un título. Decide dónde guardar el archivo 
 
 ## La página de escritura
 
-La barra vertical reúne las cuatro vistas del libro. Usa el engranaje de **Ajustes → Barra de vistas** para ocultarla. El menú de arriba conserva el nombre de la vista actual y sus atajos. Puedes plegar el índice con **Ctrl+Mayús+B** y consultar las notas y la sinopsis con **F7**.
+La barra vertical reúne las cuatro vistas del libro. Para ocultarla, abre [**Ajustes**](docs/guia.md#personaliza-lunita) con el engranaje y desactiva **Barra de vistas** en **Apariencia**. El menú de arriba conserva el nombre de la vista actual y sus atajos. Puedes plegar el índice con **Ctrl+Mayús+B** y consultar las notas y la sinopsis con **F7**.
 
 Selecciona una frase para darle formato o comentarla. Pulsa **Esc** para ocultar la barra flotante sin perder la selección. En [**Aa**](docs/img/formato.png) puedes cambiar la letra y el espaciado, resaltar un fragmento o abrir la ortografía.
 

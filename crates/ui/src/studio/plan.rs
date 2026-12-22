@@ -301,13 +301,7 @@ impl Studio {
                     }
                 });
             })
-            .on_drag(
-                Drag {
-                    id,
-                    title: node.title.clone(),
-                },
-                |drag, _, _, cx| cx.new(|_| drag.clone()),
-            )
+            .on_drag(Drag::from(node), |drag, _, _, cx| cx.new(|_| drag.clone()))
             .drag_over::<Drag>(|e, _, _, cx| {
                 e.border_1()
                     .border_color(cx.theme().primary)

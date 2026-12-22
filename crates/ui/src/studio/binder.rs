@@ -9,6 +9,7 @@ use gpui_kit::{
         button::{Button, ButtonVariants},
         h_flex,
         menu::{ContextMenuExt, DropdownMenu, PopupMenu, PopupMenuItem},
+        tooltip::Tooltip,
         v_flex,
     },
     div,
@@ -16,7 +17,7 @@ use gpui_kit::{
     relative, rems, uniform_list,
 };
 use lunita_application::{Result, Workspace};
-use lunita_domain::{Id, Kind, Location, Project, Status};
+use lunita_domain::{Id, Kind, Location, Node, Project, Status};
 use std::collections::BTreeSet;
 
 // Give short outlines the full line height. Reduce it only as far as
@@ -28,11 +29,10 @@ fn row_height(height: f32, rows: usize) -> f32 {
     (space / rows.max(1) as f32 - 0.06).clamp(2.14, 2.78)
 }
 
-fn indentation(depth: usize, folder: bool) -> f32 {
-    if depth == 0 {
-        return 0.;
-    }
-    0.55 + 0.92 * (depth - 1).min(6) as f32 + if folder { 0. } else { 0.95 }
+// Reserve the same disclosure column for siblings so their icons and titles line up.
+fn indentation(depth: usize, compact: bool) -> f32 {
+    let step = if compact { 0.625 } else { 0.875 };
+    0.23 + step * depth.min(7) as f32
 }
 
 pub(super) struct Binder {
@@ -77,7 +77,18 @@ impl Binder {
 #[derive(Clone)]
 pub(super) struct Drag {
     pub(super) id: Id,
-    pub(super) title: String,
+    title: String,
+    symbol: &'static str,
+}
+
+impl From<&Node> for Drag {
+    fn from(node: &Node) -> Self {
+        Self {
+            id: node.id,
+            title: node.title.clone(),
+            symbol: node_icon(node, false),
+        }
+    }
 }
 
 impl Render for Drag {
@@ -93,7 +104,7 @@ impl Render for Drag {
             .px_3()
             .text_sm()
             .shadow_md()
-            .child(icon("file-text"))
+            .child(icon(self.symbol))
             .child(self.title.clone())
     }
 }
@@ -428,10 +439,10 @@ impl Studio {
         let focused = this.binder.focus.is_focused(w);
         let open = this.binder.expanded.contains(&id);
         let folder = node.is_folder();
+        let kind = if folder { "Carpeta" } else { "Texto" };
+        let compact = this.prefs.left_width < 15.;
         let manuscript = id == Id::MANUSCRIPT;
         let research = id == Id::RESEARCH;
-        let trash = id == Id::TRASH;
-        let root_icon = research || trash;
         let toggle = owner.downgrade();
         let pick = owner.downgrade();
         let drop = owner.downgrade();
@@ -477,22 +488,24 @@ impl Studio {
             .aria_level(depth + 1)
             .aria_label(if id == Id::TRASH {
                 format!("Papelera · {}", this.trash.count_label())
+            } else if id.is_root() {
+                node.title.clone()
             } else {
-                format!("{} · {}", node.title, node.details.status.label())
+                format!("{} · {kind} · {}", node.title, node.details.status.label())
             })
             .aria_selected(active)
-            .when(folder, |el| el.aria_expanded(open))
+            .when(!node.children.is_empty(), |el| el.aria_expanded(open))
             .test_support()
             .w_full()
             .h_full()
             .relative()
-            .px(rems(0.49))
-            .gap_1()
+            .px(rems(if compact { 0.3 } else { 0.49 }))
+            .gap(rems(if compact { 0.125 } else { 0.25 }))
             .rounded_md()
             .cursor_pointer()
             .text_size(rems(1.0))
             .text_color(ink)
-            .when(id.is_root() || active, |e| {
+            .when(folder || active, |e| {
                 e.font_weight(gpui_kit::FontWeight::MEDIUM)
             })
             .when(active, |e| {
@@ -509,21 +522,30 @@ impl Studio {
             })
             .when(active && focused, |e| e.border_1().border_color(t.ring))
             .when(!active, |e| e.hover(|el| el.bg(t.list_hover)))
-            .when(folder, |e| e.child(control))
-            .when(root_icon, |e| {
-                e.child(
-                    icon(if research { "book-open" } else { "trash" })
-                        .flex_none()
-                        .size(rems(1.06))
-                        .text_color(t.muted_foreground),
-                )
-            })
+            .child(control)
+            .child(
+                icon(node_icon(node, open))
+                    .flex_none()
+                    .size(rems(1.06))
+                    .text_color(if active || manuscript {
+                        t.primary
+                    } else if folder {
+                        ink
+                    } else {
+                        t.muted_foreground
+                    }),
+            )
             .child(
                 div()
                     .pl_0p5()
                     .flex_1()
                     .min_w_0()
                     .truncate()
+                    .id(("tree-title", id.get()))
+                    .when(!id.is_root(), |el| {
+                        let tip = format!("{kind} · {}", node.title);
+                        el.tooltip(move |w, cx| Tooltip::new(tip.clone()).build(w, cx))
+                    })
                     .child(node.title.clone()),
             )
             .when(id == Id::TRASH && !node.children.is_empty(), |e| {
@@ -593,13 +615,7 @@ impl Studio {
                 });
             })
             .when(!id.is_root(), |e| {
-                e.on_drag(
-                    Drag {
-                        id,
-                        title: node.title.clone(),
-                    },
-                    |data, _, _, cx| cx.new(|_| data.clone()),
-                )
+                e.on_drag(Drag::from(node), |data, _, _, cx| cx.new(|_| data.clone()))
             })
             .drag_over::<Drag>(|el, _, _, cx| {
                 el.bg(cx.theme().sidebar_accent)
@@ -619,12 +635,8 @@ impl Studio {
                 content_size(w).height / w.rem_size(),
                 this.binder.rows.len(),
             )))
-            .pl(rems(if root_icon {
-                0.23
-            } else {
-                0.93 + indentation(depth, folder)
-            }))
-            .pr(rems(0.9))
+            .pl(rems(indentation(depth, compact)))
+            .pr(rems(if compact { 0.45 } else { 0.9 }))
             .pb(rems(0.13))
             .pt(rems(if research { 0.41 } else { 0.13 }))
             .child(visual)
@@ -675,7 +687,7 @@ impl Studio {
                     .flex_none()
                     .px_4()
                     .gap_1()
-                    .when(settings_here, |v| v.child(self.quick_prefs(false, cx)))
+                    .when(settings_here, |v| v.child(self.settings_button(false, cx)))
                     .child(
                         Button::new("book-goal")
                             .ghost()
@@ -743,9 +755,12 @@ mod tests {
 
     #[test]
     fn a_deep_tree_always_leaves_room_for_the_scene_title() {
-        assert!(indentation(2, false) > indentation(1, false));
-        assert_eq!(indentation(100, false), indentation(7, false));
-        assert!(indentation(100, true) + 1.26 < 8.);
+        for compact in [false, true] {
+            assert!(indentation(2, compact) > indentation(1, compact));
+            assert_eq!(indentation(100, compact), indentation(7, compact));
+        }
+        assert!(indentation(100, true) + 1.26 + 1.06 < 7.);
+        assert!(indentation(100, false) + 1.26 + 1.06 < 9.);
         assert!(row_height(16., 11) < row_height(58., 11));
         assert!(row_height(58., 19) * 19. < 48.5);
         assert_eq!(row_height(58., 1_000), 2.14);

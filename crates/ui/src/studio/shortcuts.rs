@@ -93,6 +93,7 @@ const FIXED: &[(&str, &str)] = &[
     ("Reordenar o anidar", "Ctrl+Mayús+↑ ↓ ← →"),
     ("Mover a la papelera en el índice", "Supr"),
     ("Salir de concentración", "Esc"),
+    ("Ajustes", "Ctrl+,"),
     ("Atajos de teclado", "F1"),
     ("Cerrar ventana", "Ctrl+Q"),
 ];

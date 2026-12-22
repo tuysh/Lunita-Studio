@@ -5,9 +5,9 @@ use gpui_kit::{
     component::{
         ActiveTheme, Disableable, Sizable, WindowExt,
         button::{Button, ButtonVariants},
-        checkbox::Checkbox,
         h_flex,
         input::{Input, InputEvent, InputState},
+        switch::Switch,
         v_flex,
     },
     div,
@@ -332,7 +332,7 @@ impl Center {
         } else {
             "La protección automática está desactivada en este equipo. Tus copias existentes se conservan.".into()
         };
-        let automatic = Checkbox::new("automatic-backups")
+        let automatic = Switch::new("automatic-backups")
             .label("Copias automáticas")
             .checked(self.enabled)
             .disabled(self.busy)

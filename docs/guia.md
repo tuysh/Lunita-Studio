@@ -8,13 +8,27 @@ Si instalaste **Flatpak**, guarda tus historias en **Documentos**. Si prefieres 
 
 ## Encuentra tu espacio de escritura
 
-En la barra vertical izquierda puedes pasar de **Escribir** a **Fichas**, **Esquema** y **Atlas**. El cambio conserva la escena activa. Si prefieres trabajar sin esa barra, abre el engranaje de abajo y desmarca **Barra de vistas**. El engranaje queda al pie del índice o, si también lo pliegas, en la parte superior. Cuando la ventana es pequeña la barra se oculta automáticamente para que quepan los paneles. El menú superior y los atajos **Ctrl+1** a **Ctrl+4** siguen disponibles.
+En la barra vertical izquierda puedes pasar de **Escribir** a **Fichas**, **Esquema** y **Atlas**. El cambio conserva la escena activa. Si prefieres trabajar sin esa barra, abre [**Ajustes**](#personaliza-lunita) con el engranaje de abajo y desactiva **Barra de vistas** en **Apariencia**. El engranaje queda al pie del índice o, si también lo pliegas, en la parte superior. Cuando la ventana es pequeña la barra se oculta automáticamente para que quepan los paneles. El menú superior y los atajos **Ctrl+1** a **Ctrl+4** siguen disponibles.
 
 La doble flecha junto al título de la historia o **Ctrl+Mayús+B** oculta el índice. **F7** muestra la sinopsis, las notas y la meta en el [Inspector](img/inspector.png). Si la ventana es muy estrecha, abre el panel que necesites y vuelve al manuscrito al terminar. Al actualizar, Lunita respeta la disposición y la tipografía que habías guardado.
 
 Selecciona unas palabras para ver las acciones de **negrita**, *cursiva*, subrayado y comentario. Pulsa **Esc** para seguir leyendo sin perder la selección. El menú **Aa** también permite tachar y resaltar texto, ajustar la letra y el interlineado o abrir la revisión ortográfica.
 
 ![Formato, tamaño de letra, espaciado y revisión en el menú Aa](img/formato.png)
+
+## Personaliza Lunita
+
+Con una historia abierta, pulsa el engranaje de **Ajustes** o usa **Ctrl + coma**. Elige una sección a la izquierda. Si la ventana es estrecha, pulsa el nombre de la sección en la parte superior para cambiar de una a otra.
+
+![Ventana de Ajustes con la sección Apariencia y sus interruptores](img/ajustes.png)
+
+- En **Apariencia** puedes activar el tema oscuro, mostrar la barra de vistas, reducir las animaciones y ampliar la interfaz hasta el 200 %.
+- En **Escritura** prueba la tipografía, el tamaño de letra y el interlineado en las dos líneas de muestra. Estos ajustes cambian cómo ves el texto en el editor. El [diseño de la exportación](#portada-y-páginas) se elige por separado.
+- En **Ortografía** puedes activar el subrayado y la autocorrección por separado, revisar tu texto o consultar el diccionario de la historia.
+- En **Copias de seguridad** decide si quieres copias automáticas y consulta las que ya tienes. Aunque desactives las copias, Lunita sigue guardando tus cambios en el archivo de la historia.
+- En **Atajos** personaliza las teclas o abre **Acceso rápido** para buscar una acción por su nombre.
+
+Las preferencias se guardan al cambiarlas y se aplican a todas tus historias en este equipo. Pulsa **Listo** o **Esc** para volver al manuscrito.
 
 ## Si vienes de Scrivener
 
@@ -115,7 +129,7 @@ Abre *El faro dormido* y pulsa **F5**. Desplázate hasta *La casa azul* para lee
 
 ![Dos escenas consecutivas separadas por una línea y el título de La casa azul](img/continuo.png)
 
-Pulsa el botón de concentración junto a **Aa** o usa **F11** para ocultar los paneles y la barra de vistas. Al escribir se desvanecen los controles sin mover el texto. Mueve el puntero o pulsa **Tab** para volver a verlos. Con **Salir · F11**, **Esc** o **F11** vuelves a la disposición anterior. Si prefieres mantener la línea de escritura cerca del centro, abre **Preferencias** y activa **Máquina de escribir**. En ese menú también puedes activar **Tema oscuro**, reducir el movimiento y ampliar la interfaz hasta el 200 %.
+Pulsa el botón de concentración junto a **Aa** o usa **F11** para ocultar los paneles y la barra de vistas. Al escribir se desvanecen los controles sin mover el texto. Mueve el puntero o pulsa **Tab** para volver a verlos. Con **Salir · F11**, **Esc** o **F11** vuelves a la disposición anterior. Si prefieres mantener la línea de escritura cerca del centro, abre **Ajustes → Escritura** y activa **Máquina de escribir**.
 
 ![Escritura sin paneles en el tema oscuro de Lunita](img/concentracion.png)
 
@@ -157,7 +171,7 @@ Prueba a pegar «Un pajaro voló sobre la la casa». El subrayado ondulado marca
 
 **Nombres propios.** Elige **Añadir al diccionario** para que Lunita recuerde un nombre de personaje o un topónimo inventado en esta historia. Se guarda en el archivo `.lun`. Si en otra escena te equivocas por una letra, puede aparecer la grafía guardada entre las sugerencias. Abre **Diccionario** para buscar y quitar términos. **Deshacer eliminación** recupera el último que retiraste.
 
-**Mientras escribes.** El subrayado viene activado y puedes desactivarlo sin perder la revisión con F3. Si también quieres sustituciones automáticas, activa **Autocorregir al escribir** en el panel o en **Preferencias**. Escribe «arbol» y pulsa espacio o Intro. Lunita lo cambia por «árbol». Un **Ctrl+Z** recupera «arbol» y conserva el espacio o el salto de línea. El texto que pegues se mantiene tal como lo pegaste.
+**Mientras escribes.** El subrayado viene activado y puedes desactivarlo sin perder la revisión con F3. Si también quieres sustituciones automáticas, activa **Autocorregir al escribir** en el panel o en **Ajustes → Ortografía**. Escribe «arbol» y pulsa espacio o Intro. Lunita lo cambia por «árbol». Un **Ctrl+Z** recupera «arbol» y conserva el espacio o el salto de línea. El texto que pegues se mantiene tal como lo pegaste.
 
 La revisión en español funciona en tu equipo con [Spellbook y el diccionario panhispánico RLA-ES](../crates/proofreading/assets/ORIGEN.md). El corrector reconoce palabras y repeticiones contiguas. Las decisiones que dependen del sentido de una frase, como elegir entre «si» y «sí», quedan en tus manos.
 

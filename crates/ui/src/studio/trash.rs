@@ -286,11 +286,7 @@ impl Studio {
         } else {
             location.to_owned()
         };
-        let symbol = if node.is_folder() {
-            "folder"
-        } else {
-            "file-text"
-        };
+        let symbol = node_icon(node, false);
         h_flex()
             .id(("trash-item", id.get()))
             .w_full()

@@ -2,7 +2,7 @@
 use super::super::{ENTRIES, Entry, Studio, key, text};
 use super::{Choice, Go, PaletteKind};
 use crate::studio::Mode;
-use crate::widgets::search_key as fold;
+use crate::widgets::{node_icon, search_key as fold};
 use gpui_kit::App;
 use lunita_domain::Id;
 
@@ -47,6 +47,13 @@ impl Index {
                 aliases,
             );
         }
+        index.add(
+            Go::Settings,
+            "Ajustes",
+            "settings",
+            "Ctrl+,",
+            "preferencias configurar apariencia tamaño interfaz",
+        );
         index.add(
             Go::Keys,
             "Atajos de teclado",
@@ -112,11 +119,7 @@ impl Index {
                     .parent
                     .and_then(|k| p.node(k))
                     .map_or("", |n| n.title.as_str());
-                let icon = if node.is_folder() {
-                    "folder"
-                } else {
-                    "file-text"
-                };
+                let icon = node_icon(node, false);
                 index.add(Go::Document(id), &node.title, icon, parent, parent);
             }
         }
