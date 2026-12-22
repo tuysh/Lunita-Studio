@@ -1,4 +1,4 @@
-# Lunita Studio 1.5.0 para Linux
+# Lunita Studio 1.6.0 para Linux
 
 Cada historia es un archivo local `.lun`. Los proyectos de 1.0.0, 1.1.0, 1.1.1, 1.2.0, 1.2.1, 1.3.0 y 1.3.1 se pueden abrir directamente. Conserva una copia independiente de tus textos importantes.
 
@@ -11,7 +11,7 @@ Elige una de las dos descargas para Linux x86-64. Si también descargas `SHA256S
 Abre el paquete con el instalador de software o ejecuta estos comandos desde la carpeta de descargas.
 
 ```sh
-flatpak install --user ./Lunita-Studio-1.5.0-x86_64.flatpak
+flatpak install --user ./Lunita-Studio-1.6.0-x86_64.flatpak
 flatpak run me.lunita.Studio
 ```
 
@@ -32,8 +32,8 @@ El acceso a un único archivo desde el selector del sistema puede ser insuficien
 Activa el permiso de ejecución desde las propiedades del archivo o ejecuta lo siguiente.
 
 ```sh
-chmod +x ./Lunita-Studio-1.5.0-x86_64.AppImage
-./Lunita-Studio-1.5.0-x86_64.AppImage
+chmod +x ./Lunita-Studio-1.6.0-x86_64.AppImage
+./Lunita-Studio-1.6.0-x86_64.AppImage
 ```
 
 Si falta FUSE, añade `--appimage-extract-and-run`. En ambos formatos puedes añadir `--opengl` al comando de inicio si la ventana aparece en negro con Vulkan.
@@ -72,7 +72,7 @@ Si compilaste o recibiste el archivo `.tar.gz`, extrae la carpeta completa y eje
 
 Lunita guarda preferencias y accesos recientes en `$XDG_CONFIG_HOME/lunita-studio` y el ejemplo editable en `$XDG_DATA_HOME/lunita-studio`. Si las variables no están definidas se usan `~/.config` y `~/.local/share`. Tus historias se guardan en la carpeta que elijas.
 
-[Guía con capturas](https://github.com/tuysh/Lunita-Studio/blob/v1.5.0/docs/guia.md) · [Repositorio](https://github.com/tuysh/Lunita-Studio)
+[Guía con capturas](https://github.com/tuysh/Lunita-Studio/blob/v1.6.0/docs/guia.md) · [Repositorio](https://github.com/tuysh/Lunita-Studio)
 
 ## Miniaturas de portada
 
