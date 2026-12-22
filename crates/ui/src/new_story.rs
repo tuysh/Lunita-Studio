@@ -23,6 +23,7 @@ type Cancel = Box<dyn Fn(&mut Window, &mut App)>;
 pub(crate) struct NewStory {
     title: Entity<InputState>,
     folder: Entity<InputState>,
+    editing_folder: bool,
     template: Template,
     issue: Option<String>,
     submit: Submit,
@@ -95,6 +96,7 @@ impl NewStory {
         Self {
             title,
             folder,
+            editing_folder: false,
             template: Template::Blank,
             issue: None,
             submit,
@@ -150,14 +152,61 @@ impl NewStory {
             _=this.update_in(cx, |s,w,cx|{
                 match reply {
                     Ok(Ok(Some(paths))) => if let Some(dir) = paths.first() {
+                        s.editing_folder = false;
                         s.folder.update(cx, |input,cx| input.set_value(dir.display().to_string(),w,cx));
                     },
                     Ok(Ok(None)) => (),
-                    _ => s.issue = Some("El selector del sistema no está disponible. Puedes pegar la ruta de la carpeta.".into()),
+                    _ => {
+                        s.edit_folder(w, cx);
+                        s.issue = Some("No se pudo abrir el selector. Escribe o pega la ubicación de la carpeta.".into());
+                    }
                 }
                 cx.notify();
             });
         }).detach();
+    }
+
+    fn folder_button(&self, compact: bool, cx: &Context<Self>) -> Button {
+        let t = cx.theme();
+        let folder = PathBuf::from(self.folder.read(cx).value().as_ref());
+        let folder_name = folder
+            .file_name()
+            .unwrap_or(folder.as_os_str())
+            .to_string_lossy()
+            .into_owned();
+        Button::new("folder-name")
+            .outline()
+            .w_full()
+            .when(!compact, |b| b.large().h(rems(2.75)))
+            .disabled(self.busy)
+            .accessibility_label(format!("Editar ubicación · {}", folder.display()))
+            .tooltip(format!("Editar ubicación · {}", folder.display()))
+            .child(
+                h_flex()
+                    .w_full()
+                    .gap_2()
+                    .child(icon("folder").flex_none().text_color(t.primary))
+                    .child(div().flex_1().min_w_0().truncate().child(folder_name))
+                    .child(
+                        icon("pencil")
+                            .size_3p5()
+                            .flex_none()
+                            .text_color(t.muted_foreground),
+                    ),
+            )
+            .on_click(cx.listener(|s, _, w, cx| s.edit_folder(w, cx)))
+    }
+
+    fn edit_folder(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        self.editing_folder = true;
+        let folder = self.folder.clone();
+        w.on_next_frame(move |w, cx| {
+            folder.update(cx, |field, cx| {
+                field.focus(w, cx);
+                field.select_all(w, cx);
+            })
+        });
+        cx.notify();
     }
 
     pub(super) fn failed(&mut self, message: String, cx: &mut Context<Self>) {
@@ -173,7 +222,7 @@ impl NewStory {
         let dir = PathBuf::from(folder.trim());
         if !dir.is_absolute() {
             return Err(Failure::Message(
-                "Indica la ruta completa de una carpeta.".into(),
+                "Elige una carpeta o escribe su ubicación completa.".into(),
             ));
         }
         Ok(Request::story(dir.join(file), title, self.template))
@@ -197,10 +246,15 @@ impl Render for NewStory {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme();
         let height = w.viewport_size().height / w.rem_size();
+        // At high zoom, keep all four controls within reach before
+        // spending vertical space on headings and supporting text.
+        let minimal = height < 21.;
         let short = height < 31.;
         let compact = !self.inline || height < 39.;
         let narrow = w.viewport_size().width / w.rem_size() < 29.;
-        let gap = if short {
+        let gap = if minimal {
+            0.4
+        } else if short {
             0.55
         } else if compact {
             0.95
@@ -208,8 +262,9 @@ impl Render for NewStory {
             1.6
         };
         let file = file_name(&self.title.read(cx).value())
-            .unwrap_or_else(|_| "Proyecto de Lunita · .lun".into());
-        let hint = match self.template {
+            .map(|name| format!("Guardado automático · {name}"))
+            .unwrap_or_else(|_| "Lunita guardará tus cambios automáticamente.".into());
+        let hint = |kind| match kind {
             Template::Blank => "Una página en blanco para empezar a escribir.",
             Template::Novel => "Una primera parte y carpetas para personajes y lugares.",
             Template::Story => "Tres escenas para el inicio, el nudo y el desenlace.",
@@ -231,7 +286,7 @@ impl Render for NewStory {
             .w_full()
             .flex_none()
             .gap(rems(gap))
-            .when(self.inline, |d| {
+            .when(self.inline && !minimal, |d| {
                 d.child(
                     div()
                         .mt(rems(if short {
@@ -249,13 +304,13 @@ impl Render for NewStory {
             .child(
                 v_flex()
                     .gap(rems(if short { 0.3 } else { 0.5 }))
-                    .child(label("Título"))
+                    .when(!minimal, |v| v.child(label("Título")))
                     .child(input(&self.title, "Título de la historia")),
             )
             .child(
                 v_flex()
                     .gap(rems(if short { 0.3 } else { 0.5 }))
-                    .child(label("Estructura inicial"))
+                    .when(!minimal, |v| v.child(label("¿Cómo quieres empezar?")))
                     .child(
                         h_flex()
                             .gap_2()
@@ -265,14 +320,18 @@ impl Render for NewStory {
                                     Button::new(("template", ix))
                                         .outline()
                                         .selected(selected)
+                                        .aria_selected(selected)
                                         .when(selected, |b| {
                                             b.bg(t.sidebar_accent).border_color(t.primary)
                                         })
                                         .accessibility_label(title)
+                                        .when(minimal, |b| b.tooltip(hint(kind)))
                                         .disabled(self.busy)
                                         .flex_1()
                                         .min_w_0()
-                                        .h(rems(if short {
+                                        .h(rems(if minimal {
+                                            2.
+                                        } else if short {
                                             2.5
                                         } else if compact {
                                             2.9
@@ -314,43 +373,54 @@ impl Render for NewStory {
                                 },
                             )),
                     )
-                    .child(div().text_sm().text_color(t.muted_foreground).child(hint)),
+                    .when(!minimal, |v| {
+                        v.child(
+                            div()
+                                .text_sm()
+                                .text_color(t.muted_foreground)
+                                .child(hint(self.template)),
+                        )
+                    }),
             )
             .child(
                 v_flex()
                     .gap(rems(if short { 0.3 } else { 0.5 }))
-                    .child(label("Guardar en"))
+                    .when(!minimal, |v| v.child(label("Guardar en")))
                     .child(
                         h_flex()
                             .gap_2()
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .child(input(&self.folder, "Carpeta de destino")),
-                            )
+                            .child(div().flex_1().min_w_0().map(|v| {
+                                if self.editing_folder {
+                                    v.child(input(&self.folder, "Carpeta de destino"))
+                                } else {
+                                    v.child(self.folder_button(compact, cx))
+                                }
+                            }))
                             .child(
                                 tool("browse-folder", "folder-open", "Elegir carpeta")
                                     .outline()
-                                    .when(!compact, |b| b.large())
+                                    .when(!narrow, |b| b.label("Cambiar…"))
+                                    .when(!compact, |b| b.large().h(rems(2.75)))
                                     .disabled(self.busy)
                                     .on_click(cx.listener(|s, _, w, cx| s.browse(w, cx))),
                             ),
                     )
-                    .child(
-                        h_flex()
-                            .gap_1p5()
-                            .text_color(t.muted_foreground)
-                            .child(icon("file-text").size_3p5())
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .text_size(rems(0.81))
-                                    .truncate()
-                                    .child(file),
-                            ),
-                    ),
+                    .when(!minimal, |v| {
+                        v.child(
+                            h_flex()
+                                .gap_1p5()
+                                .text_color(t.muted_foreground)
+                                .child(icon("check-check").size_3p5())
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .text_size(rems(0.81))
+                                        .truncate()
+                                        .child(file),
+                                ),
+                        )
+                    }),
             )
             .when_some(self.issue.clone(), |v, e| {
                 v.child(div().text_sm().text_color(t.danger).child(e))

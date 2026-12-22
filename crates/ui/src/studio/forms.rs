@@ -32,6 +32,9 @@ impl Studio {
         let p = state.project();
         let (title, initial, submit) = match field {
             Field::Add(_, Kind::Folder) => ("Nueva carpeta", String::new(), "Crear carpeta"),
+            Field::Add(parent, Kind::Text) if p.root(parent) == Some(Id::RESEARCH) => {
+                ("Nuevo documento", String::new(), "Crear documento")
+            }
             Field::Add(_, Kind::Text) => ("Nueva escena", String::new(), "Crear escena"),
             Field::Rename(id) => (
                 "Cambiar título",
@@ -93,7 +96,7 @@ impl Studio {
                 .parse::<u32>()
                 .map_err(|_| Failure::Message("Escribe un número entero de palabras.".into()))
         };
-        if value.is_empty() && !matches!(field, Field::Tag(_)) {
+        if value.is_empty() && !matches!(field, Field::Tag(_) | Field::Goal(_) | Field::BookGoal) {
             return Err(Failure::Message("Escribe un nombre para continuar.".into()));
         }
         let mut select = None;

@@ -23,7 +23,8 @@ fn publication_switches_formats_and_compiles_pending_changes(cx: &mut TestAppCon
                 .unwrap()
                 .ends_with(".epub")
         );
-        assert!(w.find_by_label("Crear EPUB").visible());
+        assert_eq!(w.find("compile-book").label(), Some("Exportar"));
+        assert_eq!(w.find("EPUB").selected(), Some(true));
         w.click("DOCX", cx);
     });
     story.act(cx, |w, cx| w.click("compile-book", cx));
@@ -106,4 +107,33 @@ fn pdf_design_is_saved_with_the_story_before_compilation(cx: &mut TestAppContext
     assert!(!story_file.design.pages.indent);
     let file = std::fs::read(story.library.default_dir().join("La última marea.pdf")).unwrap();
     assert!(file.starts_with(b"%PDF-"));
+}
+
+#[gpui_kit::test]
+fn export_from_toolbar_tracks_the_chosen_folder(cx: &mut TestAppContext) {
+    let story = Manuscript::open(cx, "El puerto.", 1.);
+    story.act(cx, |w, cx| w.click("export", cx));
+    story.act(cx, |w, cx| {
+        assert_eq!(w.find("DOCX").label(), Some("Word"));
+        let field = w.find_by_label("Guardar en");
+        w.within("publish-destination")
+            .click(field.path().last().unwrap().clone(), cx);
+        w.press("ctrl-a", cx);
+        w.input("Revisiones/Julio.docx", cx);
+    });
+    story.act(cx, |w, cx| {
+        assert_eq!(
+            w.find("export-folder").label(),
+            Some("Carpeta · Revisiones")
+        );
+        w.click("EPUB", cx);
+    });
+    story.act(cx, |w, cx| {
+        assert_eq!(
+            w.find_by_label("Guardar en").value(),
+            Some("Revisiones/Julio.epub")
+        );
+        w.press("escape", cx);
+    });
+    story.check_saved(cx, "El puerto.");
 }

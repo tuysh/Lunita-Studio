@@ -292,7 +292,7 @@ impl Margin {
         } else if self.passage.is_none() {
             format!("Selecciona texto y usa «{}».", self.shortcut)
         } else {
-            "Los comentarios quedan fuera de la compilación.".into()
+            "Los comentarios no se exportan.".into()
         };
         v_flex()
             .gap_3()

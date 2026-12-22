@@ -567,7 +567,7 @@ impl Studio {
                         panel.child(
                             div().mt_2().child(
                                 Checkbox::new("include")
-                                    .label("Incluir al compilar")
+                                    .label("Incluir al exportar")
                                     .checked(d.compile)
                                     .on_change(cx.listener(move |s, value: &bool, w, cx| {
                                         s.update_details(id, w, cx, |d| d.compile = *value)

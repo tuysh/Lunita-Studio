@@ -156,3 +156,24 @@ fn escape_hides_formatting_without_losing_the_selected_passage(cx: &mut TestAppC
     story.act(cx, |w, _| assert!(w.find("selection-tools").visible()));
     story.check_saved(cx, "Cerca de casa.");
 }
+
+#[gpui_kit::test]
+fn new_story_at_double_scale_can_edit_the_folder_and_cancel(cx: &mut TestAppContext) {
+    use gpui_kit::test::TestQueryExt;
+    let story = Manuscript::open(cx, "Una tarde.", 2.);
+    story.act(cx, |w, cx| w.press("ctrl-shift-n", cx));
+    story.act(cx, |w, cx| {
+        let bounds = w.find("create-story").bounds();
+        assert!(bounds.bottom() <= w.viewport_size().height);
+        assert!(bounds.right() <= w.viewport_size().width);
+        w.click("folder-name", cx);
+    });
+    story.act(cx, |w, cx| {
+        assert_eq!(
+            w.find_by_label("Carpeta de destino").value(),
+            story.library.default_dir().to_str()
+        );
+        w.click("story-back", cx);
+    });
+    story.check_saved(cx, "Una tarde.");
+}

@@ -207,8 +207,8 @@ fn describe(entry: Entry) -> (&'static str, &'static str) {
             "chart-no-axes-column",
             "temporizador cronómetro sesión tiempo metas diarias historial estadísticas palabras",
         ),
-        "ToggleBinder" => ("panel-left", "barra lateral árbol izquierdo"),
-        "ToggleInspector" => ("panel-right", "panel derecho sinopsis notas"),
+        "ToggleBinder" => ("panel-left", "barra lateral árbol índice izquierdo"),
+        "ToggleInspector" => ("panel-right", "panel derecho sinopsis notas resumen"),
         "FocusTree" => ("folder", "organizar carpetas árbol"),
         "ShowVersions" => ("rotate-ccw-clock", "historial versiones recuperar comparar"),
         "ShowComments" => (
@@ -228,7 +228,7 @@ fn describe(entry: Entry) -> (&'static str, &'static str) {
         "NewProject" => ("book-plus", "crear proyecto plantilla novela relato"),
         "OpenProject" => ("folder", "proyecto lun archivo"),
         "ImportBook" => ("file-input", "abrir convertir word docx txt rtf scrivener"),
-        "Save" => ("save", "escribir disco"),
+        "Save" => ("save", "guardar cambios ahora"),
         "SaveCopy" => ("save", "duplicar guardar como proyecto"),
         "ShowBackups" => (
             "shield-check",
@@ -236,9 +236,9 @@ fn describe(entry: Entry) -> (&'static str, &'static str) {
         ),
         "Compile" => (
             "book-up",
-            "exportar pdf portada word epub docx libro publicar html markdown txt capítulos",
+            "compilar pdf portada word epub docx libro publicar html markdown txt capítulos compartir libreoffice enviar guardar como texto web",
         ),
-        "NewScene" => ("file-plus", "añadir crear capítulo documento"),
+        "NewScene" => ("file-plus", "añadir crear capítulo documento página"),
         "NewFolder" => ("folder-plus", "añadir crear parte"),
         "NextScene" => ("arrow-right", "avanzar"),
         "PreviousScene" => ("arrow-left", "retroceder"),

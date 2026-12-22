@@ -50,7 +50,7 @@ pub(super) struct Panels {
 
 const MIN_PAGE: f32 = 30.;
 const BOTH: f32 = 34.;
-const VIEW_BAR: f32 = 4.25;
+const VIEW_BAR: f32 = 4.85;
 
 impl Panels {
     fn layout(

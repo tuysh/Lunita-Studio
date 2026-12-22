@@ -439,8 +439,6 @@ impl Studio {
         let t = cx.theme();
         let ink = if active {
             t.foreground
-        } else if manuscript {
-            t.muted_foreground
         } else {
             t.sidebar_foreground
         };
@@ -494,6 +492,9 @@ impl Studio {
             .cursor_pointer()
             .text_size(rems(1.0))
             .text_color(ink)
+            .when(id.is_root() || active, |e| {
+                e.font_weight(gpui_kit::FontWeight::MEDIUM)
+            })
             .when(active, |e| {
                 e.bg(t.sidebar_accent).child(
                     div()
@@ -635,6 +636,11 @@ impl Studio {
         let t = cx.theme();
         let goal = p.goal() as usize;
         let summary = word_progress(p.words(), goal);
+        let hint = if goal == 0 {
+            "Fijar una meta de palabras para el manuscrito".to_owned()
+        } else {
+            format!("Meta del manuscrito · {summary}")
+        };
         let short = content_size(w).height / w.rem_size() < 32.;
         let settings_here = self.panels(w, cx).bar_width == 0.;
         v_flex()
@@ -651,7 +657,7 @@ impl Studio {
                     .key_context("Binder")
                     .track_focus(&self.binder.focus)
                     .role(Role::Tree)
-                    .aria_label("Árbol del proyecto")
+                    .aria_label("Índice del proyecto")
                     .on_key_down(cx.listener(Self::tree_key))
                     .child(
                         uniform_list("tree-rows", self.binder.rows.len(), move |range, w, cx| {
@@ -670,28 +676,41 @@ impl Studio {
                     .px_4()
                     .gap_1()
                     .when(settings_here, |v| v.child(self.quick_prefs(false, cx)))
-                    .child(div().flex_1())
-                    .when(goal > 0, |v| {
-                        v.child(
-                            Button::new("book-goal")
-                                .small()
-                                .ghost()
-                                .min_w_0()
-                                .tooltip(format!("Meta del manuscrito · {summary}"))
-                                .accessibility_label(format!("Meta del manuscrito · {summary}"))
-                                .child(
-                                    div()
-                                        .min_w_0()
-                                        .truncate()
-                                        .text_size(tiny())
-                                        .text_color(t.muted_foreground)
-                                        .child(summary),
-                                )
-                                .on_click(
-                                    cx.listener(|s, _, w, cx| s.prompt(Field::BookGoal, w, cx)),
-                                ),
-                        )
-                    }),
+                    .child(
+                        Button::new("book-goal")
+                            .ghost()
+                            .flex_1()
+                            .min_w_0()
+                            .px_2()
+                            .h(rems(if short { 2.25 } else { 2.8 }))
+                            .tooltip(hint.clone())
+                            .accessibility_label(hint)
+                            .child(
+                                v_flex()
+                                    .w_full()
+                                    .min_w_0()
+                                    .gap_1p5()
+                                    .child(
+                                        h_flex()
+                                            .w_full()
+                                            .gap_2()
+                                            .text_size(tiny())
+                                            .text_color(t.muted_foreground)
+                                            .child(icon("target").flex_none().size_4())
+                                            .child(div().min_w_0().truncate().child(
+                                                if goal == 0 {
+                                                    "Fijar meta de palabras".to_owned()
+                                                } else {
+                                                    summary
+                                                },
+                                            )),
+                                    )
+                                    .when(goal > 0, |v| {
+                                        v.child(meter(p.words() as f32 / goal as f32, cx))
+                                    }),
+                            )
+                            .on_click(cx.listener(|s, _, w, cx| s.prompt(Field::BookGoal, w, cx))),
+                    ),
             )
             .into_any_element()
     }

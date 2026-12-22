@@ -20,7 +20,7 @@ Elige **Nueva historia** y escribe un título. Decide dónde guardar el archivo 
 
 ## La página de escritura
 
-La barra vertical reúne las cuatro vistas del libro. Usa el engranaje de **Preferencias → Barra de vistas** para ocultarla. El menú de arriba conserva el nombre de la vista actual y sus atajos. Puedes plegar el índice con **Ctrl+Mayús+B** y consultar las notas y la sinopsis con **F7**.
+La barra vertical reúne las cuatro vistas del libro. Usa el engranaje de **Ajustes → Barra de vistas** para ocultarla. El menú de arriba conserva el nombre de la vista actual y sus atajos. Puedes plegar el índice con **Ctrl+Mayús+B** y consultar las notas y la sinopsis con **F7**.
 
 Selecciona una frase para darle formato o comentarla. Pulsa **Esc** para ocultar la barra flotante sin perder la selección. En [**Aa**](docs/img/formato.png) puedes cambiar la letra y el espaciado, resaltar un fragmento o abrir la ortografía.
 
@@ -30,7 +30,7 @@ Selecciona una frase para darle formato o comentarla. Pulsa **Esc** para ocultar
 
 ## Del esquema a la última revisión
 
-- **Organiza** escenas, carpetas y referencias en el árbol del proyecto. Pliega las partes terminadas para tener a mano las escenas en las que trabajas.
+- **Organiza** escenas, carpetas y referencias en el índice del proyecto. Pliega las partes terminadas para tener a mano las escenas en las que trabajas.
 - **Planifica** con las fichas agrupadas por parte. En [Esquema](docs/img/esquema.png) puedes plegar una carpeta sin perder su recuento de palabras. La indicación **Parcial** distingue las metas que solo cubren parte del texto. Las escenas conservan el mismo orden en las tres vistas.
 - **Conecta** personajes, lugares y tramas en el [Atlas de la historia](docs/guia.md#relaciona-personajes-lugares-y-tramas). Consulta sus apariciones y las escenas en común. En el mapa puedes ver y editar las relaciones sin cargar la prosa.
 - **Escribe** en una escena, recorre el libro en continuo o abre dos paneles desde el [menú de la vista actual](docs/img/vista.png). El pie identifica el panel activo y cuenta las palabras de la escena o de la selección. En **Concentración** los controles desaparecen al escribir y vuelven al mover el puntero.
@@ -55,10 +55,10 @@ Selecciona una frase para darle formato o comentarla. Pulsa **Esc** para ocultar
 | Cambiar entre Escribir, Fichas y Esquema | Ctrl+1, Ctrl+2 o Ctrl+3 |
 | Abrir el Atlas y su mapa de escenas | Ctrl+4 |
 | Consultar el progreso o iniciar una sesión | Ctrl+5 |
-| Enviar la selección del árbol a Papelera | Supr |
+| Enviar la selección del índice a Papelera | Supr |
 | Volver de una vista previa a Papelera | Esc |
 | Ver y recuperar copias de seguridad | Ctrl+Alt+B |
-| [Buscar un comando o abrir un documento](docs/guia.md#encuentra-comandos-y-documentos) | Ctrl+Mayús+P o Ctrl+P |
+| [Buscar una acción o abrir un documento](docs/guia.md#encuentra-acciones-y-documentos) | Ctrl+Mayús+P o Ctrl+P |
 | Abrir el buscador de proyecto | Ctrl+K |
 | Comentar el texto seleccionado | Ctrl+Alt+M |
 | Consultar comentarios del proyecto | Ctrl+Mayús+M |
@@ -66,7 +66,7 @@ Selecciona una frase para darle formato o comentarla. Pulsa **Esc** para ocultar
 | Volver al aviso anterior | Mayús+F3 |
 | Ver sugerencias en el cursor | Mayús+F10 |
 | Buscar o reemplazar en la escena | Ctrl+F o Ctrl+H |
-| Importar un manuscrito o compilarlo | Ctrl+Mayús+O o Ctrl+Mayús+E |
+| Importar o exportar un manuscrito | Ctrl+Mayús+O o Ctrl+Mayús+E |
 | Activar la escritura continua | F5 |
 | Dividir el editor o cambiar de panel | Ctrl+Mayús+D o F8 |
 | Ver el Inspector o las instantáneas | F7 o F9 |
@@ -92,7 +92,7 @@ Lunita 1.4.0 abre directamente los archivos `.lun` de las versiones 1.0.0, 1.1.0
 
 **Importar manuscrito** crea un proyecto independiente a partir de DOCX, TXT, RTF o un proyecto descomprimido de Scrivener. La conversión desde Scrivener es parcial y experimental. Se ha probado con datos sintéticos. Lee los [formatos admitidos y los límites de conversión](docs/formato-lun.md) antes de importar. Los archivos adjuntos se quedan en el original.
 
-**[Compilar manuscrito](docs/guia.md#comparte-tu-manuscrito)** genera PDF, DOCX para Word y LibreOffice, EPUB con índice navegable, HTML, Markdown o texto. Revisa el orden y el recuento de palabras, firma con tu nombre o seudónimo y elige si quieres compartir los títulos de tus escenas. En **PDF → Portada y páginas** puedes elegir una plantilla, probar fuentes y ver una página de muestra. El diseño y la portada se guardan en la historia. El EPUB comparte la portada y mantiene el texto adaptable.
+**[Exportar manuscrito](docs/guia.md#comparte-tu-manuscrito)** genera PDF, DOCX para Word y LibreOffice, EPUB con índice navegable, HTML, Markdown o texto. Revisa el orden y el recuento de palabras, firma con tu nombre o seudónimo y elige si quieres compartir los títulos de tus escenas. En **PDF → Portada y páginas** puedes elegir una plantilla, probar fuentes y ver una página de muestra. El diseño y la portada se guardan en la historia. El EPUB comparte la portada y mantiene el texto adaptable.
 
 ## Consumo de recursos
 

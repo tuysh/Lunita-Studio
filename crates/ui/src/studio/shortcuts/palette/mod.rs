@@ -27,6 +27,15 @@ enum PaletteKind {
     Documents,
 }
 
+impl PaletteKind {
+    fn hint(self) -> &'static str {
+        match self {
+            Self::Commands => "Prueba con «exportar a Word» o «ortografía»",
+            Self::Documents => "Busca por título o carpeta",
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 enum Go {
     Action(Entry),
@@ -77,7 +86,7 @@ impl Studio {
         } else {
             PaletteKind::Commands
         };
-        let input = cx.new(|cx| InputState::new(w, cx).placeholder("Escribe para filtrar…"));
+        let input = cx.new(|cx| InputState::new(w, cx).placeholder(kind.hint()));
         let palette = cx.new(|cx: &mut Context<Palette>| {
             let listener = cx.subscribe(&input, |p, _, event, cx| {
                 if matches!(event, InputEvent::Change) {
@@ -170,7 +179,7 @@ impl Palette {
 
     fn scope(&self, kind: PaletteKind, cx: &Context<Self>) -> Button {
         let (id, title) = match kind {
-            PaletteKind::Commands => ("palette-commands", "Comandos"),
+            PaletteKind::Commands => ("palette-commands", "Acciones"),
             PaletteKind::Documents => ("palette-docs", "Documentos"),
         };
         Button::new(id)
@@ -178,10 +187,14 @@ impl Palette {
             .ghost()
             .label(title)
             .selected(self.kind == kind)
+            .aria_selected(self.kind == kind)
             .on_click(cx.listener(move |s, _, w, cx| {
                 s.kind = kind;
                 s.refresh(cx);
-                s.input.update(cx, |i, cx| i.focus(w, cx));
+                s.input.update(cx, |i, cx| {
+                    i.set_placeholder(kind.hint(), w, cx);
+                    i.focus(w, cx);
+                });
             }))
     }
     fn row(&self, pos: usize, narrow: bool, owner: WeakEntity<Self>, cx: &App) -> AnyElement {
@@ -285,7 +298,7 @@ impl Render for Palette {
             let caption = if self.kind == PaletteKind::Documents {
                 "No hay títulos que coincidan"
             } else {
-                "No se encontró ese comando"
+                "No hay acciones que coincidan"
             };
             div()
                 .w_full()
@@ -337,7 +350,7 @@ impl Render for Palette {
             .child(Input::new(&self.input).aria_label(if docs {
                 "Título o carpeta"
             } else {
-                "Buscar un comando"
+                "Buscar una acción"
             }))
             .child(results)
             .when(!short, |v| {

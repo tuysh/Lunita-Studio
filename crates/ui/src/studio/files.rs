@@ -54,9 +54,9 @@ impl Operation {
                 "Importar",
             ),
             Self::Compile => (
-                "Compilar manuscrito",
+                "Exportar manuscrito",
                 "Se incluirán los documentos marcados del manuscrito, en orden. Las notas y la investigación quedan fuera.",
-                "Compilar",
+                "Exportar",
             ),
         }
     }
@@ -151,6 +151,8 @@ pub(super) fn path_field(
     let dir = dir.to_path_buf();
     let error = error.clone();
     let browse = tool(("browse", state.entity_id().as_u64()),"folder-open","Examinar archivos")
+        .when(!compact, |b| b.outline().label("Elegir…"))
+        .when(compact, |b| b.small())
         .on_click(move |_, w, cx| {
             let field = field.clone();
             let error = error.clone();
@@ -188,10 +190,11 @@ pub(super) fn path_field(
     let input = h_flex()
         .gap_2()
         .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .child(Input::new(state).aria_label(name)),
+            div().flex_1().min_w_0().child(
+                Input::new(state)
+                    .aria_label(name)
+                    .when(compact, |v| v.small()),
+            ),
         )
         .child(browse);
     if compact {
@@ -277,7 +280,7 @@ fn path_dialog(
     let clean = initial.replace(['/', '\n', '\r'], "-");
     let target = cx.new(|cx| {
         InputState::new(w, cx)
-            .placeholder("Ruta del proyecto")
+            .placeholder("Nombre del archivo o ubicación")
             .default_value(clean)
     });
     let source = (operation == Operation::Import)
@@ -469,7 +472,7 @@ impl Studio {
         let io = self.io.clone();
         let pending = copy.then(|| self.book.read(cx).pending());
         let op = req.operation;
-        let path = req.path.display().to_string();
+        let path = req.path.clone();
         cx.spawn_in(w, async move |this, cx| {
             let result = match op {
                 Operation::Copy => io
@@ -501,11 +504,36 @@ impl Studio {
                         let action = if copy {
                             "Copia guardada"
                         } else {
-                            "Manuscrito compilado"
+                            "Manuscrito exportado"
                         };
+                        let name = path
+                            .file_name()
+                            .unwrap_or(path.as_os_str())
+                            .to_string_lossy()
+                            .into_owned();
                         w.push_notification(
-                            gpui_kit::component::notification::Notification::success(path)
-                                .title(action),
+                            gpui_kit::component::notification::Notification::success(name)
+                                .title(action)
+                                .content(move |_, _, cx| {
+                                    let path = path.clone();
+                                    h_flex()
+                                        .mt_1()
+                                        .child(
+                                            Button::new("reveal-file")
+                                                .ghost()
+                                                .small()
+                                                .px_0()
+                                                .text_color(cx.theme().primary)
+                                                .icon(icon("folder-open"))
+                                                .label("Ver en la carpeta")
+                                                .tooltip(path.display().to_string())
+                                                .on_click(cx.listener(move |notice, _, w, cx| {
+                                                    cx.reveal_path(&path);
+                                                    notice.dismiss(w, cx);
+                                                })),
+                                        )
+                                        .into_any_element()
+                                }),
                             cx,
                         );
                     }
@@ -590,7 +618,7 @@ impl Studio {
                     ))
                     .separator()
                     .item(op("Nueva historia…", "book-plus", Operation::New))
-                    .item(op("Abrir proyecto…", "folder-open", Operation::Open));
+                    .item(op("Abrir historia…", "folder-open", Operation::Open));
                 if !recent.is_empty() && !inline_recent {
                     let owner = owner.clone();
                     let recent = recent.clone();
@@ -633,7 +661,7 @@ impl Studio {
                             .icon(icon("database-backup"))
                             .action(Box::new(super::ShowBackups)),
                     )
-                    .item(op("Compilar manuscrito…", "book-up", Operation::Compile))
+                    .item(op("Exportar manuscrito…", "book-up", Operation::Compile))
                     .separator()
                     .item(
                         PopupMenuItem::new("Salir de Lunita")

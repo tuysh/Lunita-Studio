@@ -213,7 +213,7 @@ pub(crate) fn compile(
     };
     if book.sections.is_empty() {
         return Err(Failure::Message(
-            "Marca al menos una escena para compilar.".into(),
+            "Marca al menos una escena para exportar.".into(),
         ));
     }
     let mut temp = sqlite::temporary(path)?;

@@ -25,12 +25,26 @@ use lunita_application::{Preferences, SaveState, Typeface};
 use lunita_domain::Mark;
 use std::time::Duration;
 
-fn view_button(id: impl Into<ElementId>, symbol: &str, color: Hsla) -> Button {
+fn view_button(id: impl Into<ElementId>, symbol: &str, label: &'static str, color: Hsla) -> Button {
     Button::new(id)
         .ghost()
         .p_0()
-        .size(rems(2.72))
-        .child(icon(symbol).size(rems(1.43)).text_color(color))
+        .w(rems(4.05))
+        .h(rems(3.32))
+        .flex_none()
+        .child(
+            v_flex()
+                .items_center()
+                .gap_1()
+                .text_color(color)
+                .child(icon(symbol).size(rems(1.33)))
+                .child(
+                    div()
+                        .text_size(rems(0.74))
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(label),
+                ),
+        )
 }
 
 // TitleBar puts the Linux controls before its children. Measure only the
@@ -140,9 +154,14 @@ impl Studio {
         let review_label = self.tip(super::ReviewSpelling);
         let can_review = !self.in_trash(cx) && !self.editor.read(cx).read_only(cx);
         let button = if in_rail {
-            view_button("settings", "settings", cx.theme().muted_foreground)
-                .accessibility_label("Preferencias")
-                .tooltip("Preferencias")
+            view_button(
+                "settings",
+                "settings",
+                "Ajustes",
+                cx.theme().muted_foreground,
+            )
+            .accessibility_label("Preferencias")
+            .tooltip("Preferencias")
         } else {
             tool("settings", "settings", "Preferencias")
         };
@@ -162,7 +181,7 @@ impl Studio {
                 let review = owner.clone();
                 m = fit_menu(m, w)
                     .item(
-                        PopupMenuItem::new("Paleta de comandos")
+                        PopupMenuItem::new("Acceso rápido")
                             .icon(icon("list"))
                             .action(Box::new(super::ShowCommands))
                             .on_click(move |_, w, cx| {
@@ -390,9 +409,9 @@ impl Studio {
             .h_full()
             .items_center()
             .w(rems(width))
-            .pt(rems(2.58))
+            .pt(rems(2.15))
             .pb(rems(0.72))
-            .gap(rems(1.03))
+            .gap(rems(0.55))
             .bg(t.sidebar)
             .border_r_1()
             .border_color(t.border);
@@ -405,7 +424,7 @@ impl Studio {
                 Mode::Atlas => self.tip(super::OpenAtlas),
             };
             let color = if active {
-                t.primary
+                t.sidebar_accent_foreground
             } else {
                 t.muted_foreground
             };
@@ -419,16 +438,17 @@ impl Studio {
                         v.child(
                             div()
                                 .absolute()
-                                .left_1()
-                                .top_0p5()
-                                .bottom_0p5()
+                                .left_0()
+                                .top_2()
+                                .bottom_2()
                                 .w(rems(0.17))
                                 .rounded_full()
                                 .bg(t.primary),
                         )
                     })
                     .child(
-                        view_button(("mode", index), symbol, color)
+                        view_button(("mode", index), symbol, label, color)
+                            .when(active, |b| b.bg(t.sidebar_accent))
                             .accessibility_label(label)
                             .tooltip(if trash {
                                 format!("Volver al proyecto · {tip}")
@@ -535,6 +555,9 @@ impl Studio {
             width - if inline_home { 8.3 } else { 5.95 }
         });
         let writing = !trash && self.plan.mode == Mode::Write;
+        // Keep space for dragging the window even with a wide project panel.
+        let available = space - panels.bar_width - header.index_space.unwrap_or(title_width + 7.);
+        let show_labels = available >= 52.;
         let content = h_flex()
             .flex_1()
             .min_w_0()
@@ -588,19 +611,42 @@ impl Studio {
                         !writing
                             && wide
                             && !matches!(self.book.read(cx).state(), SaveState::Error(_)),
-                        |v| v.child(self.save_status(cx)),
+                        |v| v.child(self.save_status(show_labels, cx)),
                     )
+                    .when(!trash && available >= 41., |v| {
+                        v.child(
+                            tool("export", "book-up", self.tip(super::Compile))
+                                .label("Exportar")
+                                .disabled(self.files.active)
+                                .on_click(cx.listener(|s, _, w, cx| {
+                                    s.file_dialog(super::Operation::Compile, w, cx)
+                                })),
+                        )
+                        .child(rule(cx))
+                    })
                     .when(space > 25., |v| {
                         v.child(
-                            tool("search", "search", self.tip(super::QuickSearch)).on_click(
-                                cx.listener(|s, _, w, cx| s.find(super::Scope::Project, w, cx)),
-                            ),
+                            tool("search", "search", self.tip(super::QuickSearch))
+                                .when(show_labels, |b| b.label("Buscar"))
+                                .on_click(
+                                    cx.listener(|s, _, w, cx| s.find(super::Scope::Project, w, cx)),
+                                ),
                         )
                     })
                     .when(writing, |v| v.child(self.typography(w, cx)))
+                    .when(writing && available >= 35., |v| {
+                        v.child(
+                            tool("focus-mode", "focus", self.tip(super::FocusMode))
+                                .on_click(cx.listener(|s, _, w, cx| s.composition(w, cx))),
+                        )
+                    })
                     .when(!trash && space > 28. && !atlas, |v| {
                         v.when(wide, |v| v.child(rule(cx))).child(
                             tool("inspector", "panel-right", self.tip(super::ToggleInspector))
+                                .tooltip(format!(
+                                    "Sinopsis, notas e historial · {}",
+                                    self.tip(super::ToggleInspector)
+                                ))
                                 .selected(panels.right)
                                 .aria_expanded(panels.right)
                                 .on_click(
@@ -880,11 +926,11 @@ impl Studio {
             })
     }
 
-    fn save_status(&self, cx: &Context<Self>) -> Button {
+    fn save_status(&self, show_label: bool, cx: &Context<Self>) -> Button {
         let (symbol, label) = match self.book.read(cx).state() {
             SaveState::Saved if self.files.active => ("clock", "Procesando…"),
             SaveState::Saved => ("check", "Guardado"),
-            SaveState::Modified => ("pencil", "Modificado"),
+            SaveState::Modified => ("pencil", "Sin guardar"),
             SaveState::Saving => ("save", "Guardando…"),
             SaveState::Error(_) => ("circle-alert", "Reintentar"),
         };
@@ -892,6 +938,14 @@ impl Studio {
             .ghost()
             .accessibility_label(label)
             .child(icon(symbol).text_color(cx.theme().muted_foreground))
+            .when(show_label, |b| {
+                b.child(
+                    div()
+                        .text_size(rems(0.84))
+                        .text_color(cx.theme().muted_foreground)
+                        .child(label),
+                )
+            })
             .tooltip(format!(
                 "{label} · {}\n{}",
                 self.tip(super::Save),
@@ -992,7 +1046,7 @@ impl Studio {
                         )
                         .into_any_element()
                 } else if let Some(stats) = &self.selection {
-                    let wide = room >= if small { 48. } else { 37. };
+                    let wide = room >= if small { 48. } else { 43. };
                     let label = stats.label(words, wide);
                     h_flex()
                         .id("selection-stats")
@@ -1053,7 +1107,7 @@ impl Studio {
                 v.when_some(self.progress_link(cx), |v, clock| v.child(clock))
             })
             .when(!matches!(b.state(), SaveState::Error(_)), |v| {
-                v.child(self.save_status(cx))
+                v.child(self.save_status(room >= 31., cx))
             })
             .into_any_element()
     }

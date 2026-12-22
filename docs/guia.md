@@ -22,47 +22,47 @@ Puedes empezar con el ejemplo para probar los atajos y luego traer tu historia. 
 
 | En Scrivener | En Lunita |
 | --- | --- |
-| Binder | Pulsa **F6** para pasar al árbol del proyecto o **Ctrl+Mayús+B** para mostrarlo. |
-| Draft y Research | **Manuscrito** e **Investigación**. Solo compilas el material elegido del manuscrito. |
+| Binder | Pulsa **F6** para pasar al índice del proyecto o **Ctrl+Mayús+B** para mostrarlo. |
+| Draft y Research | **Manuscrito** e **Investigación**. Solo exportas el material elegido del manuscrito. |
 | Corkboard y Outliner | [**Fichas** y **Esquema**](#cambia-el-orden-de-dos-escenas) con **Ctrl+2** y **Ctrl+3**. Vuelve a escribir con **Ctrl+1**. |
 | Scrivenings | [**Escritura continua**](#lee-una-transición-y-escribe-sin-distracciones) con **F5**. |
 | Inspector y Snapshots | **F7** para el Inspector y **F9** para [las instantáneas de la escena](#ensaya-un-final-distinto). |
 | Split editor | [**Editor dividido**](#consulta-una-referencia-mientras-escribes) con **Ctrl+Mayús+D**. Cambia de panel con **F8**. |
-| Compile | [**Compilar manuscrito**](#comparte-tu-manuscrito) con **Ctrl+Mayús+E**. |
+| Compile | [**Exportar manuscrito**](#comparte-tu-manuscrito) con **Ctrl+Mayús+E**. |
 
 **Para traer un proyecto de Scrivener 2 o 3**
 
 1. Espera a que termine la sincronización del proyecto original y ciérralo. Si lo tienes en un ZIP, descomprímelo. Comprueba que la carpeta `.scriv` contiene tanto el archivo `.scrivx` como la carpeta `Files`.
 2. Elige **Importar manuscrito** en Inicio o pulsa **Ctrl+Mayús+O**. En **Original** elige el archivo `.scrivx`. Elige un nombre de archivo `.lun` nuevo fuera de la carpeta original.
-3. Lee el informe de importación. Comprueba las escenas vacías, sobre todo si había archivos pendientes de descargar. Un documento sin su archivo RTF puede aparecer en el árbol sin texto.
-4. Recorre las partes con **Ctrl+3**. Compara una escena del principio, una del medio y una del final con el original. Comprueba las cursivas, las sinopsis y las notas. En **Ctrl+Mayús+E** revisa qué secciones se incluirán al compilar.
+3. Lee el informe de importación. Comprueba las escenas vacías, sobre todo si había archivos pendientes de descargar. Un documento sin su archivo RTF puede aparecer en el índice sin texto.
+4. Recorre las partes con **Ctrl+3**. Compara una escena del principio, una del medio y una del final con el original. Comprueba las cursivas, las sinopsis y las notas. En **Ctrl+Mayús+E** revisa qué secciones se incluirán al exportar.
 
-La conversión es **parcial y experimental**. Conserva el original para consultar adjuntos, instantáneas, comentarios y ajustes de compilación. Algunos estados se aproximan a los disponibles en Lunita. Una vez que hayas comprobado la importación, usa **Ctrl+Alt+B → Crear copia** para conservar ese punto de partida. Consulta los [formatos admitidos y sus límites](formato-lun.md#importar-una-historia).
+La conversión es **parcial y experimental**. Conserva el original para consultar adjuntos, instantáneas, comentarios y ajustes de exportación. Algunos estados se aproximan a los disponibles en Lunita. Una vez que hayas comprobado la importación, usa **Ctrl+Alt+B → Crear copia** para conservar ese punto de partida. Consulta los [formatos admitidos y sus límites](formato-lun.md#importar-una-historia).
 
-## Encuentra comandos y documentos
+## Encuentra acciones y documentos
 
-**Ctrl+Mayús+P** abre la **Paleta de comandos**. Puedes buscar por lo que quieres hacer. Prueba con *temporizador*, *exportar a Word* o *diccionario*. Las flechas **↑** y **↓** recorren los resultados. Pulsa **Intro** para abrir el elegido o **Esc** para volver al texto. Si cambiaste un atajo en **F1**, la paleta muestra tu combinación.
+**Ctrl+Mayús+P** abre **Acceso rápido**. Puedes buscar por lo que quieres hacer. Prueba con *temporizador*, *exportar a Word* o *diccionario*. Las flechas **↑** y **↓** recorren los resultados. Pulsa **Intro** para abrir el elegido o **Esc** para volver al texto. Si cambiaste un atajo en **F1**, verás tu combinación junto a la acción.
 
 **Ctrl+P** abre directamente **Documentos**. Escribe parte del título, el nombre de la carpeta o ambos. Los resultados incluyen documentos de Investigación y omiten la Papelera. En *La última marea*, busca *casa isla* para ir a *La casa azul* dentro de *Parte I · La isla*. Para buscar frases en el contenido usa **Ctrl+K**.
 
-![Acceso rápido con las vistas del proyecto y sus atajos](img/acceso-rapido.png)
+![Acceso rápido al buscar «exportar a Word»](img/acceso-rapido.png)
 
 ## Cambia el orden de dos escenas
 
-1. Busca *El faro dormido* en el árbol del proyecto. A la derecha, haz clic en **Sinopsis** o **Notas** para escribir en el **Inspector**. Si está oculto, pulsa F7.
+1. Busca *El faro dormido* en el índice del proyecto. A la derecha, haz clic en **Sinopsis** o **Notas** para escribir en el **Inspector**. Si está oculto, pulsa F7.
 2. Pulsa **Ctrl+2** para abrir **Fichas**. Los encabezados separan las partes del libro. Lee la sinopsis de *La casa azul* y arrástrala a otra posición. También puedes seleccionar una escena y pulsar Ctrl+Mayús+↑ o Ctrl+Mayús+↓.
 3. Pulsa **Ctrl+3** para ver el resultado en el **Esquema**. Allí puedes comparar las palabras y las metas de varias escenas. Al volver con **Ctrl+1** encontrarás la escena que hayas elegido.
-4. Para deshacer el movimiento en el árbol, pulsa F6 y luego Ctrl+Z. Cuando el cursor está en el texto, Ctrl+Z deshace una edición de esa escena.
+4. Para deshacer el movimiento en el índice, pulsa F6 y luego Ctrl+Z. Cuando el cursor está en el texto, Ctrl+Z deshace una edición de esa escena.
 
 ![Fichas de las ocho escenas agrupadas en tres partes](img/fichas.png)
 
 ## Comprueba el peso de una parte
 
-En **Esquema**, pulsa la flecha de *Parte I · La isla*. Aunque pliegues la carpeta, seguirás viendo las **583 palabras** que suman sus cinco escenas en el ejemplo original. Las flechas izquierda y derecha del teclado pliegan y despliegan una carpeta seleccionada. El botón de doble flecha de la cabecera lo hace con todas. El árbol del proyecto conserva su propia disposición.
+En **Esquema**, pulsa la flecha de *Parte I · La isla*. Aunque pliegues la carpeta, seguirás viendo las **583 palabras** que suman sus cinco escenas en el ejemplo original. Las flechas izquierda y derecha del teclado pliegan y despliegan una carpeta seleccionada. El botón de doble flecha de la cabecera lo hace con todas. El índice del proyecto conserva su propia disposición.
 
 La columna **Palabras** incluye el texto de la carpeta y de sus descendientes. En **Meta**, un guion largo indica que falta un objetivo. **Suma** indica que el objetivo viene de las metas interiores. **Parcial** aparece si quedan escenas o texto de carpeta sin cubrir.
 
-Selecciona *Parte I · La isla*. Solo *El faro dormido* tiene una meta, de 450 palabras. Verás **583** en el total de la parte y **246 de 450 palabras** en el Inspector. La barra mide el avance de esa escena. Si quieres una meta para toda la parte, pulsa el lápiz y escribe la cantidad. Ese valor sustituye la suma. Ponlo a cero para volver a sumar las metas interiores. La meta de todo el libro se define en el menú del proyecto, en **Meta del manuscrito**. Cuando está definida puedes cambiarla al pie del árbol.
+Selecciona *Parte I · La isla*. Solo *El faro dormido* tiene una meta, de 450 palabras. Verás **583** en el total de la parte y **246 de 450 palabras** en el Inspector. La barra mide el avance de esa escena. Si quieres una meta para toda la parte, pulsa el lápiz y escribe la cantidad. Ese valor sustituye la suma. Ponlo a cero para volver a sumar las metas interiores. La meta de todo el libro se define en el menú del proyecto, en **Meta del manuscrito**. Cuando está definida puedes cambiarla al pie del índice.
 
 ![Esquema con sinopsis, palabras y metas por parte](img/esquema.png)
 
@@ -83,13 +83,13 @@ Pulsa **Ctrl+4**. En una copia nueva de *La última marea* puedes probar el Atla
 
 Los vínculos los decides tú. Una mención en un diálogo puede importar tanto como la presencia física del personaje. Cambiar los nombres o el orden de las escenas conserva sus vínculos.
 
-**Abrir en Investigación** abre el texto completo. El nombre, el papel o tipo, la descripción y los apuntes del perfil corresponden al título, etiqueta, sinopsis y notas de ese mismo documento. **Quitar del Atlas** separa los vínculos y conserva el documento con sus instantáneas. El texto de Investigación queda fuera de la compilación.
+**Abrir en Investigación** abre el texto completo. El nombre, el papel o tipo, la descripción y los apuntes del perfil corresponden al título, etiqueta, sinopsis y notas de ese mismo documento. **Quitar del Atlas** separa los vínculos y conserva el documento con sus instantáneas. El texto de Investigación queda fuera de la exportación.
 
 Usa **↑** y **↓** en el directorio para recorrer perfiles, **F2** para editar y **Intro** para abrir el documento. Pulsa **Esc** para volver a Escribir. En ventanas estrechas **Perfiles** permite volver al directorio.
 
 ## Recupera una escena
 
-Selecciona *La casa azul* en el árbol **Proyecto** y pulsa **Supr**. También puedes arrastrarla a **Papelera** o elegir **Mover a la papelera** con el botón derecho. La escena deja de contar para la meta del manuscrito y queda dentro del mismo archivo `.lun`. **La papelera nunca se vacía automáticamente.**
+Selecciona *La casa azul* en el índice del proyecto y pulsa **Supr**. También puedes arrastrarla a **Papelera** o elegir **Mover a la papelera** con el botón derecho. La escena deja de contar para la meta del manuscrito y queda dentro del mismo archivo `.lun`. **La papelera nunca se vacía automáticamente.**
 
 ![La Papelera de Lunita con cinco elementos, una carpeta desplegada y acciones para restaurar](img/papelera.png)
 
@@ -115,7 +115,7 @@ Abre *El faro dormido* y pulsa **F5**. Desplázate hasta *La casa azul* para lee
 
 ![Dos escenas consecutivas separadas por una línea y el título de La casa azul](img/continuo.png)
 
-Pulsa **F11** para ocultar los paneles y la barra de vistas. Al escribir se desvanecen los controles sin mover el texto. Mueve el puntero o pulsa **Tab** para volver a verlos. Con **Salir · F11**, **Esc** o **F11** vuelves a la disposición anterior. Si prefieres mantener la línea de escritura cerca del centro, abre **Preferencias** y activa **Máquina de escribir**. En ese menú también puedes activar **Tema oscuro**, reducir el movimiento y ampliar la interfaz hasta el 200 %.
+Pulsa el botón de concentración junto a **Aa** o usa **F11** para ocultar los paneles y la barra de vistas. Al escribir se desvanecen los controles sin mover el texto. Mueve el puntero o pulsa **Tab** para volver a verlos. Con **Salir · F11**, **Esc** o **F11** vuelves a la disposición anterior. Si prefieres mantener la línea de escritura cerca del centro, abre **Preferencias** y activa **Máquina de escribir**. En ese menú también puedes activar **Tema oscuro**, reducir el movimiento y ampliar la interfaz hasta el 200 %.
 
 ![Escritura sin paneles en el tema oscuro de Lunita](img/concentracion.png)
 
@@ -123,8 +123,8 @@ Pulsa **F11** para ocultar los paneles y la barra de vistas. Al escribir se desv
 
 Abre **Progreso de escritura** desde el menú del proyecto, el recuento de palabras del pie del editor o **Ctrl+5**. Pasa el puntero sobre el recuento para consultar los caracteres.
 
-- **Meta diaria** pertenece a esta historia. Pulsa el lápiz para indicar las palabras que quieres escribir al día. Con **0** la desactivas. La meta total del manuscrito se configura aparte.
-- **Hoy** muestra el cambio neto de palabras del manuscrito durante el día local. Cuenta pegados, borrados, deshacer, rehacer y restauraciones de texto. Una sesión de revisión puede terminar con un valor negativo. Reordenar el árbol, restaurar un elemento de la papelera, escribir en Investigación o cambiar los metadatos deja el recuento diario intacto.
+- **Meta diaria** pertenece a esta historia. Pulsa el lápiz para indicar las palabras que quieres escribir al día. Con **0** la desactivas. Para definir la meta total del manuscrito, pulsa **Fijar meta de palabras** al pie del índice. Una barra te mostrará el avance. Pulsa la barra para modificar la meta.
+- **Hoy** muestra el cambio neto de palabras del manuscrito durante el día local. Cuenta pegados, borrados, deshacer, rehacer y restauraciones de texto. Una sesión de revisión puede terminar con un valor negativo. Reordenar el índice, restaurar un elemento de la papelera, escribir en Investigación o cambiar los metadatos deja el recuento diario intacto.
 - **Últimos 7 días** y **Racha** se refieren a hoy. La racha cuenta los días seguidos con saldo positivo y te da hasta medianoche para continuar la del día anterior. Usa las flechas para recorrer la gráfica de siete en siete días y **Hoy** para volver. El historial empieza cuando editas la historia con esta versión.
 - **Sesión de escritura** ofrece 10, 25 o 45 minutos. El lápiz permite elegir entre 1 y 180. Pulsa **Empezar** para volver al texto. Abre de nuevo **Ctrl+5** para pausar, reanudar o finalizar. Al agotarse el tiempo verás un aviso y podrás seguir escribiendo. La sesión excluye las pausas, incluso si escribes durante ellas. El saldo diario incluye todos los cambios.
 
@@ -150,7 +150,7 @@ Prueba a pegar «Un pajaro voló sobre la la casa». El subrayado ondulado marca
 
 ![Revisión del manuscrito con el contexto de «pajaro», la sugerencia «pájaro» y los ajustes del corrector](img/ortografia.png)
 
-1. Pulsa **F3** o elige **Aa → Revisar**. El panel de Ortografía empieza en el cursor. Si quieres revisar el libro, abre **Esta escena** y elige **Todo el manuscrito**. Lunita sigue el orden del árbol, incluye el texto de las carpetas y deja fuera Investigación y Papelera.
+1. Pulsa **F3** o elige **Aa → Revisar**. El panel de Ortografía empieza en el cursor. Si quieres revisar el libro, abre **Esta escena** y elige **Todo el manuscrito**. Lunita sigue el orden del índice, incluye el texto de las carpetas y deja fuera Investigación y Papelera.
 2. Elige una sugerencia con **↑** y **↓**. **Intro** la aplica y busca el siguiente aviso. Para avanzar sin cambiar el texto usa **→** o **F3**. Para regresar, **←** o **Mayús+F3**. **Esc** cierra el panel.
 3. Si acabas de aplicar un cambio, **Ctrl+Z** lo deshace desde el panel aunque ya estés en otra escena. **Ctrl+Mayús+Z** lo rehace.
 4. Si escribiste «muy muy lejos» a propósito, elige **Conservar repetición**. Para las palabras desconocidas, **Omitir** oculta solo esa aparición e **Ignorar todas** oculta la palabra durante la sesión. **Diccionario → Revisar omisiones** recupera esos avisos.
@@ -193,7 +193,7 @@ En **Documento** se muestran primero las notas bajo el cursor. A partir de cinco
 
 Cada nota conserva una cita breve del texto seleccionado. Al escribir antes del fragmento, la marca se desplaza con él. Si lo borras o restauras otra versión del texto, la nota puede quedar **Sin vínculo**. Puedes deshacer el cambio de texto, o seleccionar un fragmento nuevo en el mismo documento, volver a **Comentarios** y pulsar **Vincular a la selección**.
 
-Las notas de documentos enviados a Papelera permanecen ocultas hasta que los restaures. Los comentarios se guardan en el proyecto y en sus copias de seguridad. Se excluyen de la compilación y del texto que copies al portapapeles. Quien reciba el archivo `.lun` completo sí podrá leerlos.
+Las notas de documentos enviados a Papelera permanecen ocultas hasta que los restaures. Los comentarios se guardan en el proyecto y en sus copias de seguridad. Se excluyen de la exportación y del texto que copies al portapapeles. Quien reciba el archivo `.lun` completo sí podrá leerlos.
 
 ## Ensaya un final distinto
 
@@ -213,21 +213,21 @@ El número junto al reloj indica las instantáneas guardadas de la escena actual
 
 ## Comparte tu manuscrito
 
-Pulsa **Ctrl+Mayús+E** o elige **Compilar manuscrito** en el menú de la historia. En una ventana amplia verás a la izquierda las secciones incluidas, en orden, y el total de palabras del texto. La casilla de cada documento en el Inspector decide si se incluye su propio contenido. Puedes excluir la introducción de una parte y conservar sus escenas.
+Pulsa **Exportar** en la barra superior. En ventanas pequeñas, abre el menú de la historia y elige **Exportar manuscrito**. También puedes pulsar **Ctrl+Mayús+E**. En una ventana amplia verás a la izquierda las secciones incluidas, en orden, y el total de palabras del texto. La casilla **Incluir al exportar** de cada documento en el Inspector decide si se incluye su propio contenido. Puedes excluir la introducción de una parte y conservar sus escenas.
 
 | Destino | Elige |
 | --- | --- |
-| Enviar a una persona que edita en Word o LibreOffice | **DOCX** conserva los niveles de título y los estilos de texto. |
+| Enviar a una persona que edita en Word o LibreOffice | **Word** (.docx) conserva los niveles de título y los estilos de texto. |
 | Compartir un libro paginado o imprimirlo | **PDF** conserva el papel, los márgenes, las fuentes y la numeración. |
 | Leer en un libro electrónico | **EPUB** adapta el texto al lector e incluye un índice navegable. |
-| Compartir un solo archivo que se abre en el navegador | **HTML** |
-| Seguir trabajando en otro editor | **Markdown** o **TXT** |
+| Compartir un solo archivo que se abre en el navegador | **Web** (.html) |
+| Seguir trabajando en otro editor | **Markdown** (.md) o **Texto** (.txt) |
 
-![Ventana de compilación con el índice de La última marea, recuentos y selección de EPUB](img/compilar.png)
+![Ventana de exportación con el índice de La última marea, recuentos y selección de EPUB](img/compilar.png)
 
 La autoría es opcional. Si usas títulos de trabajo como «Aquí descubren la pista», desmarca **Incluir títulos de escena**. Los títulos de las partes permanecen. En EPUB, los nombres ocultos se sustituyen por secciones numeradas también en el índice. Las sinopsis, las notas privadas, Investigación y Papelera quedan fuera.
 
-Elige un nombre nuevo y pulsa **Crear**. Lunita guarda los cambios pendientes antes de compilar y conserva cualquier archivo que ya esté en la ruta elegida. El formato, la autoría y la opción de mostrar títulos se recuerdan mientras esa historia esté abierta.
+Elige un nombre nuevo y pulsa **Exportar**. Para encontrar el archivo, pulsa **Ver en la carpeta** en el aviso de confirmación. Lunita guarda los cambios pendientes antes de exportar y conserva cualquier archivo que ya esté en la ubicación elegida. El formato, la autoría y la opción de mostrar títulos se recuerdan mientras esa historia esté abierta.
 
 Para traer un manuscrito de Word, pulsa **Ctrl+Mayús+O**, elige el DOCX e indica dónde guardar el nuevo `.lun`. Lunita usa los niveles de título para separar el texto en partes y escenas. Comprueba la [lista de elementos que se convierten](formato-lun.md#importar-una-historia) antes de empezar a editar.
 
@@ -266,7 +266,7 @@ Desde Inicio, elige **Nueva historia** o pulsa **Ctrl+N**. Escribe el título y 
 
 ![Nueva historia con la plantilla Novela y el nombre propuesto para el archivo](img/nueva-historia.png)
 
-Elige una carpeta de tu equipo en **Guardar en**. Debajo aparece el nombre del archivo con la extensión `.lun`. Pulsa **Crear historia** para entrar en el editor.
+En **Guardar en**, conserva la carpeta propuesta o pulsa **Cambiar…** para elegir otra. El lápiz permite escribir la ubicación completa. Pulsa **Crear historia** para entrar en el editor. Lunita guarda automáticamente tus cambios en el archivo `.lun`.
 
 Si ya tienes un proyecto de Scrivener, revisa la [guía de importación](formato-lun.md#importar-una-historia) antes de convertirlo.
 
@@ -275,7 +275,7 @@ Si ya tienes un proyecto de Scrivener, revisa la [guía de importación](formato
 1. Elige **PDF → Portada y páginas** o **EPUB → Portada del libro**. Selecciona o arrastra un JPEG o PNG de hasta 24 MiB y 24 megapíxeles. La imagen se ajusta completa a la página sin recortarla. La cruz junto a **Cambiar portada** permite quitarla.
 2. En PDF puedes empezar con **Novela**, **Manuscrito para revisión** o **Letra grande**. Ajusta papel, márgenes, fuente, tamaño, interlineado, espacio entre párrafos, sangría y justificación. Si abres la historia en otro equipo sin la fuente elegida, el sistema la sustituirá.
 3. Elige qué mostrar en **Cabecera** y **Pie de página**. Por ejemplo, puedes poner la sección arriba y el número abajo. La numeración empieza en 1 después de la portada. Si ocultas los títulos, la cabecera de sección solo utiliza títulos visibles. La autoría queda en blanco si no has firmado.
-4. Pulsa **Ver muestra** para comprobar la composición con el título de la historia y dos párrafos de ejemplo. **Guardar diseño** guarda la portada y los ajustes en el archivo `.lun`, aunque cierres el compilador sin exportar. Se reutilizan al abrir la historia y en sus copias. El EPUB comparte la portada y deja la maquetación del texto al lector.
+4. Pulsa **Ver muestra** para comprobar la composición con el título de la historia y dos párrafos de ejemplo. **Guardar diseño** guarda la portada y los ajustes en el archivo `.lun`, aunque cierres la ventana sin exportar. Se reutilizan al abrir la historia y en sus copias. El EPUB comparte la portada y deja la maquetación del texto al lector.
 
 ![Diseño del PDF con portada, papel, tipografía, cabecera y pie](img/diseno-pdf.png)
 

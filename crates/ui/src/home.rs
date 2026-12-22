@@ -117,7 +117,7 @@ impl Desktop {
                     .text_sm()
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(t.muted_foreground)
-                    .child("Historia de ejemplo"),
+                    .child("Explora una historia de ejemplo"),
             )
             .child(
                 Button::new("example")
@@ -614,7 +614,13 @@ impl Desktop {
                                     Button::new("home-backups")
                                         .ghost()
                                         .icon(icon("database-backup"))
-                                        .when(!narrow && inner > 26., |b| b.label("Copias"))
+                                        .when(!narrow && inner > 26., |b| {
+                                            b.label(if inner >= 33. {
+                                                "Copias de seguridad"
+                                            } else {
+                                                "Copias"
+                                            })
+                                        })
                                         .tooltip("Copias de seguridad · Ctrl+Alt+B")
                                         .accessibility_label("Copias de seguridad")
                                         .on_click(cx.listener(|s, _, w, cx| s.show_backups(w, cx))),

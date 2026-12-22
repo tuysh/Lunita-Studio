@@ -5,7 +5,7 @@ use super::*;
 use crate::theme;
 use gpui_kit::{
     WeakEntity,
-    component::{Selectable, checkbox::Checkbox},
+    component::{Selectable, checkbox::Checkbox, input::InputEvent, tooltip::Tooltip},
     uniform_list,
 };
 use lunita_domain::Project;
@@ -15,7 +15,7 @@ const FORMATS: [(Output, &str, &str, &str); 6] = [
         Output::Docx,
         "DOCX",
         "file-text",
-        "Documento editable para Word y LibreOffice.",
+        "Para editar en Word o LibreOffice (.docx).",
     ),
     (
         Output::Pdf,
@@ -27,27 +27,47 @@ const FORMATS: [(Output, &str, &str, &str); 6] = [
         Output::Epub,
         "EPUB",
         "book-open",
-        "Libro electrónico con índice y texto adaptable.",
+        "Libro electrónico con índice (.epub).",
     ),
     (
         Output::Html,
         "HTML",
         "file-code",
-        "Una página para leer en el navegador.",
+        "Para leer en un navegador (.html).",
     ),
     (
         Output::Markdown,
         "Markdown",
         "hash",
-        "Texto con marcas de formato para otros editores.",
+        "Texto con marcas de formato (.md).",
     ),
     (
         Output::Plain,
         "TXT",
         "pilcrow",
-        "Texto sin formato en UTF-8.",
+        "Solo el texto, sin formato (.txt).",
     ),
 ];
+
+fn format_name(format: Output) -> &'static str {
+    match format {
+        Output::Docx => "Word",
+        Output::Pdf => "PDF",
+        Output::Epub => "EPUB",
+        Output::Html => "Web",
+        Output::Markdown => "Markdown",
+        Output::Plain => "Texto",
+    }
+}
+
+fn destination(dir: &Path, value: &str) -> PathBuf {
+    let file = dir.join(value.trim());
+    if value.trim().is_empty() || value.trim_end().ends_with('/') {
+        file
+    } else {
+        file.parent().unwrap_or(dir).to_path_buf()
+    }
+}
 
 struct Row {
     title: String,
@@ -216,110 +236,290 @@ pub(super) fn show(
     let target = cx.new(|cx| InputState::new(w, cx).default_value(file));
     let author = cx.new(|cx| {
         InputState::new(w, cx)
-            .placeholder("Nombre o seudónimo")
+            .placeholder("Nombre o seudónimo (opcional)")
             .default_value(initial.author.clone())
     });
     let state = cx.new(|_| initial);
     let error = cx.new(|_| None::<String>);
+    // The chooser can return an absolute path. Keep the destination in sync
+    // with both that path and edits to the name from the keyboard.
+    let issue = error.clone();
+    w.subscribe(&target, cx, move |_, event: &InputEvent, w, cx| {
+        if matches!(event, InputEvent::Change) {
+            issue.update(cx, |message, _| *message = None);
+            w.refresh();
+        }
+    })
+    .detach();
     w.open_dialog(cx, move |d, w, cx| {
-        let width = w.viewport_size().width / w.rem_size();
-        let height = w.viewport_size().height / w.rem_size();
-        let dual = width >= 50. && height >= 30.;
-        let short = height < 28.;
-        let narrow = width < 36.;
+        let area = content_size(w);
+        let width = area.width / w.rem_size();
+        let height = area.height / w.rem_size();
+        let dual = width >= 50. && height >= 34.;
+        let short = height < 34.;
+        let minimal = height <= 16.;
+        let gap = if minimal { 0.22 } else { 0.4 };
+        let narrow = width < 42.;
         let config = state.read(cx);
         let chosen = config.format;
         let titles = config.scene_titles;
         let count = preview.versions[usize::from(titles)].len();
         let t = cx.theme();
         let muted = t.muted_foreground;
+        let folder = destination(&dir, &target.read(cx).value());
+        let location = format!(
+            "Carpeta · {}",
+            folder
+                .file_name()
+                .unwrap_or(folder.as_os_str())
+                .to_string_lossy()
+        );
         let selected = FORMATS.iter().find(|f| f.0 == chosen).unwrap();
         let formats = if narrow {
             let change = state.clone();
             let file = target.clone();
-            Button::new("publish-format").outline().w_full().label(selected.1)
-                .icon(icon(selected.2)).child(icon("chevron-down"))
-                .dropdown_menu(move |menu,w,_| {
-                    let mut menu=fit_menu(menu,w);
-                    for (kind,label,_,_) in FORMATS {
-                        let change=change.clone();
-                        let file=file.clone();
-                        menu=menu.item(PopupMenuItem::new(label).checked(kind==chosen).on_click(move |_,w,cx|choose(&change,&file,kind,w,cx)));
+            Button::new("publish-format")
+                .outline()
+                .when(minimal, |b| b.small())
+                .w_full()
+                .label(format_name(chosen))
+                .icon(icon(selected.2))
+                .child(icon("chevron-down"))
+                .dropdown_menu(move |menu, w, _| {
+                    let mut menu = fit_menu(menu, w);
+                    for (kind, _, _, _) in FORMATS {
+                        let change = change.clone();
+                        let file = file.clone();
+                        menu = menu.item(
+                            PopupMenuItem::new(format_name(kind))
+                                .checked(kind == chosen)
+                                .on_click(move |_, w, cx| choose(&change, &file, kind, w, cx)),
+                        );
                     }
                     menu
-                }).into_any_element()
+                })
+                .into_any_element()
         } else {
-            let mut row=h_flex().gap_2().w_full().flex_none();
-            for (kind,label,symbol,_) in FORMATS {
-                let change=state.clone();
-                let file=target.clone();
-                row=row.child(Button::new(label).outline().selected(kind==chosen).accessibility_label(label)
-                    .flex_1().min_w_0().h(rems(if short {2.} else {2.75}))
-                    .when(chosen==kind,|b|b.bg(t.sidebar_accent).text_color(t.sidebar_accent_foreground).border_color(t.primary))
-                    .when(dual && width>=54., |b|b.icon(icon(symbol)))
-                    .label(label).on_click(move |_,w,cx|choose(&change,&file,kind,w,cx)));
+            let mut row = h_flex().gap_2().w_full().flex_none();
+            for (kind, id, symbol, hint) in FORMATS {
+                let change = state.clone();
+                let file = target.clone();
+                row = row.child(
+                    Button::new(id)
+                        .outline()
+                        .selected(kind == chosen)
+                        .aria_selected(kind == chosen)
+                        .accessibility_label(format_name(kind))
+                        .tooltip(hint)
+                        .flex_1()
+                        .min_w_0()
+                        .h(rems(if minimal {
+                            1.5
+                        } else if short {
+                            2.
+                        } else {
+                            2.75
+                        }))
+                        .when(chosen == kind, |b| {
+                            b.bg(t.sidebar_accent)
+                                .text_color(t.sidebar_accent_foreground)
+                                .border_color(t.primary)
+                        })
+                        .when(dual && width >= 54., |b| b.icon(icon(symbol)))
+                        .label(format_name(kind))
+                        .on_click(move |_, w, cx| choose(&change, &file, kind, w, cx)),
+                );
             }
             row.into_any_element()
         };
         let check = state.clone();
-        let designer=matches!(chosen, Output::Pdf | Output::Epub);
-        let design_owner=owner.clone();
-        let signature=author.clone();
-        let fields = v_flex().gap(rems(if short {0.4} else {0.85})).flex_1().min_w_0()
-            .when(!short && !designer, |v|v.child(div().text_sm().text_color(muted).child(selected.3)))
-            .when(designer,|v|v.child(Button::new("open-design").outline().w_full()
-                .label(if chosen==Output::Pdf {"Portada y páginas…"} else {"Portada del libro…"})
-                .on_click(move |_,w,cx| {
-                    if let Some(studio)=design_owner.upgrade() {
-                        design::show(studio, chosen, signature.read(cx).value().to_string(),w,cx);
-                    }
-                })))
-            .child(v_flex().gap_1()
-                .when(!short, |v|v.child(div().text_sm().font_weight(FontWeight::MEDIUM).child("Autoría · opcional")))
-                .child(Input::new(&author).aria_label("Autoría")))
-            .child(Checkbox::new("scene-titles").label("Incluir títulos de escena").checked(titles)
-                .on_change(move |v,w,cx| { check.update(cx,|c,_| c.scene_titles = *v); w.refresh(); }))
-            .child(path_field("Guardar en", &target,false,&dir,&error,short))
-            .child(div().text_size(tiny()).text_color(muted).truncate().child(format!("Carpeta · {}",dir.file_name().unwrap_or(dir.as_os_str()).to_string_lossy())))
-            .when(!dual && !short,|v|v.child(div().text_sm().child(format!("{} · {}",preview.title,word_label(preview.total)))));
+        let designer = matches!(chosen, Output::Pdf | Output::Epub);
+        let design_owner = owner.clone();
+        let signature = author.clone();
+        let fields = v_flex()
+            .gap(rems(if short { gap } else { 0.85 }))
+            .flex_1()
+            .min_w_0()
+            .when(height >= 21. && !designer, |v| {
+                v.child(div().text_sm().text_color(muted).child(selected.3))
+            })
+            .when(designer, |v| {
+                v.child(
+                    Button::new("open-design")
+                        .outline()
+                        .when(minimal, |b| b.small())
+                        .w_full()
+                        .label(if chosen == Output::Pdf {
+                            "Portada y páginas…"
+                        } else {
+                            "Portada del libro…"
+                        })
+                        .on_click(move |_, w, cx| {
+                            if let Some(studio) = design_owner.upgrade() {
+                                design::show(
+                                    studio,
+                                    chosen,
+                                    signature.read(cx).value().to_string(),
+                                    w,
+                                    cx,
+                                );
+                            }
+                        }),
+                )
+            })
+            .child(
+                v_flex()
+                    .gap_1()
+                    .when(!short, |v| {
+                        v.child(
+                            div()
+                                .text_sm()
+                                .font_weight(FontWeight::MEDIUM)
+                                .child("Autoría"),
+                        )
+                    })
+                    .child(
+                        Input::new(&author)
+                            .aria_label("Autoría")
+                            .when(minimal, |v| v.small()),
+                    ),
+            )
+            .child(
+                Checkbox::new("scene-titles")
+                    .label("Incluir títulos de escena")
+                    .checked(titles)
+                    .on_change(move |v, w, cx| {
+                        check.update(cx, |c, _| c.scene_titles = *v);
+                        w.refresh();
+                    }),
+            )
+            .child(div().id("publish-destination").child(path_field(
+                "Guardar en",
+                &target,
+                false,
+                &dir,
+                &error,
+                short,
+            )))
+            .when(!minimal, |v| {
+                v.child(
+                    div()
+                        .id("export-folder")
+                        .role(Role::Label)
+                        .aria_label(location.clone())
+                        .test_support()
+                        .text_size(tiny())
+                        .text_color(muted)
+                        .truncate()
+                        .child(location)
+                        .tooltip(move |w, cx| {
+                            Tooltip::new(folder.display().to_string()).build(w, cx)
+                        }),
+                )
+            })
+            .when(!dual && !short, |v| {
+                v.child(div().text_sm().truncate().child(format!(
+                    "{} · {}",
+                    preview.title,
+                    word_label(preview.total)
+                )))
+            });
         let name = target.clone();
         let byline = author.clone();
         let config = state.clone();
         let dir = dir.clone();
         let owner = owner.clone();
         let notice = error.clone();
-        d.title("Compilar manuscrito").centered()
-            .w((w.rem_size() * if dual {49.5} else {35.}).min(w.viewport_size().width * 0.94))
-            .child(v_flex().gap(rems(if short {0.4} else {1.})).w_full().flex_none()
-                .child(formats)
-                .child(h_flex().items_stretch().gap_5().w_full().flex_none()
-                    .when(dual, |v|v.h(rems(18.8)).child(preview.outline(titles,cx)))
-                    .child(fields))
-                .when(!short, |v|v.child(div().text_size(tiny()).text_color(muted)
-                    .child("Solo se incluye el manuscrito marcado para compilar. Las notas y la investigación son privadas.")))
-                .when(count==0, |v|v.child(div().text_sm().text_color(t.danger).child("Marca al menos una escena para compilar.")))
-                .when_some(error.read(cx).clone(), |v,msg|v.child(div().text_sm().text_color(t.danger).child(msg))))
-            .footer(h_flex().w_full().justify_end().child(
-                DialogFooter::new().flex_none().items_center().h(rems(2.))
-                    .child(div().flex_none().w(rems(6.)).h_full().child(
-                        DialogClose::new().trigger(|b| b.outline().w_full().label("Cancelar"))))
-                    .child(div().flex_none().w(rems(if narrow {8.5} else {10.})).h_full().child(
-                        DialogAction::new().child(Button::new("compile-book")
-                            .primary().w_full().disabled(count == 0)
-                            .label(format!("Crear {}",selected.1))))))
+        d.title("Exportar manuscrito")
+            .centered()
+            .w((w.rem_size()
+                * if dual {
+                    53.
+                } else if narrow {
+                    35.
+                } else {
+                    40.
+                })
+            .min(w.viewport_size().width * 0.94))
+            .child(
+                v_flex()
+                    .gap(rems(if short { gap } else { 1. }))
+                    .w_full()
+                    .flex_none()
+                    .child(formats)
+                    .child(
+                        h_flex()
+                            .items_stretch()
+                            .gap_5()
+                            .w_full()
+                            .flex_none()
+                            .when(dual, |v| v.h(rems(18.8)).child(preview.outline(titles, cx)))
+                            .child(fields),
+                    )
+                    .when(height >= 26., |v| {
+                        v.child(div().text_size(tiny()).text_color(muted).child(
+                        "Las notas, los comentarios y la investigación quedan fuera del archivo.",
+                    ))
+                    })
+                    .when(count == 0, |v| {
+                        v.child(
+                            div().text_sm().text_color(t.danger).child(
+                                "Marca «Incluir al exportar» en el Inspector de una escena.",
+                            ),
+                        )
+                    })
+                    .when_some(error.read(cx).clone(), |v, msg| {
+                        v.child(div().text_sm().text_color(t.danger).child(msg))
+                    }),
             )
-            .on_ok(move |_,w,cx| {
-                if count == 0 {return false}
+            .footer(
+                h_flex().w_full().justify_end().child(
+                    DialogFooter::new()
+                        .flex_none()
+                        .items_center()
+                        .h(rems(2.))
+                        .child(div().flex_none().w(rems(6.)).h_full().child(
+                            DialogClose::new().trigger(|b| b.outline().w_full().label("Cancelar")),
+                        ))
+                        .child(
+                            div()
+                                .flex_none()
+                                .w(rems(if narrow { 8.5 } else { 10. }))
+                                .h_full()
+                                .child(
+                                    DialogAction::new().child(
+                                        Button::new("compile-book")
+                                            .primary()
+                                            .w_full()
+                                            .disabled(count == 0)
+                                            .label("Exportar"),
+                                    ),
+                                ),
+                        ),
+                ),
+            )
+            .on_ok(move |_, w, cx| {
+                if count == 0 {
+                    return false;
+                }
                 let result = (|| -> Result<()> {
-                    let file=resolve(&dir,&name.read(cx).value())?;
-                    let mut edition=config.read(cx).clone();
+                    let file = resolve(&dir, &name.read(cx).value())?;
+                    let mut edition = config.read(cx).clone();
                     edition.author = byline.read(cx).value().trim().to_string();
-                    let path=add_extension(file,extension(edition.format));
-                    let request = Request { operation: Operation::Compile, path, source: None, edition, story: None };
-                    owner.update(cx,|s,cx|s.submit(request,w,cx)).map_err(|_|Failure::Disconnected)?
+                    let path = add_extension(file, extension(edition.format));
+                    let request = Request {
+                        operation: Operation::Compile,
+                        path,
+                        source: None,
+                        edition,
+                        story: None,
+                    };
+                    owner
+                        .update(cx, |s, cx| s.submit(request, w, cx))
+                        .map_err(|_| Failure::Disconnected)?
                 })();
-                if let Err(problem)=result {
-                    notice.update(cx, |v,_|*v=Some(problem.to_string()));
+                if let Err(problem) = result {
+                    notice.update(cx, |v, _| *v = Some(problem.to_string()));
                     w.refresh();
                     return false;
                 }
