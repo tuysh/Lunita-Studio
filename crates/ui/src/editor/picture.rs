@@ -3,12 +3,30 @@
 use gpui_kit::{
     App, Asset, Bounds, Global, Pixels, RenderImage, Window, component::ActiveTheme, fill,
 };
-use lunita_domain::Illustration;
+use lunita_domain::{Illustration, PictureAlignment};
 use std::{
     collections::VecDeque,
     hash::{Hash, Hasher},
     sync::Arc,
 };
+
+pub(super) const ALIGNMENTS: [(PictureAlignment, &str, &str); 3] = [
+    (
+        PictureAlignment::Left,
+        "text-align-start",
+        "Alinear a la izquierda",
+    ),
+    (
+        PictureAlignment::Center,
+        "text-align-center",
+        "Centrar imagen",
+    ),
+    (
+        PictureAlignment::Right,
+        "text-align-end",
+        "Alinear a la derecha",
+    ),
+];
 
 #[derive(Clone)]
 struct Preview {

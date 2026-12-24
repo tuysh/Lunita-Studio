@@ -289,6 +289,25 @@ fn insert_picture_through_format_menu_and_reopen(cx: &mut TestAppContext) {
     story.act(cx, |w, cx| {
         w.press("ctrl-z", cx);
         w.press("ctrl-shift-z", cx);
+        w.press("ctrl-end", cx);
+        w.press("left", cx);
+        w.press("shift-left", cx);
+    });
+    for button in [
+        "picture-smaller",
+        "text-align-start",
+        "picture-larger",
+        "picture-width",
+        "text-align-center",
+        "picture-smaller",
+        "text-align-end",
+    ] {
+        story.act(cx, |w, cx| {
+            assert!(w.find("picture-tools").visible());
+            w.click(button, cx);
+        });
+    }
+    story.act(cx, |w, cx| {
         w.press("ctrl-a", cx);
         w.press("ctrl-x", cx);
         w.press("ctrl-v", cx);
@@ -296,6 +315,9 @@ fn insert_picture_through_format_menu_and_reopen(cx: &mut TestAppContext) {
     story.check_saved(cx, "Mar\n\u{fffc}\n");
     let body = story.library.example().unwrap().body;
     assert_eq!(body.pictures().len(), 1);
+    let layout = body.pictures()[&4].layout;
+    assert!(layout.width().is_some_and(|w| w < 100));
+    assert_eq!(layout.alignment, lunita_domain::PictureAlignment::Right);
     assert_eq!(body.words(), 1);
 }
 

@@ -300,6 +300,22 @@ impl Draft {
         self.current.pending = None;
     }
 
+    /// A layout edit never splices text or changes the shared image data.
+    pub fn format_picture(&mut self, layout: crate::PictureLayout) {
+        let range = self.selection().range();
+        if range.len() != 1
+            || self
+                .body()
+                .pictures()
+                .get(&range.start)
+                .is_none_or(|p| p.layout == layout)
+        {
+            return;
+        }
+        self.checkpoint(0, false, None);
+        self.current.body.set_picture_layout(range.start, layout);
+    }
+
     /// The local clipboard holds a validated document with relative offsets.
     pub fn paste_document(&mut self, fragment: &Document) {
         let at = self.selection().range().start;

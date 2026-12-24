@@ -35,6 +35,7 @@ struct Metrics {
     font_size: Pixels,
     line: Pixels,
     width: Pixels,
+    narrow: bool,
     left: Pixels,
     rem: Pixels,
     fg: Hsla,
@@ -46,7 +47,7 @@ struct Fragment {
     next: Option<usize>,
     y: Pixels,
     height: Pixels,
-    picture: Option<gpui_kit::Size<Pixels>>,
+    picture: Option<Bounds<Pixels>>,
     shaped: WrappedLine,
     breaks: Vec<usize>,
 }
@@ -194,16 +195,25 @@ impl Fragment {
         let doc = &page.doc;
         let (range, next) = segment(doc, at);
         if let Some(image) = doc.pictures().get(&range.start) {
-            let width = px(image.width as f32);
-            let height = px(image.height as f32);
-            let scale = (m.width / width).min((m.rem * 26.) / height).min(1.);
-            let picture = size((width * scale).max(px(1.)), (height * scale).max(px(1.)));
+            let column = f64::from(f32::from(m.width));
+            let native = (f64::from(f32::from(m.rem)) * 26. / f64::from(image.height)).min(1.);
+            let (width, height) = image.fitted_size(column, column * 8., native);
+            let left = m.left + px(image.layout.alignment.offset(column - width) as f32);
+            let picture = size(px(width as f32).max(px(1.)), px(height as f32).max(px(1.)));
+            // Reserve the selected figure's controls above it so neither the
+            // picture nor the preceding paragraph is hidden by the toolbar.
+            let tools = if !page.read_only && page.selected.range() == range {
+                m.rem * if m.narrow { 4.3 } else { 2.5 }
+            } else {
+                Pixels::ZERO
+            };
+            let inset = (picture.height.max(m.line) - picture.height + m.rem) * 0.5;
             return Self {
                 range,
                 next,
                 y: Pixels::ZERO,
-                height: picture.height.max(m.line) + m.rem,
-                picture: Some(picture),
+                height: picture.height.max(m.line) + m.rem + tools,
+                picture: Some(Bounds::new(point(left, tools + inset), picture)),
                 shaped: WrappedLine::default(),
                 breaks: vec![0],
             };
@@ -266,25 +276,20 @@ impl Fragment {
         }
         layout.x_for_index(index) - layout.x_for_index(self.breaks[row])
     }
-    fn picture_bounds(&self, m: &Metrics) -> Option<Bounds<Pixels>> {
-        let size = self.picture?;
-        Some(Bounds::new(
-            point(
-                m.left + (m.width - size.width) * 0.5,
-                self.y + (self.height - size.height) * 0.5,
-            ),
-            size,
-        ))
+    fn picture_bounds(&self) -> Option<Bounds<Pixels>> {
+        let mut bounds = self.picture?;
+        bounds.origin.y += self.y;
+        Some(bounds)
     }
     fn position(&self, doc: &Document, at: usize, m: &Metrics) -> Point<Pixels> {
-        if let Some(bounds) = self.picture_bounds(m) {
+        if let Some(bounds) = self.picture_bounds() {
             return point(
                 if at == self.range.start {
                     bounds.left()
                 } else {
                     bounds.right()
                 },
-                self.y + (self.height - m.line) * 0.5,
+                bounds.center().y - m.line * 0.5,
             );
         }
         let byte =
@@ -299,8 +304,8 @@ impl Fragment {
         if self.range.is_empty() {
             return self.range.start;
         }
-        if self.picture.is_some() {
-            return self.range.start + usize::from(pt.x >= m.left + m.width * 0.5);
+        if let Some(bounds) = self.picture_bounds() {
+            return self.range.start + usize::from(pt.x >= bounds.center().x);
         }
         let local = pt - self.origin(m);
         let byte = self
@@ -327,7 +332,7 @@ impl Fragment {
         {
             return;
         }
-        if let Some(bounds) = self.picture_bounds(m) {
+        if let Some(bounds) = self.picture_bounds() {
             if range.start < self.range.end {
                 visit(bounds);
             }
@@ -502,6 +507,7 @@ impl Frame {
             font_size,
             line: font_size * page.prefs.line_spacing,
             width,
+            narrow: bounds.size.width < rem * 14.,
             left: bounds.left() + rem * before,
             rem,
             fg: cx.theme().foreground,
@@ -780,7 +786,7 @@ impl Frame {
                 continue;
             }
             let origin = block.origin(m);
-            if let Some(bounds) = block.picture_bounds(m) {
+            if let Some(bounds) = block.picture_bounds() {
                 super::picture::paint(&page.doc.pictures()[&block.range.start], bounds, window, cx);
             }
             let _ =
@@ -844,7 +850,18 @@ impl Frame {
                 }
             }
             block.for_each_rect(&page.doc, &page.selected.range(), m, |rect| {
-                window.paint_quad(fill(rect, cx.theme().selection));
+                if block.picture.is_some() && page.selected.range().len() == 1 {
+                    window.paint_quad(
+                        gpui_kit::outline(
+                            rect.inset(-px(3.)),
+                            cx.theme().primary,
+                            Default::default(),
+                        )
+                        .border_widths(px(2.)),
+                    );
+                } else {
+                    window.paint_quad(fill(rect, cx.theme().selection));
+                }
             });
             let _ = block
                 .shaped
@@ -939,13 +956,20 @@ impl Frame {
         best
     }
 
+    pub(super) fn narrow(&self) -> bool {
+        self.metrics.narrow
+    }
+
+    pub(super) fn width_percent(&self, width: Pixels) -> u8 {
+        (100. * (width / self.metrics.width))
+            .round()
+            .clamp(1., 100.) as u8
+    }
+
     pub fn picture_at(&self, pt: Point<Pixels>) -> Option<usize> {
         self.blocks
             .iter()
-            .find(|b| {
-                b.picture_bounds(&self.metrics)
-                    .is_some_and(|r| r.contains(&pt))
-            })
+            .find(|b| b.picture_bounds().is_some_and(|r| r.contains(&pt)))
             .map(|b| b.range.start)
     }
     pub fn vertical_target(&self, at: usize, x: Pixels, down: bool) -> Option<usize> {

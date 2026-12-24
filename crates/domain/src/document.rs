@@ -1,7 +1,7 @@
 //! Positions are Unicode scalar offsets. Only the platform boundary uses UTF-16.
 mod changes;
 mod illustration;
-pub use illustration::{Illustration, OBJECT, PictureFormat};
+pub use illustration::{Illustration, OBJECT, PictureAlignment, PictureFormat, PictureLayout};
 mod replacements;
 pub use changes::{PassageChange, TextChanges};
 pub(crate) use replacements::CommentMapping;

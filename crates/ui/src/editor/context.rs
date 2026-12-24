@@ -153,6 +153,52 @@ impl Editor {
             .unwrap_or(true);
         let editor = entity.read(cx);
         let menu = fit_menu(menu, w).action_context(editor.focus.clone());
+        let range = editor.position().range();
+        if !editor.read_only(cx)
+            && range.len() == 1
+            && let Some((doc, _)) = editor.snapshot(cx)
+            && let Some(image) = doc.pictures().get(&range.start)
+        {
+            let layout = image.layout;
+            let owner = entity.downgrade();
+            let menu = menu.submenu("Tamaño de imagen", w, cx, move |mut menu, w, _| {
+                for percent in [None, Some(25), Some(50), Some(75), Some(100)] {
+                    let owner = owner.clone();
+                    let label =
+                        percent.map_or_else(|| "Automático".to_string(), |p| format!("{p} %"));
+                    menu = menu.item(
+                        PopupMenuItem::new(label)
+                            .checked(layout.width() == percent)
+                            .on_click(move |_, w, cx| {
+                                _ = owner.update(cx, |e, cx| {
+                                    e.command(
+                                        Command::FormatPicture(layout.with_width(percent)),
+                                        w,
+                                        cx,
+                                    )
+                                });
+                            }),
+                    );
+                }
+                fit_menu(menu, w)
+            });
+            let mut menu = menu;
+            for (alignment, symbol, title) in super::picture::ALIGNMENTS {
+                let owner = entity.downgrade();
+                let mut next = layout;
+                next.alignment = alignment;
+                menu = menu.item(
+                    PopupMenuItem::new(title)
+                        .checked(layout.alignment == alignment)
+                        .icon(icon(symbol))
+                        .on_click(move |_, w, cx| {
+                            _ = owner
+                                .update(cx, |e, cx| e.command(Command::FormatPicture(next), w, cx));
+                        }),
+                );
+            }
+            return commands(&entity, menu.separator(), cx);
+        }
         let Some(target) = editor
             .spelling_target(cx)
             .filter(|_| word && editor.prefs.spelling)

@@ -161,8 +161,14 @@ pub(super) fn write(book: &Book<'_>, out: &mut Archive<'_>, cover: Option<&[u8]>
                     write!(out, "</p><p>")
                 }
                 Fragment::Picture(image) => {
-                    empty=false;
-                    write!(out,r#"<img style="max-width:100%;height:auto" alt="Ilustración" src="figure{}.{}"/>"#,media.id(image),image.format.extension())
+                    empty = false;
+                    write!(
+                        out,
+                        r#"<img style="{}" alt="Ilustración" src="figure{}.{}"/>"#,
+                        picture_css(image),
+                        media.id(image),
+                        image.format.extension()
+                    )
                 }
                 Fragment::Text(text, style) => {
                     empty = false;

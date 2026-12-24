@@ -36,8 +36,10 @@ Los metadatos indican si el nodo es carpeta, su título, sinopsis, notas, etique
 El primer guardado de un cuerpo o una instantánea con imágenes crea [tres tablas](../crates/storage/src/sqlite/illustrations.rs) y cambia `user_version` a 2 en la misma transacción. Los editores que solo conocen la versión 1 rechazan estos archivos para proteger la posición de cada ilustración. La versión se mantiene aunque se eliminen todas las imágenes.
 
 - `pictures(key, data)` guarda una copia de cada PNG o JPEG procesado, identificada por el SHA-256 de sus bytes.
-- `body_pictures(owner, pos, key)` enlaza el identificador del nodo con la imagen. `pos` es el desplazamiento Unicode del carácter de sustitución de objeto U+FFFC. Un U+FFFC literal sin vínculo se trata como texto.
-- `version_pictures(owner, pos, key)` utiliza el identificador de la instantánea. El guardado elimina los binarios que ya no aparecen en ningún documento ni instantánea.
+- `body_pictures(owner, pos, key, width_percent, alignment)` enlaza el identificador del nodo con la imagen. `pos` es el desplazamiento Unicode del carácter de sustitución de objeto U+FFFC. Un U+FFFC literal sin vínculo se trata como texto.
+- `version_pictures(owner, pos, key, width_percent, alignment)` utiliza el identificador de la instantánea. El guardado elimina los binarios que ya no aparecen en ningún documento ni instantánea.
+
+Cada aparición tiene su propio formato. En ambas tablas, `width_percent` indica un porcentaje del ancho del texto entre 1 y 100 o `NULL` para el tamaño automático. La altura se calcula a partir de las proporciones originales. La columna `alignment` vale −1 para la izquierda, 0 para el centro y 1 para la derecha. Los archivos iniciales del formato 2 sin estas columnas se leen con tamaño automático y alineación centrada. Las columnas se añaden al guardar imágenes en la tabla correspondiente.
 
 La [importación de imágenes](../crates/storage/src/pictures.rs) valida el contenido y las dimensiones. Descarta metadatos, perfiles de color y miniaturas. Conserva los datos comprimidos del JPEG cuando sus píxeles decodificados coinciden tras la limpieza y la orientación es normal. En los demás casos aplica la orientación y genera un PNG sin pérdida. Las imágenes con perfiles de color especiales pueden verse distintas tras retirar el perfil. El proyecto guarda el contenido procesado sin la ruta ni el nombre de origen.
 

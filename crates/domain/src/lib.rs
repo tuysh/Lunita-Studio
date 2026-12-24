@@ -7,8 +7,9 @@ mod find;
 pub use find::{Pattern, Query, SearchOptions};
 
 pub use document::{
-    Document, Illustration, InvalidSpan, Mark, OBJECT, PassageChange, PictureFormat, ReplaceError,
-    Replacement, Replacements, Span, Style, TextChanges,
+    Document, Illustration, InvalidSpan, Mark, OBJECT, PassageChange, PictureAlignment,
+    PictureFormat, PictureLayout, ReplaceError, Replacement, Replacements, Span, Style,
+    TextChanges,
 };
 pub use draft::{Draft, Selection, Splice};
 

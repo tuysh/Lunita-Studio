@@ -372,6 +372,12 @@ fn pictures_are_portable_shared_by_snapshots_and_exported_only_in_public_section
         d.insert_picture(picture.clone());
         d.insert("Fin", false);
     });
+    let mut layout = picture.layout.with_width(Some(50));
+    layout.alignment = lunita_domain::PictureAlignment::Right;
+    w.edit(id, |d| {
+        d.select(Selection { anchor: 6, head: 7 });
+        d.format_picture(layout);
+    });
     w.snapshot(id, "Dibujo").unwrap();
     let private = w.add(Id::RESEARCH, Kind::Text, "Notas").unwrap();
     w.edit(private, |d| d.insert_picture(secret));
@@ -381,7 +387,8 @@ fn pictures_are_portable_shared_by_snapshots_and_exported_only_in_public_section
     w.finish_save(batch.revision, Ok(()));
     let copy = lib.open(&path("copia.lun")).unwrap();
     let doc = copy.repository.load(id).unwrap();
-    assert_eq!(doc.pictures()[&6], picture);
+    assert_eq!(doc.pictures()[&6].key(), picture.key());
+    assert_eq!(doc.pictures()[&6].layout, layout);
     assert_eq!(doc.pictures()[&8], picture);
     assert_eq!(doc.words(), 2);
     let db = rusqlite::Connection::open(path("original.lun")).unwrap();
@@ -434,6 +441,12 @@ fn pictures_are_portable_shared_by_snapshots_and_exported_only_in_public_section
                 }
                 assert_eq!(images, 1);
                 assert!(all.contains("figure1.png"));
+                if format == Output::Docx {
+                    assert!(all.contains(r#"<w:jc w:val="right"/>"#));
+                    assert!(all.contains(r#"<wp:extent cx="2865755" cy="1910503"/>"#));
+                } else {
+                    assert!(all.contains("width:50%;max-width:100%;height:auto;margin:0 0 0 auto"));
+                }
                 assert_eq!(
                     all.matches(if format == Output::Epub {
                         "<img "
@@ -451,6 +464,11 @@ fn pictures_are_portable_shared_by_snapshots_and_exported_only_in_public_section
             _ => {
                 let text = fs::read_to_string(target).unwrap();
                 assert!(!text.contains(lunita_domain::OBJECT));
+                if format != Output::Plain {
+                    assert!(
+                        text.contains("width:50%;max-width:100%;height:auto;margin:0 0 0 auto")
+                    );
+                }
                 assert_eq!(
                     text.matches(if format == Output::Plain {
                         "[Imagen]"

@@ -137,11 +137,11 @@ impl Printer<'_> {
     }
 
     fn picture(&mut self, image: &lunita_domain::Illustration) -> Result<()> {
-        let (w, h) = (f64::from(image.width), f64::from(image.height));
-        let scale = 0.75_f64
-            .min((self.width - 2. * self.margin) / w)
-            .min((self.height - 2. * self.margin) / h);
-        if self.number == 0 || self.y + h * scale > self.height - self.margin {
+        let column = self.width - 2. * self.margin;
+        let (width, height) = image.fitted_size(column, self.height - 2. * self.margin, 0.75);
+        let x = self.margin + image.layout.alignment.offset(column - width);
+        let scale = width / f64::from(image.width);
+        if self.number == 0 || self.y + height > self.height - self.margin {
             self.new_page()?;
         }
         let surface = match image.format {
@@ -154,12 +154,12 @@ impl Printer<'_> {
             }
         };
         self.cr.save().map_err(disk)?;
-        self.cr.translate((self.width - w * scale) / 2., self.y);
+        self.cr.translate(x, self.y);
         self.cr.scale(scale, scale);
         self.cr.set_source_surface(&surface, 0., 0.).map_err(disk)?;
         self.cr.paint().map_err(disk)?;
         self.cr.restore().map_err(disk)?;
-        self.y += h * scale + self.styles["p"].gap;
+        self.y += height + self.styles["p"].gap;
         Ok(())
     }
 

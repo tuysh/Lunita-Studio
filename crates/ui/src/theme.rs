@@ -18,6 +18,9 @@ pub const MONO: &str = "DejaVu Sans Mono";
 icon_assets!(
     StudioIcons,
     [
+        TextAlignStart,
+        TextAlignCenter,
+        TextAlignEnd,
         ArchiveRestore,
         ArrowLeft,
         ArrowUpRight,

@@ -82,6 +82,36 @@ fn run(out: &mut impl Write, text: &str, style: Style) -> io::Result<()> {
     write!(out, "</w:r>")
 }
 
+fn write_picture(
+    out: &mut impl Write,
+    picture: &Illustration,
+    figure: usize,
+    id: usize,
+) -> io::Result<()> {
+    let alignment = match picture.layout.alignment {
+        PictureAlignment::Left => "left",
+        PictureAlignment::Center => "center",
+        PictureAlignment::Right => "right",
+    };
+    write!(
+        out,
+        r#"<w:pPr><w:spacing w:line="240" w:lineRule="auto"/><w:ind w:firstLine="0"/><w:jc w:val="{alignment}"/></w:pPr>"#
+    )?;
+    // 635 EMUs per twip. Reserve space for the inline baseline.
+    let (w, h) = picture.fitted_size((11906. - 2880.) * 635., 8400000., 9525.);
+    let (x, y) = (w.round().max(1.) as u64, h.round().max(1.) as u64);
+    write!(
+        out,
+        r#"<w:r><w:drawing><wp:inline>
+<wp:extent cx="{x}" cy="{y}"/><wp:docPr id="{figure}" name="Ilustración {figure}"/>
+<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">
+<pic:pic><pic:nvPicPr><pic:cNvPr id="{figure}" name="Ilustración {figure}"/><pic:cNvPicPr/></pic:nvPicPr>
+<pic:blipFill><a:blip r:embed="figure{id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>
+<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="{x}" cy="{y}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>
+</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>"#
+    )
+}
+
 pub(super) fn write(book: &Book<'_>, out: &mut Archive<'_>) -> Result<()> {
     entry(out, "[Content_Types].xml", TYPES)?;
     entry(out, "_rels/.rels", RELS)?;
@@ -120,23 +150,33 @@ pub(super) fn write(book: &Book<'_>, out: &mut Archive<'_>) -> Result<()> {
             continue;
         }
         write!(out, "<w:p>").map_err(disk)?;
+        // Word requires paragraph properties before the first run. Keep
+        // figures separate even if adjacent newlines were removed.
+        enum Paragraph {
+            Empty,
+            Text,
+            Picture,
+        }
+        let mut paragraph = Paragraph::Empty;
         fragments(&doc, |f| match f {
-            Fragment::Break => write!(out, "</w:p><w:p>"),
-            Fragment::Text(text, style) => run(out, text, style),
+            Fragment::Break => {
+                paragraph = Paragraph::Empty;
+                write!(out, "</w:p><w:p>")
+            }
+            Fragment::Text(text, style) => {
+                if matches!(paragraph, Paragraph::Picture) {
+                    write!(out, "</w:p><w:p>")?;
+                }
+                paragraph = Paragraph::Text;
+                run(out, text, style)
+            }
             Fragment::Picture(picture) => {
-                figure+=1;
-                let id=media.id(picture);
-                let (w,h)=(f64::from(picture.width),f64::from(picture.height));
-                // 96 dpi, constrained to the printable A4 area in EMUs.
-                let scale=9525_f64.min(5350000./w).min(8400000./h);
-                let (x,y)=((w*scale).round() as u64,(h*scale).round() as u64);
-                write!(out,r#"<w:r><w:drawing><wp:inline>
-<wp:extent cx="{x}" cy="{y}"/><wp:docPr id="{figure}" name="Ilustración {figure}"/>
-<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">
-<pic:pic><pic:nvPicPr><pic:cNvPr id="{figure}" name="Ilustración {figure}"/><pic:cNvPicPr/></pic:nvPicPr>
-<pic:blipFill><a:blip r:embed="figure{id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>
-<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="{x}" cy="{y}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>
-</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>"#)
+                if !matches!(paragraph, Paragraph::Empty) {
+                    write!(out, "</w:p><w:p>")?;
+                }
+                paragraph = Paragraph::Picture;
+                figure += 1;
+                write_picture(out, picture, figure, media.id(picture))
             }
         })
         .map_err(disk)?;

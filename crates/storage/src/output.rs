@@ -6,7 +6,7 @@ pub(crate) mod pdf;
 
 use super::{disk, sqlite};
 use lunita_application::{Edition, Failure, Output, Result, Section};
-use lunita_domain::{Document, Illustration, Mark, PictureFormat, Style};
+use lunita_domain::{Document, Illustration, Mark, PictureAlignment, PictureFormat, Style};
 use rusqlite::Connection;
 use std::{
     borrow::Cow,
@@ -131,6 +131,19 @@ impl Media {
     }
 }
 
+fn picture_css(image: &Illustration) -> String {
+    let width = image
+        .layout
+        .width()
+        .map_or_else(|| "auto".to_owned(), |p| format!("{p}%"));
+    let margin = match image.layout.alignment {
+        PictureAlignment::Left => "0 auto 0 0",
+        PictureAlignment::Center => "0 auto",
+        PictureAlignment::Right => "0 0 0 auto",
+    };
+    format!("display:block;width:{width};max-width:100%;height:auto;margin:{margin}")
+}
+
 fn rich(text: &str, style: Style, format: Output) -> String {
     let mut value = escape(text).into_owned();
     if format == Output::Markdown {
@@ -233,8 +246,8 @@ impl Book<'_> {
                         let mime=image.format.mime();
                         match format {
                             Output::Plain=>write!(out,"[Imagen]"),
-                            Output::Markdown=>write!(out,"![Ilustración](data:{mime};base64,{data})"),
-                            _=>write!(out,r#"<img style="max-width:100%;height:auto" alt="Ilustración" src="data:{mime};base64,{data}">"#),
+                            Output::Markdown if image.layout == Default::default()=>write!(out,"![Ilustración](data:{mime};base64,{data})"),
+                            _=>write!(out,r#"<img style="{}" alt="Ilustración" src="data:{mime};base64,{data}">"#,picture_css(image)),
                         }
                     }
                 })

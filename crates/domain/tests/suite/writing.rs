@@ -316,3 +316,37 @@ fn pictures_follow_unicode_edits_replace_all_and_undo() {
     d.undo();
     assert_eq!(d.body().pictures()[&5], picture);
 }
+
+#[test]
+fn picture_format_is_local_proportional_and_undoable() {
+    use lunita_domain::{Draft, Illustration, PictureAlignment, PictureFormat, Selection};
+    let original = Illustration::new(vec![1, 2, 3], PictureFormat::Png, 300, 200);
+    let mut d = Draft::default();
+    d.insert_picture(original.clone());
+    d.insert_picture(original.clone());
+    let before = d.body().clone();
+    let mut layout = original.layout.with_width(Some(50));
+    layout.alignment = PictureAlignment::Right;
+    let revision = d.revision();
+    d.format_picture(layout);
+    assert_eq!(d.revision(), revision);
+    d.select(Selection { anchor: 1, head: 0 });
+    d.format_picture(layout);
+    d.format_picture(layout);
+    assert_eq!(d.revision(), revision + 1);
+    assert_eq!(d.last_splice(), None);
+    let picture = &d.body().pictures()[&0];
+    assert_eq!(picture.key(), original.key());
+    assert_eq!(picture.fitted_size(900., 1200., 1.), (450., 300.));
+    assert_eq!(picture.fitted_size(900., 100., 1.), (150., 100.));
+    assert_eq!(d.body().pictures()[&2], original);
+    assert_eq!(d.body().text(), before.text());
+    assert_eq!(d.body().changes_since(&before).passages[0].current, 0..1);
+    d.undo();
+    assert_eq!(d.body().pictures(), before.pictures());
+    d.redo();
+    assert_eq!(d.body().pictures()[&0].layout, layout);
+    assert_eq!(PictureAlignment::Left.offset(300.), 0.);
+    assert_eq!(PictureAlignment::Center.offset(300.), 150.);
+    assert_eq!(PictureAlignment::Right.offset(300.), 300.);
+}

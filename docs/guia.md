@@ -20,13 +20,21 @@ Selecciona unas palabras para ver las acciones de **negrita**, *cursiva*, subray
 
 Coloca el cursor donde quieras la ilustración. Abre **Aa** y pulsa el icono de imagen, o haz clic derecho y elige **Insertar imagen…**. También puedes arrastrar un archivo al texto. Lunita admite un PNG estático o un JPEG por vez, de hasta 24 MiB, 24 megapíxeles y 12 000 píxeles por lado.
 
-La imagen queda centrada entre párrafos. Haz clic en ella para seleccionarla. Puedes borrarla con **Supr**, moverla con **Ctrl+X** y **Ctrl+V** o deshacer la inserción con **Ctrl+Z**. Si cambias de escena o mueves el cursor mientras se procesa, vuelve a insertarla en el lugar elegido.
+La imagen aparece centrada entre párrafos. Haz clic en ella para ver sus controles.
+
+- Pulsa **−** o **+** para cambiar el ancho en pasos de cinco puntos porcentuales. El porcentaje se refiere al ancho del texto. La altura se ajusta para conservar las proporciones. Pulsa el porcentaje para volver al tamaño **Auto**.
+- Usa los tres botones de alineación para colocarla a la **izquierda**, en el **centro** o a la **derecha**.
+- Con el botón derecho puedes elegir directamente el 25 %, 50 %, 75 % o 100 % del ancho. Si repites una ilustración, puedes ajustar cada copia por separado.
+
+![Ilustración alineada a la derecha al 31 % del ancho del texto](img/ilustracion.png)
+
+Puedes deshacer cada ajuste con **Ctrl+Z**. Con la imagen seleccionada, puedes borrarla con **Supr**, moverla con **Ctrl+X** y **Ctrl+V** o deshacer la inserción con **Ctrl+Z**. Si cambias de escena o mueves el cursor mientras se procesa, vuelve a insertarla en el lugar elegido.
 
 Lunita procesa el archivo en tu equipo, aplica la orientación y elimina los metadatos, incluida la ubicación GPS. Conserva la resolución y la transparencia. El tamaño de la copia sin pérdida puede aumentar, sobre todo al girar una foto. El archivo original queda intacto.
 
 **Compatibilidad.** El primer guardado con ilustraciones actualiza el [formato del proyecto](formato-lun.md#ilustraciones) a la versión 2. Si necesitas seguir abriendo la historia con una edición anterior de Lunita, usa **Guardar una copia** antes de insertar la primera imagen.
 
-Al exportar, PDF, Word, EPUB y HTML incluyen las ilustraciones. Markdown las integra mediante enlaces de datos que algunos lectores bloquean. El texto plano marca cada posición con `[Imagen]`.
+Al exportar, PDF, Word, EPUB y HTML respetan el ancho y la alineación de las ilustraciones dentro del espacio disponible. Markdown usa enlaces de datos y, para las imágenes con ajustes personalizados, etiquetas HTML. Algunos lectores bloquean estos elementos. El texto plano marca cada posición con `[Imagen]`.
 
 ## Personaliza Lunita
 

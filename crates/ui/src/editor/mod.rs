@@ -45,6 +45,7 @@ pub(crate) enum Command {
     Paste,
     PastePlain,
     Picture,
+    FormatPicture(lunita_domain::PictureLayout),
     SelectAll,
 }
 
@@ -375,6 +376,10 @@ impl Editor {
         self.marked = None;
         match command {
             Command::Picture => cx.emit(Event::Picture(None)),
+            Command::FormatPicture(layout) => {
+                self.change(|draft| draft.format_picture(layout), window, cx);
+                self.scroll.reveal = false;
+            }
             Command::Cut | Command::Copy => {
                 let (doc, s) = self.snapshot(cx).unwrap();
                 if !s.is_empty() {
