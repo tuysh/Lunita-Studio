@@ -176,6 +176,7 @@ impl Draft {
     }
     pub fn estimated_bytes(&self) -> usize {
         self.body().bytes()
+            + self.body().picture_bytes(0..self.body().len())
             + std::mem::size_of_val(self.body().spans())
             + self.cost
             + (self.undo.len() + self.redo.len() + 1) * 2048
@@ -206,6 +207,10 @@ impl Draft {
     }
 
     fn checkpoint(&mut self, changed: usize, join: bool, splice: Option<Splice>) {
+        let changed = changed
+            + splice.map_or(0, |s| {
+                self.body().picture_bytes(s.start..s.start + s.removed)
+            });
         self.last_splice = splice;
         let mut movement = splice;
         self.revision += 1;
@@ -271,6 +276,46 @@ impl Draft {
     pub fn insert(&mut self, text: &str, typing: bool) {
         let len = text.chars().count();
         self.insert_parts(text, typing, len, self.style().cover(len));
+    }
+
+    /// Insert a standalone figure without consuming selected prose.
+    pub fn insert_picture(&mut self, image: crate::Illustration) {
+        let at = self.selection().head;
+        self.select(Selection::caret(at));
+        let prefix = at > 0 && self.body().char_at(at - 1) != Some('\n');
+        let mut text = String::new();
+        if prefix {
+            text.push('\n');
+        }
+        text.push(crate::OBJECT);
+        if self.body().char_at(at) != Some('\n') {
+            text.push('\n');
+        }
+        self.insert_parts(&text, false, text.chars().count(), vec![]);
+        self.current
+            .body
+            .attach(at + usize::from(prefix), image)
+            .expect("new object");
+        self.current.selected = Selection::caret(at + usize::from(prefix) + 2);
+        self.current.pending = None;
+    }
+
+    /// The local clipboard holds a validated document with relative offsets.
+    pub fn paste_document(&mut self, fragment: &Document) {
+        let at = self.selection().range().start;
+        self.insert_parts(
+            &fragment.text(),
+            false,
+            fragment.len(),
+            fragment.spans().to_vec(),
+        );
+        for (&pos, image) in fragment.pictures() {
+            self.current
+                .body
+                .attach(at + pos, image.clone())
+                .expect("copied object");
+        }
+        self.current.pending = None;
     }
 
     /// Replace a verified word (or remove its duplicate) as an independent

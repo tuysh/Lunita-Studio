@@ -125,6 +125,9 @@ impl Library for LocalLibrary {
     ) -> Result<Vec<u8>> {
         super::output::pdf::sample(pages, title, author)
     }
+    fn load_picture(&self, path: &Path) -> Result<lunita_domain::Illustration> {
+        super::pictures::load(path)
+    }
     fn load_cover(&self, path: &Path) -> Result<std::sync::Arc<[u8]>> {
         super::design::load_cover(path)
     }

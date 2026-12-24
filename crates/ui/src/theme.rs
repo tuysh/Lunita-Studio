@@ -49,6 +49,7 @@ icon_assets!(
         Hash,
         Highlighter,
         House,
+        Image,
         Italic,
         Keyboard,
         LayoutGrid,

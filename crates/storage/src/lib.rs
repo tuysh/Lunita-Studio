@@ -1,6 +1,7 @@
 //! Adapters for the portable .lun file and per-user preferences.
 mod backups;
 mod design;
+mod pictures;
 mod thumbnails;
 pub use thumbnails::thumbnail;
 mod docx;

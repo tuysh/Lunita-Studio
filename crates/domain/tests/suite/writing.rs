@@ -286,3 +286,33 @@ fn long_replacement_retains_styles_at_the_edges_and_undo_restores_the_selection(
     draft.redo();
     assert_eq!(draft.body().text(), "Á mar r\n");
 }
+
+#[test]
+fn pictures_follow_unicode_edits_replace_all_and_undo() {
+    use lunita_domain::{
+        Document, Draft, Illustration, Pattern, PictureFormat, Query, Replacements, Selection,
+    };
+    let mut d = Draft::new(Document::from("SolSol"));
+    let picture = Illustration::new(vec![1], PictureFormat::Png, 1, 1);
+    d.select(Selection::caret(3));
+    d.insert_picture(picture.clone());
+    assert_eq!(d.body().text(), "Sol\n\u{fffc}\nSol");
+    assert_eq!(d.body().pictures()[&4], picture);
+    assert_eq!(d.selection().head, 6);
+    d.undo();
+    assert!(d.body().pictures().is_empty());
+    assert_eq!(d.body().text(), "SolSol");
+    d.redo();
+    d.select(Selection::caret(0));
+    d.insert("🌙", false);
+    let mut plan = Replacements::new(d.body().clone(), Query::Literal(Pattern::new("Sol")).into());
+    assert!(d.apply_replacement(plan.replace_all("Noche").unwrap()));
+    assert_eq!(d.body().pictures()[&7], picture);
+    d.select(Selection::caret(7));
+    d.erase(true, false);
+    assert!(d.body().pictures().is_empty());
+    d.undo();
+    assert_eq!(d.body().pictures()[&7], picture);
+    d.undo();
+    assert_eq!(d.body().pictures()[&5], picture);
+}

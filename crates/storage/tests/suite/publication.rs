@@ -348,3 +348,136 @@ fn invalid_covers_and_active_markup_cannot_replace_a_good_design() {
     drop(opened);
     assert_eq!(lib.open(&path).unwrap().design, good);
 }
+
+#[test]
+fn pictures_are_portable_shared_by_snapshots_and_exported_only_in_public_sections() {
+    let (dir, lib) = library();
+    let path = |name: &str| dir.path().join(name);
+    let input = path("nombre-privado.png");
+    let make = |color| {
+        image::RgbaImage::from_pixel(240, 160, image::Rgba([color, 36, 72, 110]))
+            .save(&input)
+            .unwrap();
+        lib.load_picture(&input).unwrap()
+    };
+    let picture = make(100);
+    let secret = make(200);
+    fs::remove_file(input).unwrap();
+    let mut opened = lib.create(&path("original.lun"), "Mi libro").unwrap();
+    let id = opened.active;
+    let mut w = Workspace::new(opened.project, id, opened.body);
+    w.edit(id, |d| {
+        d.insert("Mar 🌙", false);
+        d.insert_picture(picture.clone());
+        d.insert_picture(picture.clone());
+        d.insert("Fin", false);
+    });
+    w.snapshot(id, "Dibujo").unwrap();
+    let private = w.add(Id::RESEARCH, Kind::Text, "Notas").unwrap();
+    w.edit(private, |d| d.insert_picture(secret));
+    let batch = w.begin_save().unwrap();
+    opened.repository.copy(&path("copia.lun"), &batch).unwrap();
+    opened.repository.save(&batch).unwrap();
+    w.finish_save(batch.revision, Ok(()));
+    let copy = lib.open(&path("copia.lun")).unwrap();
+    let doc = copy.repository.load(id).unwrap();
+    assert_eq!(doc.pictures()[&6], picture);
+    assert_eq!(doc.pictures()[&8], picture);
+    assert_eq!(doc.words(), 2);
+    let db = rusqlite::Connection::open(path("original.lun")).unwrap();
+    let count = || {
+        db.query_row("SELECT count(*) FROM pictures", [], |r| r.get::<_, u32>(0))
+            .unwrap()
+    };
+    assert_eq!(count(), 2);
+    assert_eq!(
+        db.query_row("PRAGMA user_version", [], |r| r.get::<_, u32>(0))
+            .unwrap(),
+        2
+    );
+    for format in [
+        Output::Plain,
+        Output::Markdown,
+        Output::Html,
+        Output::Epub,
+        Output::Docx,
+        Output::Pdf,
+    ] {
+        let target = path(&format!("export.{format:?}"));
+        copy.repository
+            .publish(&target, &Edition::new(format))
+            .unwrap();
+        match format {
+            Output::Epub | Output::Docx => {
+                let mut archive = ZipArchive::new(File::open(target).unwrap()).unwrap();
+                let mut all = String::new();
+                let mut images = 0;
+                for i in 0..archive.len() {
+                    let mut file = archive.by_index(i).unwrap();
+                    if file.name().unwrap().ends_with(".png") {
+                        images += 1;
+                        let mut data = vec![];
+                        file.read_to_end(&mut data).unwrap();
+                        assert_eq!(data, picture.bytes());
+                    } else if file.name().unwrap() != "mimetype"
+                        && !file.name().unwrap().ends_with(".css")
+                    {
+                        let mut xml = String::new();
+                        file.read_to_string(&mut xml).unwrap();
+                        roxmltree::Document::parse(
+                            xml.trim_start_matches("<?xml version=\"1.0\" encoding=\"UTF-8\"?>")
+                                .trim_start_matches("<!DOCTYPE html>"),
+                        )
+                        .unwrap();
+                        all.push_str(&xml);
+                    }
+                }
+                assert_eq!(images, 1);
+                assert!(all.contains("figure1.png"));
+                assert_eq!(
+                    all.matches(if format == Output::Epub {
+                        "<img "
+                    } else {
+                        "<w:drawing>"
+                    })
+                    .count(),
+                    2
+                );
+                assert!(!all.contains("nombre-privado"));
+            }
+            Output::Pdf => assert!(
+                String::from_utf8_lossy(&fs::read(target).unwrap()).contains("/Subtype /Image")
+            ),
+            _ => {
+                let text = fs::read_to_string(target).unwrap();
+                assert!(!text.contains(lunita_domain::OBJECT));
+                assert_eq!(
+                    text.matches(if format == Output::Plain {
+                        "[Imagen]"
+                    } else {
+                        "data:image/png;base64,"
+                    })
+                    .count(),
+                    2
+                );
+            }
+        }
+    }
+    for owner in [id, private] {
+        w.edit(owner, |d| {
+            d.select(Selection {
+                anchor: 0,
+                head: d.body().len(),
+            });
+            d.insert("Texto", false);
+        });
+    }
+    opened.repository.save(&w.pending()).unwrap();
+    assert_eq!(count(), 1);
+    drop(opened.repository);
+    let reopened = lib.open(&path("original.lun")).unwrap();
+    assert!(reopened.repository.load(id).unwrap().pictures().is_empty());
+    let version = reopened.repository.versions(id).unwrap()[0].id;
+    let restored = reopened.repository.version(id, version).unwrap();
+    assert_eq!(restored.pictures(), doc.pictures());
+}

@@ -708,6 +708,14 @@ impl Studio {
                             }),
                     );
                 }
+                let editor = editor.clone();
+                let menu = menu.separator().item(
+                    PopupMenuItem::new("Insertar imagen…")
+                        .icon(icon("image"))
+                        .on_click(move |_, w, cx| {
+                            _ = editor.update(cx, |e, cx| e.command(Command::Picture, w, cx));
+                        }),
+                );
                 fit_menu(menu, w)
             })
             .into_any_element()
@@ -721,13 +729,14 @@ impl Studio {
                 Button::new("typography")
                     .ghost()
                     .accessibility_label("Tipografía y formato")
-                    .tooltip("Tipografía, formato y ortografía")
+                    .tooltip("Tipografía, imágenes y ortografía")
                     .child(div().text_size(rems(1.08)).child("Aa")),
             )
             .content(move |_, w, cx| {
                 let panel = cx.weak_entity();
                 owner
                     .update(cx, |s, cx| {
+                        let close = panel.clone();
                         let size = s.prefs.font_size;
                         let short = content_size(w).height / w.rem_size() < 19.;
                         let mut row = h_flex().w_full().justify_between();
@@ -786,7 +795,23 @@ impl Studio {
                                     ),
                             )
                             .child(div().w_full().h_px().bg(cx.theme().border))
-                            .child(row)
+                            .child(
+                                row.child(
+                                    tool("image", "image", "Insertar imagen…")
+                                        .disabled(
+                                            s.importing_picture
+                                                || s.editor.read(cx).read_only(cx)
+                                                || s.book.read(cx).current().is_none(),
+                                        )
+                                        .small()
+                                        .on_click(cx.listener(move |s, _, w, cx| {
+                                            _ = close.update(cx, |menu, cx| menu.dismiss(w, cx));
+                                            s.editor.update(cx, |e, cx| {
+                                                e.command(Command::Picture, w, cx)
+                                            });
+                                        })),
+                                ),
+                            )
                             .child(
                                 h_flex()
                                     .w_full()
@@ -841,6 +866,7 @@ impl Studio {
 
     fn save_status(&self, show_label: bool, cx: &Context<Self>) -> Button {
         let (symbol, label) = match self.book.read(cx).state() {
+            SaveState::Saved if self.importing_picture => ("image", "Insertando…"),
             SaveState::Saved if self.files.active => ("clock", "Procesando…"),
             SaveState::Saved => ("check", "Guardado"),
             SaveState::Modified => ("pencil", "Sin guardar"),

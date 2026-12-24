@@ -261,6 +261,7 @@ pub struct Opened {
 pub trait Library: Send + Sync + 'static {
     fn print_fonts(&self) -> Vec<String>;
     fn page_sample(&self, pages: &crate::Pages, title: &str, author: &str) -> Result<Vec<u8>>;
+    fn load_picture(&self, path: &Path) -> Result<lunita_domain::Illustration>;
     fn load_cover(&self, path: &Path) -> Result<Arc<[u8]>>;
     fn preferences(&self) -> Result<Preferences>;
     fn save_preferences(&self, value: &Preferences) -> Result<()>;

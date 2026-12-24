@@ -802,6 +802,72 @@ pub(super) fn import_report(
     w.push_notification(notification.title("Importación de Scrivener"), cx);
 }
 
+impl Studio {
+    pub(super) fn choose_picture(
+        &mut self,
+        editor: &Entity<crate::editor::Editor>,
+        path: Option<PathBuf>,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(target) = editor.read(cx).spelling_target(cx) else {
+            return;
+        };
+        if self.importing_picture {
+            return;
+        }
+        self.importing_picture = true;
+        cx.notify();
+        let position = editor.read(cx).position();
+        let editor = editor.clone();
+        let library = Arc::clone(&self.library);
+        let picker = path.is_none().then(|| cx.prompt_for_paths(file_options()));
+        cx.spawn_in(w, async move |this, cx| {
+            let path = match picker {
+                Some(picker) => match picker.await {
+                    Ok(Ok(paths)) => Ok(paths.and_then(|mut p| p.pop())),
+                    _ => Err(Failure::Message(
+                        "El selector no está disponible. Arrastra un PNG o JPEG al texto.".into(),
+                    )),
+                },
+                None => Ok(path),
+            };
+            let result = match path {
+                Ok(Some(path)) => {
+                    cx.background_spawn(async move { library.load_picture(&path).map(Some) })
+                        .await
+                }
+                Ok(None) => Ok(None),
+                Err(error) => Err(error),
+            };
+            _ = this.update_in(cx, |s, w, cx| {
+                s.importing_picture = false;
+                match result {
+                    Ok(None) => (),
+                    Ok(Some(image))
+                        if s.plan.mode == super::Mode::Write
+                            && !s.closing
+                            && s.editor == editor
+                            && editor.read(cx).id == target.id
+                            && target.matches_text(s.book.read(cx))
+                            && editor.read(cx).position() == position
+                            && editor.read(cx).spelling_target(cx).is_some() =>
+                    {
+                        editor.update(cx, |e, cx| e.insert_picture(image, w, cx));
+                    }
+                    Ok(Some(_)) => {
+                        s.notice =
+                            Some("Cambió el punto de inserción. Vuelve a elegir la imagen.".into())
+                    }
+                    Err(e) => s.notice = Some(e.to_string()),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

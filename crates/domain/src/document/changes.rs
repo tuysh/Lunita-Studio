@@ -54,7 +54,27 @@ impl<'a> Words<'a> {
 impl Document {
     pub fn changes_since(&self, snapshot: &Self) -> TextChanges {
         let Some(area) = self.changed_area(snapshot) else {
-            return TextChanges::default();
+            // Two revisions can have identical text and different figures.
+            let mut offsets: Vec<_> = self
+                .pictures
+                .keys()
+                .chain(snapshot.pictures.keys())
+                .copied()
+                .collect();
+            offsets.sort_unstable();
+            offsets.dedup();
+            let passages = offsets
+                .into_iter()
+                .filter(|at| self.pictures.get(at) != snapshot.pictures.get(at))
+                .map(|at| PassageChange {
+                    current: at..at + 1,
+                    snapshot: at..at + 1,
+                })
+                .collect();
+            return TextChanges {
+                passages,
+                grouped: false,
+            };
         };
         let grouped = || TextChanges {
             passages: vec![area.clone()],

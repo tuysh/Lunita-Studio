@@ -5,6 +5,8 @@ use super::*;
 const NS: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const TYPES: &str = r#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
 <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+<Default Extension="png" ContentType="image/png"/>
+<Default Extension="jpg" ContentType="image/jpeg"/>
 <Default Extension="xml" ContentType="application/xml"/>
 <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
 <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
@@ -13,7 +15,7 @@ const RELS: &str = r#"<Relationships xmlns="http://schemas.openxmlformats.org/pa
 <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
 <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>"#;
 const CONTENT_RELS: &str = r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>"#;
+<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>"#;
 
 fn styles(out: &mut impl Write) -> io::Result<()> {
     write!(
@@ -83,7 +85,8 @@ fn run(out: &mut impl Write, text: &str, style: Style) -> io::Result<()> {
 pub(super) fn write(book: &Book<'_>, out: &mut Archive<'_>) -> Result<()> {
     entry(out, "[Content_Types].xml", TYPES)?;
     entry(out, "_rels/.rels", RELS)?;
-    entry(out, "word/_rels/document.xml.rels", CONTENT_RELS)?;
+    let mut media = Media::default();
+    let mut figure = 0;
     entry(
         out,
         "docProps/core.xml",
@@ -96,7 +99,7 @@ pub(super) fn write(book: &Book<'_>, out: &mut Archive<'_>) -> Result<()> {
     entry(out, "word/styles.xml", "")?;
     styles(out).map_err(disk)?;
     entry(out, "word/document.xml", "")?;
-    write!(out, r#"{XML}<w:document xmlns:w="{NS}"><w:body>"#).map_err(disk)?;
+    write!(out, r#"{XML}<w:document xmlns:w="{NS}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>"#).map_err(disk)?;
     heading(out, "Title", book.title).map_err(disk)?;
     if !book.author.is_empty() {
         heading(out, "Subtitle", book.author).map_err(disk)?;
@@ -120,9 +123,30 @@ pub(super) fn write(book: &Book<'_>, out: &mut Archive<'_>) -> Result<()> {
         fragments(&doc, |f| match f {
             Fragment::Break => write!(out, "</w:p><w:p>"),
             Fragment::Text(text, style) => run(out, text, style),
+            Fragment::Picture(picture) => {
+                figure+=1;
+                let id=media.id(picture);
+                let (w,h)=(f64::from(picture.width),f64::from(picture.height));
+                // 96 dpi, constrained to the printable A4 area in EMUs.
+                let scale=9525_f64.min(5350000./w).min(8400000./h);
+                let (x,y)=((w*scale).round() as u64,(h*scale).round() as u64);
+                write!(out,r#"<w:r><w:drawing><wp:inline>
+<wp:extent cx="{x}" cy="{y}"/><wp:docPr id="{figure}" name="Ilustración {figure}"/>
+<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">
+<pic:pic><pic:nvPicPr><pic:cNvPr id="{figure}" name="Ilustración {figure}"/><pic:cNvPicPr/></pic:nvPicPr>
+<pic:blipFill><a:blip r:embed="figure{id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>
+<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="{x}" cy="{y}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>
+</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>"#)
+            }
         })
         .map_err(disk)?;
         write!(out, "</w:p>").map_err(disk)?;
     }
-    write!(out, r#"<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>"#).map_err(disk)
+    write!(out, r#"<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>"#).map_err(disk)?;
+    entry(out, "word/_rels/document.xml.rels", CONTENT_RELS)?;
+    for (id, format) in media.0.values() {
+        write!(out,r#"<Relationship Id="figure{id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/figure{id}.{}"/>"#,format.extension()).map_err(disk)?;
+    }
+    write!(out, "</Relationships>").map_err(disk)?;
+    media.write(book.db, out, "word/media")
 }

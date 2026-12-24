@@ -16,6 +16,18 @@ Selecciona unas palabras para ver las acciones de **negrita**, *cursiva*, subray
 
 ![Formato, tamaño de letra, espaciado y revisión en el menú Aa](img/formato.png)
 
+## Inserta una imagen en el manuscrito
+
+Coloca el cursor donde quieras la ilustración. Abre **Aa** y pulsa el icono de imagen, o haz clic derecho y elige **Insertar imagen…**. También puedes arrastrar un archivo al texto. Lunita admite un PNG estático o un JPEG por vez, de hasta 24 MiB, 24 megapíxeles y 12 000 píxeles por lado.
+
+La imagen queda centrada entre párrafos. Haz clic en ella para seleccionarla. Puedes borrarla con **Supr**, moverla con **Ctrl+X** y **Ctrl+V** o deshacer la inserción con **Ctrl+Z**. Si cambias de escena o mueves el cursor mientras se procesa, vuelve a insertarla en el lugar elegido.
+
+Lunita procesa el archivo en tu equipo, aplica la orientación y elimina los metadatos, incluida la ubicación GPS. Conserva la resolución y la transparencia. El tamaño de la copia sin pérdida puede aumentar, sobre todo al girar una foto. El archivo original queda intacto.
+
+**Compatibilidad.** El primer guardado con ilustraciones actualiza el [formato del proyecto](formato-lun.md#ilustraciones) a la versión 2. Si necesitas seguir abriendo la historia con una edición anterior de Lunita, usa **Guardar una copia** antes de insertar la primera imagen.
+
+Al exportar, PDF, Word, EPUB y HTML incluyen las ilustraciones. Markdown las integra mediante enlaces de datos que algunos lectores bloquean. El texto plano marca cada posición con `[Imagen]`.
+
 ## Personaliza Lunita
 
 Con una historia abierta, pulsa el engranaje de **Ajustes** o usa **Ctrl + coma**. Elige una sección a la izquierda. Si la ventana es estrecha, pulsa el nombre de la sección en la parte superior para cambiar de una a otra.

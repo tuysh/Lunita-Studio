@@ -70,6 +70,15 @@ impl Editor {
         point: Point<Pixels>,
         cx: &App,
     ) -> (Selection, bool) {
+        if let Some(at) = frame.picture_at(point) {
+            return (
+                Selection {
+                    anchor: at,
+                    head: at + 1,
+                },
+                false,
+            );
+        }
         let at = frame.hit(point);
         let in_glyph = |index| {
             doc.char_at(index).is_some_and(char::is_alphabetic)
@@ -293,6 +302,7 @@ fn commands(editor: &Entity<Editor>, mut menu: PopupMenu, cx: &App) -> PopupMenu
         ("Copiar", Command::Copy, empty),
         ("Pegar", Command::Paste, false),
         ("Pegar sin formato", Command::PastePlain, false),
+        ("Insertar imagen…", Command::Picture, false),
         ("Seleccionar todo", Command::SelectAll, false),
     ] {
         if !writable && !matches!(command, Command::Copy | Command::SelectAll) {

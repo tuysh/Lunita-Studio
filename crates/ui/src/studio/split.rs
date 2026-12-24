@@ -59,6 +59,7 @@ impl Studio {
                 Event::Cross(landing) => s.cross(*landing, w, cx),
                 Event::Visible(ids) => s.visible_scenes(ids, cx),
                 Event::Word(word, remember) => s.word(word, *remember, w, cx),
+                Event::Picture(path) => s.choose_picture(source, path.clone(), w, cx),
                 Event::PasteUnavailable => {
                     s.notice = Some(
                         "No se pudo pegar el texto. Vuelve a copiarlo e inténtalo de nuevo.".into(),

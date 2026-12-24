@@ -51,6 +51,11 @@ pub(super) fn prepaint(
     let e = editor.read(cx);
     if page.read_only
         || page.selected.is_empty()
+        || (page.selected.range().len() == 1
+            && page
+                .doc
+                .pictures()
+                .contains_key(&page.selected.range().start))
         || e.selecting
         || e.tools_dismissed
         || page.marked.is_some()

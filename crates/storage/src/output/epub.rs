@@ -54,7 +54,7 @@ fn navigation(book: &Book<'_>, out: &mut Archive<'_>) -> Result<()> {
     write!(out, "</nav>{END}").map_err(disk)
 }
 
-fn package(book: &Book<'_>, out: &mut Archive<'_>, cover: bool) -> Result<()> {
+fn package(book: &Book<'_>, out: &mut Archive<'_>, cover: bool, media: &Media) -> Result<()> {
     entry(out, "EPUB/book.opf", "")?;
     let uid = uuid::Uuid::new_v4();
     let now = jiff::Timestamp::now()
@@ -80,6 +80,15 @@ fn package(book: &Book<'_>, out: &mut Archive<'_>, cover: bool) -> Result<()> {
             out,
             r#"<item id="art" href="cover.jpg" media-type="image/jpeg" properties="cover-image"/>
 <item id="cover" href="cover.xhtml" media-type="application/xhtml+xml"/>"#
+        )
+        .map_err(disk)?;
+    }
+    for (id, format) in media.0.values() {
+        write!(
+            out,
+            r#"<item id="figure{id}" href="figure{id}.{}" media-type="{}"/>"#,
+            format.extension(),
+            format.mime()
         )
         .map_err(disk)?;
     }
@@ -111,7 +120,7 @@ pub(super) fn write(book: &Book<'_>, out: &mut Archive<'_>, cover: Option<&[u8]>
     entry(out, "mimetype", "application/epub+zip")?;
     entry(out, "META-INF/container.xml", CONTAINER)?;
     entry(out, "EPUB/book.css", CSS)?;
-    package(book, out, cover.is_some())?;
+    let mut media = Media::default();
     if let Some(bytes) = cover {
         out.start_file(
             "EPUB/cover.jpg",
@@ -151,6 +160,10 @@ pub(super) fn write(book: &Book<'_>, out: &mut Archive<'_>, cover: Option<&[u8]>
                     empty = true;
                     write!(out, "</p><p>")
                 }
+                Fragment::Picture(image) => {
+                    empty=false;
+                    write!(out,r#"<img style="max-width:100%;height:auto" alt="Ilustración" src="figure{}.{}"/>"#,media.id(image),image.format.extension())
+                }
                 Fragment::Text(text, style) => {
                     empty = false;
                     write!(out, "{}", rich(text, style, Output::Epub))
@@ -164,5 +177,6 @@ pub(super) fn write(book: &Book<'_>, out: &mut Archive<'_>, cover: Option<&[u8]>
         }
         write!(out, "{END}").map_err(disk)?;
     }
-    Ok(())
+    package(book, out, cover.is_some(), &media)?;
+    media.write(book.db, out, "EPUB")
 }

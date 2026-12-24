@@ -1,5 +1,6 @@
 mod atlas;
 mod comments;
+mod illustrations;
 mod progress;
 use super::{design, disk, output, paths, thumbnails, wire};
 use lunita_application::{
@@ -16,7 +17,7 @@ use std::{
 use tempfile::NamedTempFile;
 
 const ID: i32 = 0x4c554e53;
-const VERSION: i32 = 1;
+const VERSION: i32 = 2;
 
 pub(crate) struct FileStore {
     db: Connection,
@@ -104,7 +105,13 @@ pub(crate) fn verify(db: &Connection) -> Result<()> {
     if version > VERSION {
         return Err(Failure::Future);
     }
-    if version != VERSION {
+    if version == 2 {
+        for table in ["pictures", illustrations::BODY, illustrations::VERSION] {
+            if !db.table_exists(None, table).map_err(disk)? {
+                return Err(Failure::Corrupt);
+            }
+        }
+    } else if version != 1 {
         return Err(Failure::Corrupt);
     }
     for query in [
@@ -286,12 +293,14 @@ fn read_doc(row: &rusqlite::Row<'_>) -> rusqlite::Result<Result<Document>> {
 }
 
 pub(crate) fn read_body(db: &Connection, id: Id) -> Result<Document> {
-    db.query_row(
-        "SELECT text,marks FROM bodies WHERE id=?1",
-        [id.get()],
-        read_doc,
-    )
-    .map_err(|_| Failure::Corrupt)?
+    let doc = db
+        .query_row(
+            "SELECT text,marks FROM bodies WHERE id=?1",
+            [id.get()],
+            read_doc,
+        )
+        .map_err(|_| Failure::Corrupt)??;
+    illustrations::read(db, illustrations::BODY, id.get(), doc)
 }
 
 fn busy() -> Failure {
@@ -420,8 +429,19 @@ fn write(db: &mut Connection, batch: &WriteBatch) -> Result<()> {
             .map_err(write_error)?;
         }
     }
+    let mut illustrated = tx.table_exists(None, "pictures").map_err(disk)?;
+    if !illustrated
+        && (batch.bodies.iter().any(|(_, d)| !d.pictures().is_empty())
+            || batch.captures.iter().any(|c| !c.body.pictures().is_empty()))
+    {
+        illustrations::enable(&tx)?;
+        illustrated = true;
+    }
     for (id, doc) in &batch.bodies {
         write_body(&tx, *id, doc)?;
+        if illustrated {
+            illustrations::save(&tx, illustrations::BODY, id.get(), doc)?;
+        }
     }
     comments::save(&tx, &batch.comments)?;
     for capture in &batch.captures {
@@ -431,19 +451,30 @@ fn write(db: &mut Connection, batch: &WriteBatch) -> Result<()> {
                 params![capture.item.get(), capture.name, capture.body.words(), capture.body.bytes(), wire::marks(&capture.body)?],
             ).map_err(write_error)?;
             stream_text(&tx, "versions", tx.last_insert_rowid(), &capture.body)?;
-            continue;
+        } else {
+            tx.execute(
+                "INSERT INTO versions(item,title,words,text,marks) VALUES (?1,?2,?3,?4,?5)",
+                params![
+                    capture.item.get(),
+                    capture.name,
+                    capture.body.words(),
+                    capture.body.text(),
+                    wire::marks(&capture.body)?
+                ],
+            )
+            .map_err(write_error)?;
         }
-        tx.execute(
-            "INSERT INTO versions(item,title,words,text,marks) VALUES (?1,?2,?3,?4,?5)",
-            params![
-                capture.item.get(),
-                capture.name,
-                capture.body.words(),
-                capture.body.text(),
-                wire::marks(&capture.body)?
-            ],
-        )
-        .map_err(write_error)?;
+        if illustrated {
+            illustrations::save(
+                &tx,
+                illustrations::VERSION,
+                tx.last_insert_rowid() as u64,
+                &capture.body,
+            )?;
+        }
+    }
+    if illustrated && (!batch.bodies.is_empty() || !batch.removed.is_empty()) {
+        illustrations::prune(&tx)?;
     }
     tx.commit().map_err(write_error)
 }
@@ -519,13 +550,15 @@ impl Repository for FileStore {
         .map_err(disk)
     }
     fn version(&self, id: Id, version: u64) -> Result<Document> {
-        self.db
+        let doc = self
+            .db
             .query_row(
                 "SELECT text,marks FROM versions WHERE item=?1 AND id=?2",
                 [id.get(), version],
                 read_doc,
             )
-            .map_err(disk)?
+            .map_err(disk)??;
+        illustrations::read(&self.db, illustrations::VERSION, version, doc)
     }
     fn save_design(&mut self, design: &lunita_application::BookDesign) -> Result<()> {
         let stored = design::save(&self.db, design)?;

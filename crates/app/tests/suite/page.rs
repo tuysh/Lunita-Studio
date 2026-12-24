@@ -61,6 +61,7 @@ fn type_controls_include_text_marks_on_a_small_window(cx: &mut TestAppContext) {
             "underline",
             "strikethrough",
             "highlighter",
+            "image",
             "review-spelling",
         ] {
             assert!(w.find(id).visible(), "{id}");
@@ -274,4 +275,49 @@ fn settings_keep_zoom_and_close_reachable_at_double_scale(cx: &mut TestAppContex
         w.click("settings-done", cx);
     });
     assert_eq!(cx.windows().len(), 1);
+}
+
+#[gpui_kit::test]
+fn insert_picture_through_format_menu_and_reopen(cx: &mut TestAppContext) {
+    let story = Manuscript::open(cx, "Mar", 1.);
+    story.act(cx, |w, cx| w.click("typography", cx));
+    story.act(cx, |w, cx| w.click("image", cx));
+    cx.run_until_parked();
+    assert!(cx.did_prompt_for_paths());
+    let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui/assets/nocturno.jpg");
+    cx.simulate_path_prompt_response(|_| Some(vec![source]));
+    story.act(cx, |w, cx| {
+        w.press("ctrl-z", cx);
+        w.press("ctrl-shift-z", cx);
+        w.press("ctrl-a", cx);
+        w.press("ctrl-x", cx);
+        w.press("ctrl-v", cx);
+    });
+    story.check_saved(cx, "Mar\n\u{fffc}\n");
+    let body = story.library.example().unwrap().body;
+    assert_eq!(body.pictures().len(), 1);
+    assert_eq!(body.words(), 1);
+}
+
+#[gpui_kit::test]
+fn cancelling_the_picture_picker_then_dropping_a_file_preserves_prose(cx: &mut TestAppContext) {
+    use gpui_kit::{ExternalPaths, FileDropEvent, InputEvent, point, px};
+    let story = Manuscript::open(cx, "Mar", 1.);
+    story.act(cx, |w, cx| w.click("typography", cx));
+    story.act(cx, |w, cx| w.click("image", cx));
+    cx.run_until_parked();
+    cx.simulate_path_prompt_response(|_| None);
+    story.act(cx, |w, cx| {
+        let path =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui/assets/nocturno.jpg");
+        let position = point(px(720.), px(310.));
+        let paths = ExternalPaths([path].into_iter().collect());
+        w.dispatch_event(
+            FileDropEvent::Entered { position, paths }.to_platform_input(),
+            cx,
+        );
+        w.dispatch_event(FileDropEvent::Submit { position }.to_platform_input(), cx);
+    });
+    story.check_saved(cx, "Mar\n\u{fffc}\n");
+    assert_eq!(story.library.example().unwrap().body.pictures().len(), 1);
 }

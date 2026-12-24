@@ -46,6 +46,7 @@ struct Fragment {
     next: Option<usize>,
     y: Pixels,
     height: Pixels,
+    picture: Option<gpui_kit::Size<Pixels>>,
     shaped: WrappedLine,
     breaks: Vec<usize>,
 }
@@ -95,7 +96,24 @@ fn segment(doc: &Document, at: usize) -> (Range<usize>, Option<usize>) {
             end = seam(doc, &line, ix + 1);
         }
     }
-    let start = seam(doc, &line, ix);
+    let mut start = seam(doc, &line, ix);
+    // Deleting either surrounding newline must not hide a picture inside
+    // ordinary prose. Split the visual line at the attachment in both directions.
+    if !doc.pictures().is_empty() {
+        if at == line.end && at > start && doc.pictures().contains_key(&(at - 1)) {
+            start = at - 1;
+        } else if doc.pictures().contains_key(&at) {
+            start = at;
+            end = at + 1;
+        } else {
+            if let Some((&pos, _)) = doc.pictures().range(start..at).next_back() {
+                start = pos + 1;
+            }
+            if let Some((&pos, _)) = doc.pictures().range(at..end).next() {
+                end = pos;
+            }
+        }
+    }
     debug_assert!(start <= at && (at < end || (end == line.end && at == end)));
     let next = if end < line.end {
         Some(end)
@@ -175,6 +193,21 @@ impl Fragment {
     fn new(page: &Page, at: usize, m: &Metrics, window: &Window) -> Self {
         let doc = &page.doc;
         let (range, next) = segment(doc, at);
+        if let Some(image) = doc.pictures().get(&range.start) {
+            let width = px(image.width as f32);
+            let height = px(image.height as f32);
+            let scale = (m.width / width).min((m.rem * 26.) / height).min(1.);
+            let picture = size((width * scale).max(px(1.)), (height * scale).max(px(1.)));
+            return Self {
+                range,
+                next,
+                y: Pixels::ZERO,
+                height: picture.height.max(m.line) + m.rem,
+                picture: Some(picture),
+                shaped: WrappedLine::default(),
+                breaks: vec![0],
+            };
+        }
         let text = doc.slice(range.clone());
         let shaped = if text.is_empty() {
             WrappedLine::default()
@@ -212,6 +245,7 @@ impl Fragment {
             next,
             y: Pixels::ZERO,
             height,
+            picture: None,
             shaped,
             breaks,
         }
@@ -232,7 +266,27 @@ impl Fragment {
         }
         layout.x_for_index(index) - layout.x_for_index(self.breaks[row])
     }
+    fn picture_bounds(&self, m: &Metrics) -> Option<Bounds<Pixels>> {
+        let size = self.picture?;
+        Some(Bounds::new(
+            point(
+                m.left + (m.width - size.width) * 0.5,
+                self.y + (self.height - size.height) * 0.5,
+            ),
+            size,
+        ))
+    }
     fn position(&self, doc: &Document, at: usize, m: &Metrics) -> Point<Pixels> {
+        if let Some(bounds) = self.picture_bounds(m) {
+            return point(
+                if at == self.range.start {
+                    bounds.left()
+                } else {
+                    bounds.right()
+                },
+                self.y + (self.height - m.line) * 0.5,
+            );
+        }
         let byte =
             doc.byte(at.clamp(self.range.start, self.range.end)) - doc.byte(self.range.start);
         let row = self
@@ -244,6 +298,9 @@ impl Fragment {
     fn hit(&self, pt: Point<Pixels>, m: &Metrics) -> usize {
         if self.range.is_empty() {
             return self.range.start;
+        }
+        if self.picture.is_some() {
+            return self.range.start + usize::from(pt.x >= m.left + m.width * 0.5);
         }
         let local = pt - self.origin(m);
         let byte = self
@@ -268,6 +325,12 @@ impl Fragment {
             || range.start >= self.next.unwrap_or(self.range.end)
             || range.end <= self.range.start
         {
+            return;
+        }
+        if let Some(bounds) = self.picture_bounds(m) {
+            if range.start < self.range.end {
+                visit(bounds);
+            }
             return;
         }
         let base = doc.byte(self.range.start);
@@ -717,6 +780,9 @@ impl Frame {
                 continue;
             }
             let origin = block.origin(m);
+            if let Some(bounds) = block.picture_bounds(m) {
+                super::picture::paint(&page.doc.pictures()[&block.range.start], bounds, window, cx);
+            }
             let _ =
                 block
                     .shaped
@@ -873,6 +939,29 @@ impl Frame {
         best
     }
 
+    pub fn picture_at(&self, pt: Point<Pixels>) -> Option<usize> {
+        self.blocks
+            .iter()
+            .find(|b| {
+                b.picture_bounds(&self.metrics)
+                    .is_some_and(|r| r.contains(&pt))
+            })
+            .map(|b| b.range.start)
+    }
+    pub fn vertical_target(&self, at: usize, x: Pixels, down: bool) -> Option<usize> {
+        let block = self
+            .blocks
+            .iter()
+            .find(|b| b.contains(at) && b.picture.is_some())?;
+        Some(self.hit(point(
+            x,
+            if down {
+                block.end() + px(1.)
+            } else {
+                block.y - px(1.)
+            },
+        )))
+    }
     pub fn line_height(&self) -> Pixels {
         self.metrics.line
     }
@@ -936,8 +1025,31 @@ fn thumb(
 mod tests {
     use super::*;
 
+    #[test]
+    fn pictures_remain_separate_after_joining_paragraphs() {
+        use lunita_domain::{Illustration, OBJECT, PictureFormat};
+        for text in [
+            format!("Vera{OBJECT}Luz"),
+            format!("{OBJECT}{OBJECT}"),
+            format!("{}{OBJECT}a", "x".repeat(CHUNK - 1)),
+        ] {
+            let mut doc = Document::from(text.as_str());
+            for (at, c) in text.chars().enumerate() {
+                if c == OBJECT {
+                    doc.attach(at, Illustration::new(vec![1], PictureFormat::Png, 1, 1))
+                        .unwrap();
+                    assert_eq!(segment(&doc, at).0, at..at + 1);
+                }
+            }
+            check_segments(doc);
+        }
+    }
+
     fn verify_ranges(source: &str) {
-        let doc = Document::from(source);
+        check_segments(Document::from(source));
+    }
+
+    fn check_segments(doc: Document) {
         let mut cursor = 0;
         let mut steps = 0;
         loop {

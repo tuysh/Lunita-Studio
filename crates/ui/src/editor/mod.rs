@@ -17,6 +17,7 @@ pub(crate) use continuous::Landing;
 use continuous::Sequence;
 mod input;
 mod layout;
+mod picture;
 mod preview;
 mod selection_bar;
 mod spelling;
@@ -43,6 +44,7 @@ pub(crate) enum Command {
     Copy,
     Paste,
     PastePlain,
+    Picture,
     SelectAll,
 }
 
@@ -55,6 +57,7 @@ pub(crate) enum Event {
     Visible(Vec<Id>),
     Word(String, bool),
     PasteUnavailable,
+    Picture(Option<std::path::PathBuf>),
 }
 
 pub(crate) struct Editor {
@@ -314,6 +317,18 @@ impl Editor {
         }
     }
 
+    pub(crate) fn insert_picture(
+        &mut self,
+        image: lunita_domain::Illustration,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.read_only(cx) && self.marked.is_none() {
+            self.focus.focus(w, cx);
+            self.change(|d| d.insert_picture(image), w, cx);
+        }
+    }
+
     pub(crate) fn apply_replacement(
         &mut self,
         edit: lunita_domain::Replacement,
@@ -359,10 +374,11 @@ impl Editor {
         }
         self.marked = None;
         match command {
+            Command::Picture => cx.emit(Event::Picture(None)),
             Command::Cut | Command::Copy => {
                 let (doc, s) = self.snapshot(cx).unwrap();
                 if !s.is_empty() {
-                    clipboard::write(cx, clipboard::copy(&doc, s.range()));
+                    clipboard::write(cx, &doc, s.range());
                     if matches!(command, Command::Cut) {
                         self.insert("", window, cx);
                     }
@@ -370,9 +386,13 @@ impl Editor {
             }
             Command::Paste | Command::PastePlain => {
                 let plain = matches!(command, Command::PastePlain);
-                if let Some((text, marks)) =
-                    clipboard::read(cx).and_then(|item| clipboard::paste(item, plain))
-                {
+                let Some(item) = clipboard::read(cx) else {
+                    cx.emit(Event::PasteUnavailable);
+                    return;
+                };
+                if !plain && let Some(fragment) = clipboard::illustrated(cx, &item) {
+                    self.change(|d| d.paste_document(&fragment), window, cx);
+                } else if let Some((text, marks)) = clipboard::paste(item, plain) {
                     self.change(
                         |d| {
                             if let Some(marks) = marks
@@ -471,8 +491,11 @@ impl Editor {
                 };
                 if matches!(key, "up" | "down") {
                     column = Some(x);
+                    f.vertical_target(sel.head, x, key == "down")
+                        .unwrap_or_else(|| f.hit(target))
+                } else {
+                    f.hit(target)
                 }
-                f.hit(target)
             }
         };
         self.select(
@@ -563,6 +586,20 @@ impl Editor {
             return;
         }
         let at = frame.hit(e.position);
+        if !e.modifiers.shift
+            && let Some(pos) = frame.picture_at(e.position)
+        {
+            self.select(
+                Selection {
+                    anchor: pos,
+                    head: pos + 1,
+                },
+                w,
+                cx,
+            );
+            self.scroll.reveal = false;
+            return;
+        }
         let selection = if e.click_count >= 2 {
             let range = if e.click_count == 2 {
                 doc.word_at(at)
@@ -691,6 +728,17 @@ impl Render for Editor {
             .track_focus(&self.focus)
             .key_context("Prose")
             .when(!locked, |region| region.cursor_text())
+            .on_drop(cx.listener(|e, paths: &gpui_kit::ExternalPaths, w, cx| {
+                if !e.read_only(cx)
+                    && let [path] = paths.0.as_slice()
+                    && let Some(frame) = &e.frame
+                {
+                    let at = frame.hit(w.mouse_position());
+                    e.focus.focus(w, cx);
+                    e.select(Selection::caret(at), w, cx);
+                    cx.emit(Event::Picture(Some(path.clone())));
+                }
+            }))
             .on_key_down(cx.listener(Self::key))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
             .on_mouse_down(MouseButton::Right, cx.listener(Self::context_down))

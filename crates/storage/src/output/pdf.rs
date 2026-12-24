@@ -25,8 +25,7 @@ fn size(paper: Paper) -> (f64, f64) {
     }
 }
 
-fn cover(cr: &Context, bytes: &Arc<[u8]>, width: f64, height: f64) -> Result<()> {
-    let image = crate::design::decode(bytes, true)?;
+fn jpeg_surface(image: image::DynamicImage, bytes: Arc<[u8]>) -> Result<cairo::ImageSurface> {
     let (w, h) = (image.width() as i32, image.height() as i32);
     let mut pixels = image.into_rgba8().into_raw();
     for pixel in pixels.as_chunks_mut::<4>().0 {
@@ -36,9 +35,14 @@ fn cover(cr: &Context, bytes: &Arc<[u8]>, width: f64, height: f64) -> Result<()>
     }
     let surface = cairo::ImageSurface::create_for_data(pixels, cairo::Format::Rgb24, w, h, w * 4)
         .map_err(disk)?;
-    surface
-        .set_mime_data("image/jpeg", Arc::clone(bytes))
-        .map_err(disk)?;
+    surface.set_mime_data("image/jpeg", bytes).map_err(disk)?;
+    Ok(surface)
+}
+
+fn cover(cr: &Context, bytes: &Arc<[u8]>, width: f64, height: f64) -> Result<()> {
+    let image = crate::design::decode(bytes, true)?;
+    let (w, h) = (image.width(), image.height());
+    let surface = jpeg_surface(image, Arc::clone(bytes))?;
     let scale = (width / f64::from(w)).min(height / f64::from(h));
     cr.save().map_err(disk)?;
     cr.translate(
@@ -129,6 +133,33 @@ impl Printer<'_> {
         self.running("header", self.pages.header, self.margin / 2.);
         self.running("footer", self.pages.footer, self.height - self.margin / 2.);
         self.y = self.margin;
+        Ok(())
+    }
+
+    fn picture(&mut self, image: &lunita_domain::Illustration) -> Result<()> {
+        let (w, h) = (f64::from(image.width), f64::from(image.height));
+        let scale = 0.75_f64
+            .min((self.width - 2. * self.margin) / w)
+            .min((self.height - 2. * self.margin) / h);
+        if self.number == 0 || self.y + h * scale > self.height - self.margin {
+            self.new_page()?;
+        }
+        let surface = match image.format {
+            lunita_domain::PictureFormat::Png => {
+                cairo::ImageSurface::create_from_png(&mut image.bytes()).map_err(disk)?
+            }
+            lunita_domain::PictureFormat::Jpeg => {
+                let decoded = image::load_from_memory(image.bytes()).map_err(disk)?;
+                jpeg_surface(decoded, Arc::from(image.bytes()))?
+            }
+        };
+        self.cr.save().map_err(disk)?;
+        self.cr.translate((self.width - w * scale) / 2., self.y);
+        self.cr.scale(scale, scale);
+        self.cr.set_source_surface(&surface, 0., 0.).map_err(disk)?;
+        self.cr.paint().map_err(disk)?;
+        self.cr.restore().map_err(disk)?;
+        self.y += h * scale + self.styles["p"].gap;
         Ok(())
     }
 
@@ -303,19 +334,39 @@ pub(super) fn write(book: &Book<'_>, design: &BookDesign, file: File) -> Result<
         if doc.is_empty() {
             continue;
         }
-        let mut paragraphs = vec![String::new()];
+        let mut paragraph = String::new();
+        let mut first = true;
+        let mut illustrated = false;
         fragments(&doc, |fragment| {
             match fragment {
-                Fragment::Break => paragraphs.push(String::new()),
-                Fragment::Text(text, style) => {
-                    paragraphs.last_mut().unwrap().push_str(&rich(text, style))
+                Fragment::Break => {
+                    if !illustrated || !paragraph.is_empty() {
+                        printer
+                            .block("p", &paragraph, first)
+                            .map_err(std::io::Error::other)?;
+                    }
+                    paragraph.clear();
+                    first = false;
+                    illustrated = false;
                 }
+                Fragment::Picture(image) => {
+                    if !paragraph.is_empty() {
+                        printer
+                            .block("p", &paragraph, first)
+                            .map_err(std::io::Error::other)?;
+                        paragraph.clear();
+                    }
+                    printer.picture(image).map_err(std::io::Error::other)?;
+                    illustrated = true;
+                    first = false;
+                }
+                Fragment::Text(text, style) => paragraph.push_str(&rich(text, style)),
             }
             Ok(())
         })
         .map_err(disk)?;
-        for (i, p) in paragraphs.iter().enumerate() {
-            printer.block("p", p, i == 0)?;
+        if !illustrated || !paragraph.is_empty() {
+            printer.block("p", &paragraph, first)?;
         }
     }
     printer.cr.show_page().map_err(disk)?;

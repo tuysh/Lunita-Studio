@@ -30,6 +30,8 @@ Selecciona una frase para darle formato o comentarla. Pulsa **Esc** para ocultar
 | --- | --- |
 | [![Selección en El faro dormido](docs/img/seleccion.png)](docs/img/seleccion.png) | [![El editor con fondo grafito](docs/img/noche.png)](docs/img/noche.png) |
 
+Para [insertar una ilustración](docs/guia.md#inserta-una-imagen-en-el-manuscrito), arrastra un PNG o JPEG al texto o usa **Aa → Insertar imagen**. Lunita quita los metadatos y guarda la imagen dentro del archivo `.lun` sin reducir su resolución.
+
 ## Del esquema a la última revisión
 
 - **Organiza** escenas, carpetas y referencias en el índice del proyecto. Pliega las partes terminadas para tener a mano las escenas en las que trabajas.

@@ -32,7 +32,53 @@ pub(super) fn copy(doc: &Document, range: Range<usize>) -> ClipboardItem {
     }
 }
 
-pub(super) fn write(cx: &mut App, item: ClipboardItem) {
+// Never serialize the image into desktop clipboard metadata. A private
+// token is available only while GPUI still owns this clipboard item.
+#[derive(Default)]
+struct IllustratedClip {
+    generation: u64,
+    fragment: Option<Document>,
+}
+impl gpui_kit::Global for IllustratedClip {}
+
+pub(super) fn illustrated(cx: &App, item: &ClipboardItem) -> Option<Document> {
+    let key = item.metadata()?;
+    let clip = cx.try_global::<IllustratedClip>()?;
+    if *key != format!("lunita/illustration/{}", clip.generation) {
+        return None;
+    }
+    clip.fragment.clone()
+}
+
+pub(super) fn write(cx: &mut App, doc: &Document, range: Range<usize>) {
+    let clip = cx.default_global::<IllustratedClip>();
+    clip.generation += 1;
+    clip.fragment = None;
+    let item = if doc.pictures().range(range.clone()).next().is_none() {
+        copy(doc, range)
+    } else {
+        let start = range.start;
+        let spans = doc
+            .runs(range.clone())
+            .into_iter()
+            .map(|run| {
+                let r = run.range();
+                Span::new(r.start - start..r.end - start, run.style())
+            })
+            .collect();
+        let text = doc.slice(range.clone());
+        let mut fragment = Document::from_parts(&text, spans).expect("clipped runs");
+        for (&pos, image) in doc.pictures().range(range) {
+            fragment
+                .attach(pos - start, image.clone())
+                .expect("copied object");
+        }
+        clip.fragment = Some(fragment);
+        ClipboardItem::new_string_with_metadata(
+            text.replace(lunita_domain::OBJECT, "[Imagen]"),
+            format!("lunita/illustration/{}", clip.generation),
+        )
+    };
     cx.write_to_clipboard(item);
     #[cfg(target_os = "linux")]
     if cx.compositor_name() == "X11" {

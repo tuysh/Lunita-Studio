@@ -68,6 +68,7 @@ impl Document {
     pub(crate) fn same_source(&self, other: &Self) -> bool {
         // A planning view can load the same scene separately from disk.
         self.same_text(other)
+            && (Arc::ptr_eq(&self.pictures, &other.pictures) || self.pictures == other.pictures)
             && (Arc::ptr_eq(&self.spans, &other.spans) || self.spans == other.spans)
     }
 }
@@ -288,7 +289,7 @@ impl Replacements {
             output.keep(&self.doc, last..area.start, &mut chars);
             last = area.end;
             // An identical spelling must not flatten mixed styles.
-            if (!self.doc.spans.is_empty() || tracked.is_some())
+            if (!self.doc.spans.is_empty() || !self.doc.pictures.is_empty() || tracked.is_some())
                 && self.doc.rope.slice(area.clone()) == text.as_ref()
             {
                 output.keep(&self.doc, area, &mut chars);
@@ -332,6 +333,7 @@ impl Replacements {
 #[derive(Default)]
 struct Assembly {
     rope: RopeBuilder,
+    pictures: std::collections::BTreeMap<usize, super::Illustration>,
     spans: Vec<Span>,
     len: usize,
     buffer: String,
@@ -345,6 +347,10 @@ impl Assembly {
     ) {
         if range.is_empty() {
             return;
+        }
+        for (&pos, image) in source.pictures.range(range.clone()) {
+            self.pictures
+                .insert(self.len + (pos - range.start), image.clone());
         }
         let first = source.spans.partition_point(|s| s.range.end <= range.start);
         for span in &source.spans[first..] {
@@ -373,6 +379,7 @@ impl Assembly {
             words: starts(rope.chunks().flat_map(str::chars), false),
             rope,
             spans: Arc::new(self.spans),
+            pictures: Arc::new(self.pictures),
         }
     }
 }

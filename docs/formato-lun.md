@@ -7,7 +7,7 @@ Un proyecto de Lunita Studio es un archivo SQLite. La extensión es `.lun`. Se p
 | Campo del encabezado de SQLite | Valor |
 | --- | --- |
 | `application_id` en el byte 68 | `0x4c554e53` (ASCII `LUNS`) |
-| `user_version` | `1` |
+| `user_version` | `1` o `2` |
 | Tipo MIME en Linux | `application/x-lunita-studio` |
 
 El [esquema SQL](../crates/storage/src/schema.sql) y la [codificación de campos](../crates/storage/src/wire.rs) son las referencias de esta versión. La apertura verifica la firma, la codificación UTF-8 de la base y la versión antes de leer el contenido. Una versión posterior se rechaza.
@@ -31,11 +31,21 @@ Las marcas son ternas `[inicio, fin, bits]` ordenadas y sin solapamientos. Se cu
 
 Los metadatos indican si el nodo es carpeta, su título, sinopsis, notas, etiqueta y estado (0 idea, 1 borrador, 2 en revisión, 3 finalizado). Incluyen su meta, la opción de compilar, los recuentos y la ubicación anterior cuando se mueve a la papelera.
 
+## Ilustraciones
+
+El primer guardado de un cuerpo o una instantánea con imágenes crea [tres tablas](../crates/storage/src/sqlite/illustrations.rs) y cambia `user_version` a 2 en la misma transacción. Los editores que solo conocen la versión 1 rechazan estos archivos para proteger la posición de cada ilustración. La versión se mantiene aunque se eliminen todas las imágenes.
+
+- `pictures(key, data)` guarda una copia de cada PNG o JPEG procesado, identificada por el SHA-256 de sus bytes.
+- `body_pictures(owner, pos, key)` enlaza el identificador del nodo con la imagen. `pos` es el desplazamiento Unicode del carácter de sustitución de objeto U+FFFC. Un U+FFFC literal sin vínculo se trata como texto.
+- `version_pictures(owner, pos, key)` utiliza el identificador de la instantánea. El guardado elimina los binarios que ya no aparecen en ningún documento ni instantánea.
+
+La [importación de imágenes](../crates/storage/src/pictures.rs) valida el contenido y las dimensiones. Descarta metadatos, perfiles de color y miniaturas. Conserva los datos comprimidos del JPEG cuando sus píxeles decodificados coinciden tras la limpieza y la orientación es normal. En los demás casos aplica la orientación y genera un PNG sin pérdida. Las imágenes con perfiles de color especiales pueden verse distintas tras retirar el perfil. El proyecto guarda el contenido procesado sin la ruta ni el nombre de origen.
+
 ## Diseño del libro
 
 La tabla opcional `book_design(id, pages, cover)` se crea al guardar un diseño y contiene una fila con `id = 1`. El campo `pages` guarda los ajustes de PDF en JSON, incluidos el CSS y el texto inicial en HTML. El campo `cover` guarda un JPEG sin metadatos de la foto, con un máximo de 3000 píxeles por lado, o `NULL` si la historia no lleva portada. La ruta de origen, el destino de compilación y el campo de autoría quedan fuera de esta tabla.
 
-La versión de SQLite del proyecto sigue siendo 1. Una historia sin diseño usa los valores de Novela y se abre sin migración. Las copias de la historia incluyen el diseño. Quien reciba el `.lun` tendrá acceso al contenido de los campos avanzados.
+Guardar una portada mantiene la versión de formato del proyecto. Una historia sin diseño usa los valores de Novela y se abre sin migración. Las copias de la historia incluyen el diseño. Quien reciba el `.lun` tendrá acceso al contenido de los campos avanzados.
 
 ## Comentarios
 
@@ -63,7 +73,7 @@ Desde 1.2.0, la tabla opcional `vocabulary(word TEXT PRIMARY KEY)` guarda hasta 
 
 Desde la versión 1.1.1, la interfaz muestra la raíz 3 como lista y protege la edición de todos sus descendientes. Los elementos conservan su cuerpo, metadatos y versiones hasta que se confirme su eliminación. Vaciar la papelera quita los descendientes en una transacción. El nodo 3 se conserva. No hay caducidad.
 
-Los proyectos anteriores pueden tener texto o instantáneas en la propia raíz 3. **Recuperar en Investigación** crea un texto en la raíz 2, mueve allí el contenido y los metadatos y reasigna las instantáneas sin cambiar sus fechas. El formato sigue en `user_version = 1`. Abrir el proyecto no inicia una migración.
+Los proyectos anteriores pueden tener texto o instantáneas en la propia raíz 3. **Recuperar en Investigación** crea un texto en la raíz 2, mueve allí el contenido y los metadatos y reasigna las instantáneas sin cambiar sus fechas. Abrir el proyecto no inicia una migración.
 
 ## Guardado y privacidad
 

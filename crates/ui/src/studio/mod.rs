@@ -147,6 +147,7 @@ pub(super) struct Studio {
     design: lunita_application::BookDesign,
     files: Files,
     notice: Option<String>,
+    importing_picture: bool,
 }
 
 impl Studio {
@@ -230,6 +231,7 @@ impl Studio {
             design: session.design,
             files: Files::default(),
             notice: None,
+            importing_picture: false,
         };
         if let Some(place) = resume {
             if place.active != view.book.read(cx).selected() {

@@ -10,6 +10,7 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+image = { version="0.25.10", default-features=false, features=["jpeg", "png"] }
 jiff = { workspace = true, features = ["tz-system","tzdb-zoneinfo"] }
 lunita-domain.workspace = true
 lunita-application.workspace = true

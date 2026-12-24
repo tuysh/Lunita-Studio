@@ -1,5 +1,7 @@
 //! Positions are Unicode scalar offsets. Only the platform boundary uses UTF-16.
 mod changes;
+mod illustration;
+pub use illustration::{Illustration, OBJECT, PictureFormat};
 mod replacements;
 pub use changes::{PassageChange, TextChanges};
 pub(crate) use replacements::CommentMapping;
@@ -98,6 +100,7 @@ fn starts(chars: impl Iterator<Item = char>, mut inside: bool) -> usize {
 /// Copy-on-write text and sparse inline formatting. Clones share the text tree.
 #[derive(Clone, Debug, Default)]
 pub struct Document {
+    pictures: Arc<std::collections::BTreeMap<usize, Illustration>>,
     rope: Rope,
     spans: Arc<Vec<Span>>,
     words: usize,
@@ -108,6 +111,7 @@ impl From<&str> for Document {
         Self {
             rope: Rope::from_str(text),
             words: starts(text.chars(), false),
+            pictures: Arc::default(),
             spans: Arc::default(),
         }
     }
@@ -419,6 +423,7 @@ impl Document {
             span.range.start += start;
             span.range.end += start;
         }
+        self.splice_pictures(range.clone(), len);
         self.splice_styles(range, len, spans);
         start + len
     }

@@ -17,3 +17,4 @@ unicode-normalization = "0.1"
 regex = "1"
 similar = { version = "2.7", default-features = false }
 thiserror.workspace = true
+sha2 = "0.11"

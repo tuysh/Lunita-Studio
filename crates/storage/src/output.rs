@@ -6,7 +6,7 @@ pub(crate) mod pdf;
 
 use super::{disk, sqlite};
 use lunita_application::{Edition, Failure, Output, Result, Section};
-use lunita_domain::{Document, Mark, Style};
+use lunita_domain::{Document, Illustration, Mark, PictureFormat, Style};
 use rusqlite::Connection;
 use std::{
     borrow::Cow,
@@ -62,6 +62,23 @@ fn escape(s: &str) -> Cow<'_, str> {
 enum Fragment<'a> {
     Break,
     Text(&'a str, Style),
+    Picture(&'a Illustration),
+}
+
+fn emit_text(
+    value: &str,
+    style: Style,
+    emit: &mut impl FnMut(Fragment<'_>) -> io::Result<()>,
+) -> io::Result<()> {
+    for (index, text) in value.split('\n').enumerate() {
+        if index != 0 {
+            emit(Fragment::Break)?;
+        }
+        if !text.is_empty() {
+            emit(Fragment::Text(text, style))?;
+        }
+    }
+    Ok(())
 }
 
 fn fragments(
@@ -69,17 +86,49 @@ fn fragments(
     mut emit: impl FnMut(Fragment<'_>) -> io::Result<()>,
 ) -> io::Result<()> {
     for run in doc.runs(0..doc.len()) {
-        let value = doc.slice(run.range());
-        for (index, text) in value.split('\n').enumerate() {
-            if index != 0 {
-                emit(Fragment::Break)?;
-            }
-            if !text.is_empty() {
-                emit(Fragment::Text(text, run.style()))?;
-            }
+        let range = run.range();
+        let mut start = range.start;
+        for (&pos, image) in doc.pictures().range(range.clone()) {
+            emit_text(&doc.slice(start..pos), run.style(), &mut emit)?;
+            emit(Fragment::Picture(image))?;
+            start = pos + 1;
         }
+        emit_text(&doc.slice(start..range.end), run.style(), &mut emit)?;
     }
     Ok(())
+}
+
+// ZIP members can't be interleaved. Remember just the keys encountered in
+// public sections; stream one payload at a time after closing the XML part.
+#[derive(Default)]
+struct Media(std::collections::BTreeMap<[u8; 32], (usize, PictureFormat)>);
+impl Media {
+    fn id(&mut self, picture: &Illustration) -> usize {
+        let next = self.0.len() + 1;
+        self.0
+            .entry(*picture.key())
+            .or_insert((next, picture.format))
+            .0
+    }
+    fn write(&self, db: &Connection, out: &mut Archive<'_>, dir: &str) -> Result<()> {
+        for (key, (id, format)) in &self.0 {
+            out.start_file(
+                format!("{dir}/figure{id}.{}", format.extension()),
+                SimpleFileOptions::default().compression_method(CompressionMethod::Stored),
+            )
+            .map_err(disk)?;
+            let mut stmt = db
+                .prepare_cached("SELECT data FROM pictures WHERE key=?1 AND length(data)<=?2")
+                .map_err(disk)?;
+            let mut rows = stmt
+                .query(rusqlite::params![key, crate::pictures::STORED])
+                .map_err(disk)?;
+            let row = rows.next().map_err(disk)?.ok_or(Failure::Corrupt)?;
+            out.write_all(row.get_ref(0).map_err(disk)?.as_blob().map_err(disk)?)
+                .map_err(disk)?;
+        }
+        Ok(())
+    }
 }
 
 fn rich(text: &str, style: Style, format: Output) -> String {
@@ -165,7 +214,7 @@ impl Book<'_> {
             if doc.is_empty() {
                 continue;
             }
-            if format == Output::Plain {
+            if format == Output::Plain && doc.pictures().is_empty() {
                 for chunk in doc.chunks() {
                     out.write_all(chunk.as_bytes()).map_err(disk)?;
                 }
@@ -176,7 +225,18 @@ impl Book<'_> {
                 }
                 fragments(&doc, |fragment| match fragment {
                     Fragment::Break => writeln!(out),
+                    Fragment::Text(text, _) if format==Output::Plain => out.write_all(text.as_bytes()),
                     Fragment::Text(text, style) => write!(out, "{}", rich(text, style, format)),
+                    Fragment::Picture(image) => {
+                        use base64::{display::Base64Display, engine::general_purpose::STANDARD};
+                        let data=Base64Display::new(image.bytes(), &STANDARD);
+                        let mime=image.format.mime();
+                        match format {
+                            Output::Plain=>write!(out,"[Imagen]"),
+                            Output::Markdown=>write!(out,"![Ilustración](data:{mime};base64,{data})"),
+                            _=>write!(out,r#"<img style="max-width:100%;height:auto" alt="Ilustración" src="data:{mime};base64,{data}">"#),
+                        }
+                    }
                 })
                 .map_err(disk)?;
                 writeln!(
